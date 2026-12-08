@@ -418,10 +418,31 @@
     appId: "__FIREBASE_APP_ID__"
   };
   var firestoreDb = null;
-  try{
-    firebase.initializeApp(firebaseConfig);
-    firestoreDb = firebase.firestore();
-  }catch(e){ firestoreDb = null; }
+  var FIREBASE_CONFIGURED = Object.keys(firebaseConfig).every(function(k){
+    return String(firebaseConfig[k]).indexOf("__FIREBASE_") !== 0;
+  });
+  if (FIREBASE_CONFIGURED){
+    try{
+      firebase.initializeApp(firebaseConfig);
+      firestoreDb = firebase.firestore();
+    }catch(e){ firestoreDb = null; }
+  }
+  // Without this, an unconfigured/unreachable Firestore project can leave a
+  // network call hanging for many seconds, making buttons look dead. Every
+  // db call below is wrapped with this so the UI always responds quickly.
+  function withTimeout(promise, ms){
+    return new Promise(function(resolve, reject){
+      var done = false;
+      var t = setTimeout(function(){
+        if (!done){ done = true; reject(new Error("timeout")); }
+      }, ms);
+      promise.then(function(v){
+        if (!done){ done = true; clearTimeout(t); resolve(v); }
+      }, function(e){
+        if (!done){ done = true; clearTimeout(t); reject(e); }
+      });
+    });
+  }
 </script>
 
 <!-- ================= PASSWORD GATE ================= -->
@@ -600,7 +621,7 @@
     // set(..., {merge:true}) deep-merges nested maps, so writing notes.fahri
     // never wipes out an already-saved notes.yagmur (or vice versa), and a
     // later rating write never wipes out an already-saved text.
-    await entryRef(dateStr).set(payload, { merge: true });
+    await withTimeout(entryRef(dateStr).set(payload, { merge: true }), 8000);
   }
 
   /* ---------------- password gate: decides role "fahri" | "yagmur" ---------------- */
@@ -719,7 +740,7 @@
 
   async function getEntry(dateStr){
     if (!db) return null;
-    try{ return await entryRef(dateStr).get(); }
+    try{ return await withTimeout(entryRef(dateStr).get(), 6000); }
     catch(e){ return null; }
   }
 
@@ -728,11 +749,11 @@
     var note = document.getElementById("saveNote");
     var text = document.getElementById("entryText").value.trim();
     if (!text){ note.textContent = "Önce birkaç cümle yaz."; return; }
-    if (!db || !role){ note.textContent = "Günlük şu an kaydedilemiyor, az sonra tekrar dene."; return; }
+    if (!db || !role){ note.textContent = "Günlük veritabanı henüz bağlanmadı, bu yüzden not kaydedilemiyor."; return; }
     btn.disabled = true;
     note.textContent = "Kaydediliyor…";
     try{
-      var snap = await entryRef(TODAY).get();
+      var snap = await withTimeout(entryRef(TODAY).get(), 6000);
       if (snap.exists && snap.data() && snap.data().notes && snap.data().notes[role]){
         note.textContent = "Bugün için zaten yazdın, günde bir kez yazılabiliyor.";
         setTimeout(openCalendar, 900);

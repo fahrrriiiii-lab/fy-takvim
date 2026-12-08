@@ -583,6 +583,11 @@
     var parts = str.split("-").map(Number);
     return Date.UTC(parts[0], parts[1]-1, parts[2]);
   }
+  function isoDateMinusOneDay(str){
+    var ms = dateToUTCms(str) - 86400000;
+    var dt = new Date(ms);
+    return dt.getUTCFullYear()+"-"+String(dt.getUTCMonth()+1).padStart(2,"0")+"-"+String(dt.getUTCDate()).padStart(2,"0");
+  }
   function dayNumberFor(str){
     return Math.round((dateToUTCms(str)-dateToUTCms(START))/86400000)+1;
   }
@@ -609,6 +614,13 @@
   var TODAY = todayStr();
   var HOUR = currentHour();
   var TODAY_DAYNUM = dayNumberFor(TODAY);
+
+  // Writing window: 23:00 to 01:00 (Amman time). Between 00:00-00:59 the
+  // note being written is still about the day that just ended, not the
+  // brand-new day that only just started.
+  function inWriteWindow(){ return HOUR >= 23 || HOUR === 0; }
+  var WDATE = (HOUR === 0) ? isoDateMinusOneDay(TODAY) : TODAY;
+  var WDATE_DAYNUM = dayNumberFor(WDATE);
 
   /* ---------------- db (Firebase Firestore; shared between both people) ---------------- */
   var db = firestoreDb;
@@ -718,8 +730,8 @@
   document.getElementById("toNext").addEventListener("click", afterCounter);
 
   async function afterCounter(){
-    if (HOUR >= 23){
-      var existing = await getEntry(TODAY);
+    if (inWriteWindow()){
+      var existing = await getEntry(WDATE);
       var mineWritten = existing && existing.exists && existing.data() &&
         existing.data().notes && role && existing.data().notes[role];
       if (!mineWritten){
@@ -734,7 +746,7 @@
   function openWriteScreen(){
     var roleLabel = role === "yagmur" ? "Yağmur" : "Fahri";
     document.getElementById("writeDateLabel").textContent =
-      formatHuman(TODAY)+" · "+TODAY_DAYNUM+". günümüz · "+roleLabel+"'nin notu, bir kez kaydedilir";
+      formatHuman(WDATE)+" · "+WDATE_DAYNUM+". günümüz · "+roleLabel+"'nin notu, bir kez kaydedilir";
     showOnly(writeEl);
   }
 
@@ -753,15 +765,15 @@
     btn.disabled = true;
     note.textContent = "Kaydediliyor…";
     try{
-      var snap = await withTimeout(entryRef(TODAY).get(), 6000);
+      var snap = await withTimeout(entryRef(WDATE).get(), 6000);
       if (snap.exists && snap.data() && snap.data().notes && snap.data().notes[role]){
         note.textContent = "Bugün için zaten yazdın, günde bir kez yazılabiliyor.";
         setTimeout(openCalendar, 900);
         return;
       }
-      var payload = { dayNumber: TODAY_DAYNUM, notes: {} };
+      var payload = { dayNumber: WDATE_DAYNUM, notes: {} };
       payload.notes[role] = { text: text, savedAt: new Date().toISOString() };
-      await writeEntry(TODAY, payload);
+      await writeEntry(WDATE, payload);
       note.textContent = "Kaydedildi.";
       setTimeout(openRatingScreen, 450);
     }catch(e){
@@ -809,7 +821,7 @@
     selectedRating = 0;
     updateStars();
     document.getElementById("ratingDateLabel").textContent =
-      formatHuman(TODAY)+" · "+TODAY_DAYNUM+". günümüz";
+      formatHuman(WDATE)+" · "+WDATE_DAYNUM+". günümüz";
     showOnly(ratingEl);
   }
 
@@ -820,7 +832,7 @@
       if (db && role && selectedRating > 0){
         var payload = { notes: {} };
         payload.notes[role] = { rating: selectedRating };
-        await writeEntry(TODAY, payload);
+        await writeEntry(WDATE, payload);
       }
     }catch(e){ /* best effort — move on regardless */ }
     openCalendar();
@@ -993,7 +1005,7 @@
     yagmurBtn.addEventListener("click", function(){ selectTab("yagmur"); });
     selectTab(role === "yagmur" ? "yagmur" : "fahri");
 
-    if (dateStr === TODAY && currentHour() >= 23 && role && !(notes && notes[role])){
+    if (dateStr === WDATE && inWriteWindow() && role && !(notes && notes[role])){
       var writeBtn = document.createElement("button");
       writeBtn.type = "button";
       writeBtn.className = "btn";

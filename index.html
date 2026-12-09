@@ -405,9 +405,10 @@
 </head>
 <body>
 
-<!-- Firebase (shared storage for both people's notes/ratings) -->
+<!-- Firebase (shared storage for both people's notes/ratings + push reminders) -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script>
   var firebaseConfig = {
     apiKey: "AIzaSyCHDipDpMkfP85h-PsKudDFeEd3EjeXud4",
@@ -636,6 +637,34 @@
     await withTimeout(entryRef(dateStr).set(payload, { merge: true }), 8000);
   }
 
+  /* ---------------- 23:00 / 23:30 reminder notifications ---------------- */
+  var VAPID_KEY = "BGpf-1K3vQilsl_HcMfor2yqC2aC7KLOgI9R8xI1fyLmhJ7zScxupuLeAXcWKWVVb4B1EsfwBc6d365OJv1Lb64";
+
+  async function setupNotifications(){
+    try{
+      if (!db || !role) return;
+      if (!("serviceWorker" in navigator) || !("Notification" in window)) return;
+      if (!FIREBASE_CONFIGURED) return;
+
+      var perm = Notification.permission;
+      if (perm === "default"){ perm = await Notification.requestPermission(); }
+      if (perm !== "granted") return;
+
+      var reg = await navigator.serviceWorker.register("firebase-messaging-sw.js");
+      var messaging = firebase.messaging();
+      var token = await messaging.getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+      if (token){
+        await withTimeout(
+          db.collection("tokens").doc(role).set(
+            { token: token, updatedAt: new Date().toISOString() },
+            { merge: true }
+          ),
+          8000
+        );
+      }
+    }catch(e){ /* best effort — notifications are a nice-to-have, never block the diary */ }
+  }
+
   /* ---------------- password gate: decides role "fahri" | "yagmur" ---------------- */
   var role = null;
   var PASSWORDS = { "fahri728": "fahri", "yağmur728": "yagmur" };
@@ -650,6 +679,7 @@
       role = matched;
       passwordScreen.hidden = true;
       startIntro();
+      setupNotifications();
     } else {
       pwError.textContent = "Şifre yanlış, tekrar dene.";
       pwInput.value = "";

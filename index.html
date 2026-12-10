@@ -780,10 +780,12 @@
   }
 
   /* ---------------- write screen ---------------- */
-  function openWriteScreen(){
+  function openWriteScreen(prefillText){
     var roleLabel = role === "yagmur" ? "Yağmur" : "Fahri";
     document.getElementById("writeDateLabel").textContent =
-      formatHuman(WDATE)+" · "+WDATE_DAYNUM+". günümüz · "+roleLabel+"'nin notu, bir kez kaydedilir";
+      formatHuman(WDATE)+" · "+WDATE_DAYNUM+". günümüz · "+roleLabel+"'nin notu, saat 01:00'e kadar düzenlenebilir";
+    document.getElementById("entryText").value = prefillText || "";
+    document.getElementById("saveNote").textContent = "";
     showOnly(writeEl);
   }
 
@@ -802,12 +804,11 @@
     btn.disabled = true;
     note.textContent = "Kaydediliyor…";
     try{
-      var snap = await withTimeout(entryRef(WDATE).get(), 6000);
-      if (snap.exists && snap.data() && snap.data().notes && snap.data().notes[role]){
-        note.textContent = "Bugün için zaten yazdın, günde bir kez yazılabiliyor.";
-        setTimeout(openCalendar, 900);
-        return;
-      }
+      // Editable the whole 23:00-01:00 window: writing again before it
+      // closes simply overwrites this role's text (merge keeps the rating
+      // and the other person's note untouched). Once the window closes
+      // (inWriteWindow() false on a fresh page load) this screen is no
+      // longer reachable for this date, so it locks naturally.
       var payload = { dayNumber: WDATE_DAYNUM, notes: {} };
       payload.notes[role] = { text: text, savedAt: new Date().toISOString() };
       await writeEntry(WDATE, payload);
@@ -1042,15 +1043,16 @@
     yagmurBtn.addEventListener("click", function(){ selectTab("yagmur"); });
     selectTab(role === "yagmur" ? "yagmur" : "fahri");
 
-    if (dateStr === WDATE && inWriteWindow() && role && !(notes && notes[role])){
+    if (dateStr === WDATE && inWriteWindow() && role){
+      var myNote = notes && notes[role];
       var writeBtn = document.createElement("button");
       writeBtn.type = "button";
       writeBtn.className = "btn";
       writeBtn.style.marginTop = "1rem";
-      writeBtn.textContent = "Bugünü yaz";
+      writeBtn.textContent = myNote && myNote.text ? "Düzenle" : "Bugünü yaz";
       writeBtn.addEventListener("click", function(){
         modal.hidden = true;
-        openWriteScreen();
+        openWriteScreen(myNote && myNote.text);
       });
       body.appendChild(writeBtn);
     }

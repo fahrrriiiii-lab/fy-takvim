@@ -14,6 +14,18 @@ on:
         description: "Saatten bağımsız hemen bir test bildirimi gönder"
         type: boolean
         default: false
+      message:
+        description: "İstersen kendi bildirim metnini yaz (boş bırakırsan test mesajı gider)"
+        type: string
+        default: ""
+      target:
+        description: "Bildirim kime gitsin?"
+        type: choice
+        options:
+          - both
+          - fahri
+          - yagmur
+        default: both
 
 jobs:
   notify:
@@ -27,4 +39,6 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FORCE: ${{ github.event.inputs.force }}
+          MESSAGE: ${{ github.event.inputs.message }}
+          TARGET: ${{ github.event.inputs.target }}
         run: node scripts/send-reminder.js

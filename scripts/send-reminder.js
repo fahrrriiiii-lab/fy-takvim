@@ -118,6 +118,9 @@ async function sendPush(accessToken, token, body) {
 
 async function main() {
   const FORCE = String(process.env.FORCE || "").trim() === "true";
+  const MESSAGE = String(process.env.MESSAGE || "").trim();
+  const TARGET = String(process.env.TARGET || "both").trim() || "both";
+  const MANUAL = FORCE || MESSAGE.length > 0;
 
   const p = ammanParts();
   const hour = parseInt(p.hour, 10);
@@ -128,7 +131,7 @@ async function main() {
   // these, there's nothing to do (most of the every-10-min ticks exit here).
   const inFirstWindow = hour === 23 && minute < 10;
   const inSecondWindow = hour === 23 && minute >= 30 && minute < 40;
-  if (!FORCE && !inFirstWindow && !inSecondWindow) {
+  if (!MANUAL && !inFirstWindow && !inSecondWindow) {
     console.log(`Pencere dışı (${p.hour}:${p.minute} Amman), çıkılıyor.`);
     return;
   }
@@ -138,20 +141,22 @@ async function main() {
   const sa = JSON.parse(raw);
   const accessToken = await getAccessToken(sa);
 
-  // A forced test run ignores the window, the daily dedupe flag and the
-  // "already written" check entirely — it should always actually send, so
-  // pressing the button is a real test of the whole chain (token, Firestore,
-  // FCM), not something that can silently no-op.
-  if (FORCE) {
-    console.log("FORCE modu: test bildirimi hemen gönderiliyor.");
-    for (const role of ["fahri", "yagmur"]) {
+  // A manual run (the "force" checkbox, or a custom message typed into the
+  // workflow's "Run workflow" form) ignores the window, the daily dedupe
+  // flag and the "already written" check entirely — it should always
+  // actually send, to whichever of the two people you pick.
+  if (MANUAL) {
+    const body = MESSAGE.length > 0 ? MESSAGE : "Test bildirimi ✅ — bildirimler çalışıyor.";
+    const roles = TARGET === "fahri" ? ["fahri"] : TARGET === "yagmur" ? ["yagmur"] : ["fahri", "yagmur"];
+    console.log(`Manuel gönderim: "${body}" -> ${roles.join(", ")}`);
+    for (const role of roles) {
       const tokenDoc = await getFirestoreDoc(accessToken, `tokens/${role}`);
       const deviceToken = fieldStr(tokenDoc, "token");
       if (!deviceToken) {
         console.log(role + " için kayıtlı cihaz yok, atlanıyor.");
         continue;
       }
-      await sendPush(accessToken, deviceToken, "Test bildirimi ✅ — bildirimler çalışıyor.");
+      await sendPush(accessToken, deviceToken, body);
     }
     return;
   }

@@ -1,6 +1,11 @@
 // Sends the 23:00 / 23:30 (Asia/Amman) "write today's note" push reminders.
-// Runs inside GitHub Actions — reads the Firebase service account from the
-// FIREBASE_SERVICE_ACCOUNT secret, never from a file in this repo.
+// Runs inside GitHub Actions on a frequent (every-10-min) schedule, and only
+// actually sends once per day per window — GitHub's own daily-exact-time
+// cron schedule is not reliable (it can be delayed or silently skipped,
+// especially right on the hour/half-hour), so this checks the clock itself
+// instead of depending on firing at exactly 20:00/20:30 UTC.
+// Reads the Firebase service account from the FIREBASE_SERVICE_ACCOUNT
+// secret, never from a file in this repo.
 
 const crypto = require("crypto");
 
@@ -40,16 +45,19 @@ async function getAccessToken(sa) {
   return data.access_token;
 }
 
-function ammanDateStr() {
+function ammanParts() {
   const fmt = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Amman",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
   });
   const p = {};
   fmt.formatToParts(new Date()).forEach((x) => (p[x.type] = x.value));
-  return `${p.year}-${p.month}-${p.day}`;
+  return p;
 }
 
 async function getFirestoreDoc(accessToken, path) {
@@ -60,11 +68,31 @@ async function getFirestoreDoc(accessToken, path) {
   return res.json();
 }
 
+async function markSent(accessToken, path, fieldName) {
+  const url =
+    `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/${path}` +
+    `?updateMask.fieldPaths=${fieldName}`;
+  const res = await fetch(url, {
+    method: "PATCH",
+    headers: {
+      Authorization: "Bearer " + accessToken,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ fields: { [fieldName]: { booleanValue: true } } }),
+  });
+  if (!res.ok) {
+    console.log("İşaretleme başarısız:", await res.text());
+  }
+}
+
 function fieldStr(doc, name) {
   return doc && doc.fields && doc.fields[name] && doc.fields[name].stringValue;
 }
+function fieldBool(doc, name) {
+  return !!(doc && doc.fields && doc.fields[name] && doc.fields[name].booleanValue);
+}
 
-async function sendPush(accessToken, token, title, body) {
+async function sendPush(accessToken, token, body) {
   const url = `https://fcm.googleapis.com/v1/projects/${PROJECT_ID}/messages:send`;
   const res = await fetch(url, {
     method: "POST",
@@ -75,7 +103,7 @@ async function sendPush(accessToken, token, title, body) {
     body: JSON.stringify({
       message: {
         token,
-        notification: { title, body },
+        notification: { body },
         webpush: { fcm_options: { link: "https://fahrrriiiii-lab.github.io/fy-takvim/" } },
       },
     }),
@@ -89,21 +117,38 @@ async function sendPush(accessToken, token, title, body) {
 }
 
 async function main() {
+  const p = ammanParts();
+  const hour = parseInt(p.hour, 10);
+  const minute = parseInt(p.minute, 10);
+  const today = `${p.year}-${p.month}-${p.day}`;
+
+  // 23:00-23:09 -> first reminder window; 23:30-23:39 -> second. Outside
+  // these, there's nothing to do (most of the every-10-min ticks exit here).
+  const inFirstWindow = hour === 23 && minute < 10;
+  const inSecondWindow = hour === 23 && minute >= 30 && minute < 40;
+  if (!inFirstWindow && !inSecondWindow) {
+    console.log(`Pencere dışı (${p.hour}:${p.minute} Amman), çıkılıyor.`);
+    return;
+  }
+
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
   if (!raw) throw new Error("FIREBASE_SERVICE_ACCOUNT secret bulunamadı.");
   const sa = JSON.parse(raw);
-
-  const schedule = process.env.SCHEDULE || "";
-  const isSecondReminder = schedule.trim() === "30 20 * * *";
-  const title = isSecondReminder ? "Hatırlatma ⏰" : "Günlük zamanı 🌙";
-  const body = isSecondReminder
-    ? "Henüz günlüğünü yazmadın, unutma!"
-    : "Bugün nasıl geçti? Yazma vakti geldi.";
-
   const accessToken = await getAccessToken(sa);
-  const today = ammanDateStr();
-  const entryDoc = await getFirestoreDoc(accessToken, `entries/${today}`);
 
+  const remindersPath = `reminders/${today}`;
+  const remindersDoc = await getFirestoreDoc(accessToken, remindersPath);
+  const sentField = inFirstWindow ? "sentFirst" : "sentSecond";
+  if (fieldBool(remindersDoc, sentField)) {
+    console.log("Bu pencere için bugün zaten gönderildi, atlanıyor.");
+    return;
+  }
+
+  const body = inFirstWindow
+    ? "Bugün nasıl geçti? Yazma vakti geldi."
+    : "Henüz günlüğünü yazmadın, unutma!";
+
+  const entryDoc = await getFirestoreDoc(accessToken, `entries/${today}`);
   const alreadyWritten = (role) => {
     if (!entryDoc || !entryDoc.fields) return false;
     const notes = entryDoc.fields.notes && entryDoc.fields.notes.mapValue && entryDoc.fields.notes.mapValue.fields;
@@ -121,8 +166,10 @@ async function main() {
       console.log(role + " için kayıtlı cihaz yok, atlanıyor.");
       continue;
     }
-    await sendPush(accessToken, deviceToken, title, body);
+    await sendPush(accessToken, deviceToken, body);
   }
+
+  await markSent(accessToken, remindersPath, sentField);
 }
 
 main().catch((e) => {

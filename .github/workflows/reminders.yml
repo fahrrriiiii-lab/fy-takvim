@@ -1,9 +1,13 @@
 name: Daily diary reminders
 
 on:
+  # GitHub's daily exact-time schedule (e.g. "0 20 * * *") is not reliable —
+  # it can be delayed or silently dropped, especially right on the
+  # hour/half-hour. Running every 10 minutes and letting the script itself
+  # decide (by the Amman clock + a Firestore "already sent today" flag)
+  # whether this is a 23:00 or 23:30 tick is much more likely to actually fire.
   schedule:
-    - cron: "0 20 * * *"   # 23:00 Asia/Amman (UTC+3)
-    - cron: "30 20 * * *"  # 23:30 Asia/Amman
+    - cron: "*/10 * * * *"
   workflow_dispatch: {}    # lets you run it manually from the Actions tab to test
 
 jobs:
@@ -17,5 +21,4 @@ jobs:
       - name: Send reminder
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          SCHEDULE: ${{ github.event.schedule }}
         run: node scripts/send-reminder.js

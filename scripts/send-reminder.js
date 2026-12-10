@@ -117,6 +117,8 @@ async function sendPush(accessToken, token, body) {
 }
 
 async function main() {
+  const FORCE = String(process.env.FORCE || "").trim() === "true";
+
   const p = ammanParts();
   const hour = parseInt(p.hour, 10);
   const minute = parseInt(p.minute, 10);
@@ -126,7 +128,7 @@ async function main() {
   // these, there's nothing to do (most of the every-10-min ticks exit here).
   const inFirstWindow = hour === 23 && minute < 10;
   const inSecondWindow = hour === 23 && minute >= 30 && minute < 40;
-  if (!inFirstWindow && !inSecondWindow) {
+  if (!FORCE && !inFirstWindow && !inSecondWindow) {
     console.log(`Pencere dışı (${p.hour}:${p.minute} Amman), çıkılıyor.`);
     return;
   }
@@ -135,6 +137,24 @@ async function main() {
   if (!raw) throw new Error("FIREBASE_SERVICE_ACCOUNT secret bulunamadı.");
   const sa = JSON.parse(raw);
   const accessToken = await getAccessToken(sa);
+
+  // A forced test run ignores the window, the daily dedupe flag and the
+  // "already written" check entirely — it should always actually send, so
+  // pressing the button is a real test of the whole chain (token, Firestore,
+  // FCM), not something that can silently no-op.
+  if (FORCE) {
+    console.log("FORCE modu: test bildirimi hemen gönderiliyor.");
+    for (const role of ["fahri", "yagmur"]) {
+      const tokenDoc = await getFirestoreDoc(accessToken, `tokens/${role}`);
+      const deviceToken = fieldStr(tokenDoc, "token");
+      if (!deviceToken) {
+        console.log(role + " için kayıtlı cihaz yok, atlanıyor.");
+        continue;
+      }
+      await sendPush(accessToken, deviceToken, "Test bildirimi ✅ — bildirimler çalışıyor.");
+    }
+    return;
+  }
 
   const remindersPath = `reminders/${today}`;
   const remindersDoc = await getFirestoreDoc(accessToken, remindersPath);

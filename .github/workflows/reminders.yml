@@ -8,7 +8,12 @@ on:
   # whether this is a 23:00 or 23:30 tick is much more likely to actually fire.
   schedule:
     - cron: "*/10 * * * *"
-  workflow_dispatch: {}    # lets you run it manually from the Actions tab to test
+  workflow_dispatch:       # lets you run it manually from the Actions tab to test
+    inputs:
+      force:
+        description: "Saatten bağımsız hemen bir test bildirimi gönder"
+        type: boolean
+        default: false
 
 jobs:
   notify:
@@ -21,4 +26,5 @@ jobs:
       - name: Send reminder
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FORCE: ${{ github.event.inputs.force }}
         run: node scripts/send-reminder.js

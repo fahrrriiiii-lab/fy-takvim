@@ -7,7 +7,12 @@ on:
   # decide (by the Amman clock + a Firestore "already sent today" flag)
   # whether this is a 23:00 or 23:30 tick is much more likely to actually fire.
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/10 * * * *"  # kept as a backup, but GitHub's own scheduler
+                             # has proven unreliable at this frequency —
+                             # cron-job.org pinging repository_dispatch
+                             # below is the real trigger.
+  repository_dispatch:
+    types: [daily-reminder]
   workflow_dispatch:       # lets you run it manually from the Actions tab to test
     inputs:
       force:

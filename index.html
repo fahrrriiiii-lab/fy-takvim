@@ -409,15 +409,6 @@
     text-align:center;padding:2rem;z-index:50;
   }
 
-  .video-reaction{
-    margin-top:1rem;
-    display:flex;
-    gap:.5rem;
-    flex-wrap:wrap;
-    align-items:center;
-  }
-  .video-reaction .btn{padding:.6rem 1.1rem;font-size:.85rem}
-  .video-status{font-size:.78rem;color:var(--muted);width:100%}
 </style>
 </head>
 <body>
@@ -425,9 +416,7 @@
 <!-- Firebase (shared storage for both people's notes/ratings + push reminders) -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
-<script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script><script>
   var firebaseConfig = {
     apiKey: "AIzaSyCHDipDpMkfP85h-PsKudDFeEd3EjeXud4",
     authDomain: "fy-takvim.firebaseapp.com",
@@ -437,7 +426,6 @@
     appId: "1:705191354081:web:7b1d61dc32f66fd48161a0"
   };
   var firestoreDb = null;
-  var storageRefRoot = null;
   var FIREBASE_CONFIGURED = Object.keys(firebaseConfig).every(function(k){
     return String(firebaseConfig[k]).indexOf("__FIREBASE_") !== 0;
   });
@@ -445,8 +433,7 @@
     try{
       firebase.initializeApp(firebaseConfig);
       firestoreDb = firebase.firestore();
-      storageRefRoot = firebase.storage();
-    }catch(e){ firestoreDb = null; storageRefRoot = null; }
+    }catch(e){ firestoreDb = null; }
   }
   // Without this, an unconfigured/unreachable Firestore project can leave a
   // network call hanging for many seconds, making buttons look dead. Every
@@ -560,8 +547,6 @@
     <p class="eyebrow" id="modalDateLabel"></p>
     <h3 id="modalTitle">Bu gün</h3>
     <div id="modalBody"><p class="empty-state">Yükleniyor…</p></div>
-    <video id="dayVideoPlayer" style="display:none" playsinline></video>
-    <input type="file" id="videoFileInput" accept="video/*" hidden>
     <button class="btn ghost modal-close" id="closeModal">Kapat</button>
   </div>
 </div>
@@ -976,60 +961,9 @@
   /* ---------------- modal ---------------- */
   var modal = document.getElementById("entryModal");
   var countdownTimer = null;
-  var videoPlayer = document.getElementById("dayVideoPlayer");
-  var videoFileInput = document.getElementById("videoFileInput");
 
   function stopCountdown(){
     if (countdownTimer){ clearInterval(countdownTimer); countdownTimer = null; }
-  }
-
-  function stopVideo(){
-    try{
-      videoPlayer.pause();
-      videoPlayer.removeAttribute("src");
-      videoPlayer.load();
-    }catch(e){}
-  }
-
-  function playDayVideo(url){
-    try{
-      videoPlayer.src = url;
-      videoPlayer.currentTime = 0;
-      videoPlayer.muted = false;
-      videoPlayer.play().catch(function(){ /* autoplay blocked — the toggle button still works */ });
-    }catch(e){}
-  }
-
-  function uploadVideoFor(dateStr, statusEl, refreshFn){
-    if (!storageRefRoot){
-      statusEl.textContent = "Video deposu şu an bağlı değil.";
-      return;
-    }
-    videoFileInput.value = "";
-    videoFileInput.onchange = function(){
-      var file = videoFileInput.files && videoFileInput.files[0];
-      if (!file) return;
-      statusEl.textContent = "Video yükleniyor… 0%";
-      var safeName = Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-      var ref = storageRefRoot.ref().child("videos/"+dateStr+"/"+safeName);
-      var task = ref.put(file);
-      task.on("state_changed", function(snap){
-        var pct = Math.round((snap.bytesTransferred/snap.totalBytes)*100);
-        statusEl.textContent = "Video yükleniyor… "+pct+"%";
-      }, function(){
-        statusEl.textContent = "Video yüklenemedi, tekrar dener misin?";
-      }, async function(){
-        try{
-          var url = await task.snapshot.ref.getDownloadURL();
-          await writeEntry(dateStr, { videoUrl: url });
-          statusEl.textContent = "Video eklendi.";
-          refreshFn();
-        }catch(e){
-          statusEl.textContent = "Video kaydedilemedi, tekrar dener misin?";
-        }
-      });
-    };
-    videoFileInput.click();
   }
 
   function renderCountdown(body){
@@ -1050,7 +984,6 @@
 
   async function openDayModal(dateStr){
     stopCountdown();
-    stopVideo();
     document.getElementById("modalDateLabel").textContent = formatHuman(dateStr)+" · "+dayNumberFor(dateStr)+". gün";
     document.getElementById("modalTitle").textContent = dateStr===TODAY ? "Bugün" : "O gün";
     var body = document.getElementById("modalBody");
@@ -1064,7 +997,6 @@
 
     var snap = await getEntry(dateStr);
     var notes = (snap && snap.exists && snap.data() && snap.data().notes) || {};
-    var videoUrl = (snap && snap.exists && snap.data() && snap.data().videoUrl) || null;
 
     body.innerHTML = "";
 
@@ -1125,52 +1057,9 @@
       body.appendChild(writeBtn);
     }
 
-    /* ---- video reaction: attach a video whose audio plays while reading ---- */
-    var videoBox = document.createElement("div");
-    videoBox.className = "video-reaction";
-    var videoStatus = document.createElement("span");
-    videoStatus.className = "video-status";
-
-    function refreshVideoBox(){ openDayModal(dateStr); }
-
-    if (videoUrl){
-      var toggleBtn = document.createElement("button");
-      toggleBtn.type = "button";
-      toggleBtn.className = "btn ghost";
-      toggleBtn.textContent = "🔊 Sesi çal/durdur";
-      toggleBtn.addEventListener("click", function(){
-        if (videoPlayer.paused || videoPlayer.src !== videoUrl){
-          playDayVideo(videoUrl);
-        } else {
-          videoPlayer.pause();
-        }
-      });
-      videoBox.appendChild(toggleBtn);
-
-      var replaceBtn = document.createElement("button");
-      replaceBtn.type = "button";
-      replaceBtn.className = "btn ghost";
-      replaceBtn.textContent = "Videoyu değiştir";
-      replaceBtn.addEventListener("click", function(){ uploadVideoFor(dateStr, videoStatus, refreshVideoBox); });
-      videoBox.appendChild(replaceBtn);
-
-      // Autoplay the attached video's sound in the background right away,
-      // while the note is being read (this click is itself a user gesture,
-      // so browsers allow starting audio here).
-      playDayVideo(videoUrl);
-    } else {
-      var addBtn = document.createElement("button");
-      addBtn.type = "button";
-      addBtn.className = "btn ghost";
-      addBtn.textContent = "🎥 Videoyla tepki ver";
-      addBtn.addEventListener("click", function(){ uploadVideoFor(dateStr, videoStatus, refreshVideoBox); });
-      videoBox.appendChild(addBtn);
-    }
-    videoBox.appendChild(videoStatus);
-    body.appendChild(videoBox);
   }
-  document.getElementById("closeModal").addEventListener("click", function(){ stopCountdown(); stopVideo(); modal.hidden = true; });
-  modal.addEventListener("click", function(e){ if (e.target===modal){ stopCountdown(); stopVideo(); modal.hidden = true; } });
+  document.getElementById("closeModal").addEventListener("click", function(){ stopCountdown(); modal.hidden = true; });
+  modal.addEventListener("click", function(e){ if (e.target===modal){ stopCountdown(); modal.hidden = true; } });
 
 })();
 </script>

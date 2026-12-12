@@ -229,9 +229,6 @@
 
   /* ---------- scene: calendar ---------- */
   #calendarScreen{flex:1;display:flex;flex-direction:column;gap:1.1rem;padding-block:1.2rem}
-  .cal-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
-  .cal-head h2{margin:0;font-size:1.3rem}
-  .cal-nav{display:flex;gap:.4rem}
   .icon-btn{
     width:2.2rem;height:2.2rem;
     border-radius:50%;
@@ -243,55 +240,75 @@
     font-size:1rem;
   }
   .icon-btn[disabled]{opacity:.35;cursor:not-allowed}
-  /* horizontal, scrollable day-strip (schedule-calendar / visualize-booking style) */
-  .day-strip{
-    display:flex;
-    gap:.5rem;
-    overflow-x:auto;
-    scroll-snap-type:x proximity;
-    scroll-padding-inline:max(16px, env(safe-area-inset-left,0px));
-    padding:.3rem max(2px, env(safe-area-inset-left,0px)) .6rem;
-    margin-inline:max(-16px, calc(-1 * env(safe-area-inset-left,0px) - 0px));
-    padding-inline:max(16px, env(safe-area-inset-left,0px));
-    -ms-overflow-style:none;
-    scrollbar-width:none;
+
+  /* vertical, continuously-scrolling month grid (native Calendar app style) */
+  .cal-weekdays{
+    display:grid;
+    grid-template-columns:repeat(7,1fr);
+    gap:.3rem;
+    padding:0 .1rem .4rem;
+    position:sticky;
+    top:0;
+    z-index:3;
+    background:var(--bg);
   }
-  .day-strip::-webkit-scrollbar{display:none}
-  .day-pill{
-    scroll-snap-align:center;
-    flex:0 0 auto;
-    width:3.1rem;
-    min-height:4.1rem;
-    border-radius:16px;
-    border:1px solid var(--line);
-    background:var(--card);
+  .cal-weekdays span{
+    text-align:center;
+    font-size:.68rem;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .month-block{margin-bottom:1.3rem}
+  .month-block-label{
+    margin:0;
+    padding:.5rem .1rem;
+    font-size:1.15rem;
+    position:sticky;
+    top:1.55rem;
+    z-index:2;
+    background:var(--bg);
+  }
+  .month-grid{
+    display:grid;
+    grid-template-columns:repeat(7,1fr);
+    gap:.35rem;
+  }
+  .day-cell{
+    aspect-ratio:1;
+    border-radius:50%;
+    border:1px solid transparent;
+    background:transparent;
     color:var(--fg);
     display:flex;
-    flex-direction:column;
     align-items:center;
     justify-content:center;
-    gap:.3rem;
+    flex-direction:column;
+    gap:.15rem;
     cursor:pointer;
     font-family:inherit;
-    padding:.55rem 0;
+    font-size:.98rem;
+    font-weight:600;
+    font-variant-numeric:tabular-nums;
+    padding:0;
   }
-  .day-pill-wd{font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-  .day-pill-num{font-size:1.1rem;font-weight:700;font-variant-numeric:tabular-nums}
-  .day-pill .dot{width:4px;height:4px;border-radius:50%;background:var(--accent-2)}
-  .day-pill.future,.day-pill.before-start{
+  .day-cell .dot{width:4px;height:4px;border-radius:50%;background:var(--accent-2)}
+  .day-cell-empty{aspect-ratio:1}
+  .day-cell.future,.day-cell.before-start{
     opacity:.3;
     cursor:not-allowed;
-    border-style:dashed;
   }
-  .day-pill.today:not(.selected){border-color:rgba(var(--accent-rgb),.65)}
-  .day-pill.selected{
+  .day-cell.today:not(.selected){
+    border-color:rgba(var(--accent-rgb),.65);
+    color:var(--accent);
+  }
+  .day-cell.selected{
     background:var(--accent);
     border-color:var(--accent);
     color:#15110e;
     box-shadow:0 14px 28px -14px rgba(var(--accent-rgb),.65);
   }
-  .day-pill.selected .day-pill-wd{color:rgba(0,0,0,.55)}
-  .day-pill.selected .dot{background:#15110e}
+  .day-cell.selected .dot{background:#15110e}
   .legend{display:flex;gap:1rem;flex-wrap:wrap;font-size:.78rem;color:var(--muted);margin:0}
   .legend span{display:inline-flex;align-items:center;gap:.35rem}
   .legend .dot{width:6px;height:6px;border-radius:50%;background:var(--accent-2);display:inline-block}
@@ -387,18 +404,27 @@
   .gate-card .btn{width:100%;margin-top:.5rem}
   .gate-card .eyebrow{letter-spacing:.2em}
 
-  /* ---------- inline day panel (schedule-calendar / visualize-booking style) ---------- */
+  /* ---------- day panel: pinned bottom sheet so it stays visible while the
+     month grid above it scrolls through every day ---------- */
   .day-panel{
+    position:fixed;
+    left:0;right:0;bottom:0;
+    margin:0 auto;
+    max-width:560px;
+    width:100%;
     background:var(--card);
     border:1px solid var(--line);
-    border-radius:20px;
-    padding:1.3rem 1.3rem 1.4rem;
-    box-shadow:var(--shadow);
-    flex:1;
-    overflow:hidden;
+    border-bottom:none;
+    border-radius:22px 22px 0 0;
+    padding:1.2rem max(16px, env(safe-area-inset-left,0px)) calc(1.3rem + env(safe-area-inset-bottom,0px)) max(16px, env(safe-area-inset-right,0px));
+    box-shadow:0 -20px 46px -20px rgba(0,0,0,.6);
+    max-height:44vh;
+    overflow-y:auto;
+    z-index:6;
   }
   .day-panel h3{margin:.1rem 0 .9rem}
   .day-panel p{line-height:1.55;white-space:pre-wrap}
+  .cal-bottom-spacer{height:42vh}
 
   .boot-error{
     position:fixed;inset:0;background:var(--bg);color:var(--fg);
@@ -411,7 +437,7 @@
   /* ========================================================= */
 
   html{-webkit-text-size-adjust:100%}
-  button,a,.day-pill,.tab-btn{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  button,a,.day-cell,.tab-btn{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 
   /* ambient "galaxy" background — a starfield canvas over a soft themed
      glow; cheap (canvas 2d, capped star count + DPR, paused off-screen),
@@ -450,7 +476,7 @@
       from{ opacity:0; transform:scale(.8); }
       to{ opacity:1; transform:scale(1); }
     }
-    .day-pill:not(.future):not(.before-start){
+    .day-cell:not(.future):not(.before-start){
       animation:pillIn .4s ease both;
       animation-delay:calc(var(--i,0) * 18ms);
     }
@@ -488,10 +514,10 @@
   .icon-btn:active:not([disabled]){ transform:scale(.9); }
   .tab-btn:active{ transform:scale(.97); }
   .star-btn:hover{ transform:scale(1.12); }
-  .day-pill{
+  .day-cell{
     transition:transform .18s cubic-bezier(.2,.8,.3,1), border-color .18s ease, box-shadow .18s ease, background .18s ease, color .18s ease;
   }
-  .day-pill:not(.future):not(.before-start):active{
+  .day-cell:not(.future):not(.before-start):active{
     transform:scale(.92);
   }
   .write-card,.cal-counter,.gate-card,.day-panel{
@@ -789,20 +815,24 @@
       <b id="calCounterNum">0</b>
     </div>
 
-    <div class="cal-head">
-      <h2 id="calMonthLabel">—</h2>
+    <div class="cal-weekdays">
+      <span>Pt</span><span>Sa</span><span>Ça</span><span>Pe</span><span>Cu</span><span>Ct</span><span>Pz</span>
     </div>
-
-    <div class="day-strip" id="dayStrip"></div>
+    <div class="cal-grid-scroll" id="calGridScroll"></div>
     <p class="legend"><span><i class="dot"></i> yazılmış gün</span><span>Bir güne dokun</span></p>
-
-    <div class="day-panel" id="dayPanel">
-      <p class="eyebrow" id="panelDateLabel"></p>
-      <h3 id="panelTitle">Bu gün</h3>
-      <div id="panelBody"><p class="empty-state">Yükleniyor…</p></div>
-    </div>
+    <div class="cal-bottom-spacer" aria-hidden="true"></div>
   </section>
 
+</div>
+
+<!-- day-panel lives outside .stage/#calendarScreen (and their scene-change
+     animation, which keeps a non-"none" transform on #calendarScreen and
+     would otherwise re-root this panel's position:fixed to that element
+     instead of the viewport) so it stays pinned to the real screen bottom -->
+<div class="day-panel" id="dayPanel" hidden>
+  <p class="eyebrow" id="panelDateLabel"></p>
+  <h3 id="panelTitle">Bu gün</h3>
+  <div id="panelBody"><p class="empty-state">Yükleniyor…</p></div>
 </div>
 
 <script>
@@ -1066,6 +1096,8 @@
 
   function showOnly(el){
     [introEl, counterEl, writeEl, ratingEl, calEl].forEach(function(s){ s.hidden = (s!==el); });
+    var dayPanelEl = document.getElementById("dayPanel");
+    if (dayPanelEl) dayPanelEl.hidden = (el !== calEl);
   }
 
   function ratingLabelFor(n){
@@ -1241,9 +1273,7 @@
     openCalendar();
   });
 
-  /* ---------------- calendar: one continuous scrollable strip, all days ---------------- */
-  var todayParts = TODAY.split("-").map(Number);
-  var startParts = START.split("-").map(Number);
+  /* ---------------- calendar: continuous vertical month grid, all days (native Calendar app style) ---------------- */
   var selectedDateStr = null;
   var calendarRendered = false;
 
@@ -1254,80 +1284,82 @@
     selectDay(TODAY);
     showOnly(calEl);
     requestAnimationFrame(function(){
-      var target = document.querySelector('.day-pill.today');
-      if (target) target.scrollIntoView({ block:"nearest", inline:"center" });
+      var target = document.querySelector('.day-cell.today');
+      if (target) target.scrollIntoView({ block:"center" });
     });
   }
 
-  var WEEKDAY_SHORT = ["Pt","Sa","Ça","Pe","Cu","Ct","Pz"];
-
-  function addUTCDays(dateStr, n){
-    var p = dateStr.split("-").map(Number);
-    var dt = new Date(Date.UTC(p[0], p[1]-1, p[2] + n));
-    return dt.getUTCFullYear()+"-"+String(dt.getUTCMonth()+1).padStart(2,"0")+"-"+String(dt.getUTCDate()).padStart(2,"0");
-  }
+  function daysInMonth(y, m){ return new Date(Date.UTC(y, m+1, 0)).getUTCDate(); }
+  function pad2(n){ return n < 10 ? "0"+n : ""+n; }
 
   function renderCalendar(){
-    var strip = document.getElementById("dayStrip");
-    strip.innerHTML = "";
+    var scroller = document.getElementById("calGridScroll");
+    scroller.innerHTML = "";
 
-    var dateStr = START;
-    var i = 0;
-    while (dateToUTCms(dateStr) <= dateToUTCms(TODAY)){
-      var p = dateStr.split("-").map(Number);
-      var y = p[0], m = p[1]-1, d = p[2];
-      var weekday = (new Date(Date.UTC(y,m,d)).getUTCDay()+6)%7; // Monday=0
-      var isToday = dateStr === TODAY;
+    var startParts = START.split("-").map(Number);
+    var todayParts = TODAY.split("-").map(Number);
+    var y = startParts[0], m = startParts[1]-1;
+    var endY = todayParts[0], endM = todayParts[1]-1;
 
-      var pill = document.createElement("button");
-      pill.type = "button";
-      pill.className = "day-pill";
-      pill.style.setProperty("--i", String(i % 14));
-      pill.dataset.date = dateStr;
-      pill.dataset.month = MONTHS[m]+" "+y;
-      pill.innerHTML =
-        '<span class="day-pill-wd">'+WEEKDAY_SHORT[weekday]+'</span>' +
-        '<span class="day-pill-num">'+d+'</span>';
-      if (isToday) pill.classList.add("today");
-      pill.addEventListener("click", (function(ds){
-        return function(){ selectDay(ds); };
-      })(dateStr));
-      markIfHasEntry(pill, dateStr);
-      strip.appendChild(pill);
+    while (y < endY || (y === endY && m <= endM)){
+      var block = document.createElement("div");
+      block.className = "month-block";
 
-      dateStr = addUTCDays(dateStr, 1);
-      i++;
-    }
+      var label = document.createElement("h2");
+      label.className = "month-block-label";
+      label.textContent = MONTHS[m]+" "+y;
+      block.appendChild(label);
 
-    // sticky-feeling month label that follows horizontal scroll position
-    var monthLabel = document.getElementById("calMonthLabel");
-    var scrollRaf = null;
-    function updateMonthLabel(){
-      scrollRaf = null;
-      var pills = strip.querySelectorAll(".day-pill");
-      if (!pills.length) return;
-      var stripRect = strip.getBoundingClientRect();
-      var anchor = stripRect.left + 28;
-      var current = pills[0];
-      for (var k=0;k<pills.length;k++){
-        var r = pills[k].getBoundingClientRect();
-        if (r.left <= anchor) current = pills[k]; else break;
+      var grid = document.createElement("div");
+      grid.className = "month-grid";
+
+      var firstWeekday = (new Date(Date.UTC(y, m, 1)).getUTCDay()+6)%7; // Monday=0
+      for (var e=0; e<firstWeekday; e++){
+        var empty = document.createElement("div");
+        empty.className = "day-cell-empty";
+        grid.appendChild(empty);
       }
-      monthLabel.textContent = current.dataset.month;
+
+      var total = daysInMonth(y, m);
+      for (var d=1; d<=total; d++){
+        var dateStr = y+"-"+pad2(m+1)+"-"+pad2(d);
+        var isToday = dateStr === TODAY;
+        var isBeforeStart = dateToUTCms(dateStr) < dateToUTCms(START);
+        var isFuture = dateToUTCms(dateStr) > dateToUTCms(TODAY);
+        var inRange = !isBeforeStart && !isFuture;
+
+        var cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "day-cell";
+        cell.dataset.date = dateStr;
+        cell.textContent = d;
+        if (isToday) cell.classList.add("today");
+        if (isBeforeStart) cell.classList.add("before-start");
+        if (isFuture) cell.classList.add("future");
+        if (!inRange) cell.disabled = true;
+        else {
+          cell.addEventListener("click", (function(ds){
+            return function(){ selectDay(ds); };
+          })(dateStr));
+          markIfHasEntry(cell, dateStr);
+        }
+        grid.appendChild(cell);
+      }
+
+      block.appendChild(grid);
+      scroller.appendChild(block);
+
+      m++;
+      if (m > 11){ m = 0; y++; }
     }
-    strip.addEventListener("scroll", function(){
-      if (scrollRaf) return;
-      scrollRaf = requestAnimationFrame(updateMonthLabel);
-    }, { passive:true });
-    updateMonthLabel();
   }
 
-  async function markIfHasEntry(pill, dateStr){
+  async function markIfHasEntry(cell, dateStr){
     var snap = await getEntry(dateStr);
     if (snap && snap.exists){
       var dot = document.createElement("span");
       dot.className = "dot";
-      pill.appendChild(dot);
+      cell.appendChild(dot);
     }
   }
 
@@ -1358,11 +1390,11 @@
     stopCountdown();
     selectedDateStr = dateStr;
 
-    document.querySelectorAll(".day-pill").forEach(function(p){
+    document.querySelectorAll(".day-cell").forEach(function(p){
       p.classList.toggle("selected", p.dataset.date === dateStr);
     });
-    var selectedPill = document.querySelector('.day-pill[data-date="'+dateStr+'"]');
-    if (selectedPill) selectedPill.scrollIntoView({ block:"nearest", inline:"center" });
+    var selectedCell = document.querySelector('.day-cell[data-date="'+dateStr+'"]');
+    if (selectedCell) selectedCell.scrollIntoView({ block:"center" });
 
     var panelEl = document.getElementById("dayPanel");
     panelEl.classList.remove("panel-pop");

@@ -400,6 +400,21 @@
     text-align:center;
     letter-spacing:.08em;
   }
+  .test-notify{
+    display:block;
+    width:100%;
+    margin:.2rem 0 0;
+    padding:.55rem .8rem;
+    border:1px solid var(--line);
+    border-radius:12px;
+    background:transparent;
+    color:var(--muted);
+    font-family:inherit;
+    font-size:.78rem;
+    letter-spacing:.03em;
+    cursor:pointer;
+  }
+  .test-notify:active{transform:scale(.98)}
   .pw-input:focus{outline:2px solid var(--accent);outline-offset:1px}
   .gate-card .btn{width:100%;margin-top:.5rem}
   .gate-card .eyebrow{letter-spacing:.2em}
@@ -751,6 +766,7 @@
     <input type="password" id="passwordInput" class="pw-input" placeholder="Şifre" autocomplete="off" inputmode="text" />
     <p class="save-note" id="passwordError"></p>
     <button class="btn" id="passwordSubmit" type="button">Devam et</button>
+    <button class="test-notify" id="testNotify" type="button">Bildirimleri test et</button>
     <div class="theme-picker">
       <p class="eyebrow" style="margin-top:1.1rem">Tema rengi</p>
       <div class="theme-swatches" id="themeSwatches"></div>
@@ -1038,7 +1054,18 @@
   /* ---------------- 23:00 / 23:30 reminder notifications ---------------- */
   var VAPID_KEY = "BGpf-1K3vQilsl_HcMfor2yqC2aC7KLOgI9R8xI1fyLmhJ7zScxupuLeAXcWKWVVb4B1EsfwBc6d365OJv1Lb64";
 
+  // FCM token registration.
+  //
+  // Why this is more than the one call it used to be: a token is what makes
+  // a push reach this phone, and it can go stale (a new token is issued after
+  // the browser is reinstalled, data is cleared, or the token is pruned). A
+  // stale token in tokens/{role} means the reminder is sent and silently
+  // fails. So: refresh the token on every app open, and re-register whenever
+  // FCM rotates it. The previous version also swallowed every error, which is
+  // why a failed registration looked exactly like a working one — now the
+  // password screen says what happened.
   async function setupNotifications(){
+    var statusEl = document.getElementById("passwordError");
     try{
       if (!db || !role) return;
       if (!("serviceWorker" in navigator) || !("Notification" in window)) return;
@@ -1046,21 +1073,53 @@
 
       var perm = Notification.permission;
       if (perm === "default"){ perm = await Notification.requestPermission(); }
-      if (perm !== "granted") return;
+      if (perm !== "granted"){
+        if (perm === "denied" && statusEl){
+          statusEl.textContent = "Bildirim izni kapalı — hatırlatma gelmez. Tarayıcı ayarlarından izin ver.";
+        }
+        return;
+      }
 
       var reg = await navigator.serviceWorker.register("firebase-messaging-sw.js");
+      await navigator.serviceWorker.ready;
       var messaging = firebase.messaging();
+
+      try{
+        messaging.onMessage(function(){ /* foreground: page is open, nothing to show */ });
+      }catch(e){ /* already bound on a previous call */ }
+
       var token = await messaging.getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
-      if (token){
-        await withTimeout(
-          db.collection("tokens").doc(role).set(
-            { token: token, updatedAt: new Date().toISOString() },
-            { merge: true }
-          ),
-          8000
-        );
+      if (!token){
+        if (statusEl) statusEl.textContent = "Bildirim kaydı alınamadı — hatırlatma gelmeyebilir.";
+        return;
       }
-    }catch(e){ /* best effort — notifications are a nice-to-have, never block the diary */ }
+      await withTimeout(
+        db.collection("tokens").doc(role).set(
+          { token: token, updatedAt: new Date().toISOString() },
+          { merge: true }
+        ),
+        8000
+      );
+
+      // A rotated token must replace the old one, or tomorrow's reminder goes
+      // to a token that no longer exists. The compat API exposes this as
+      // onTokenRefresh (the call above re-registers on every app open too).
+      if (typeof messaging.onTokenRefresh === "function"){
+        messaging.onTokenRefresh(async function(fresh){
+          try{
+            await withTimeout(
+              db.collection("tokens").doc(role).set(
+                { token: fresh, updatedAt: new Date().toISOString() },
+                { merge: true }
+              ),
+              8000
+            );
+          }catch(e){}
+        });
+      }
+    }catch(e){
+      if (statusEl) statusEl.textContent = "Bildirim kurulamadı ("+(e && e.message ? e.message : "hata")+").";
+    }
   }
 
   /* ---------------- password gate: decides role "fahri" | "yagmur" ---------------- */
@@ -1070,6 +1129,40 @@
   var pwInput = document.getElementById("passwordInput");
   var pwError = document.getElementById("passwordError");
 
+  // "Bildirimleri test et" — asks the browser to show a notification right now,
+  // through the same service worker a real reminder uses. This is what tells
+  // "the phone blocks notifications" apart from "the reminder never got sent".
+  function showTestNotification(){
+    var out = document.getElementById("passwordError");
+    if (!("Notification" in window)){
+      if (out) out.textContent = "Bu tarayıcı bildirim desteklemiyor.";
+      return;
+    }
+    var go = function(){
+      if (Notification.permission !== "granted"){
+        if (out) out.textContent = "Bildirim izni yok — izin vermeden hatırlatma gelmez.";
+        return;
+      }
+      navigator.serviceWorker.ready.then(function(reg){
+        return reg.showNotification("İkimizin Günlüğü", {
+          body: "Bildirimler çalışıyor ✓ — 23:00'te hatırlatma gelecek.",
+          icon: "icons/icon-192.png",
+          tag: "gunluk-test",
+          data: { url: location.href }
+        });
+      }).then(function(){
+        if (out) out.textContent = "Test bildirimi gönderildi.";
+      }).catch(function(e){
+        if (out) out.textContent = "Test bildirimi gösterilemedi: "+(e && e.message ? e.message : "hata");
+      });
+    };
+    if (Notification.permission === "default"){
+      Notification.requestPermission().then(go, go);
+    } else {
+      go();
+    }
+  }
+
   function tryPassword(){
     var val = (pwInput.value || "").trim();
     var matched = PASSWORDS[val];
@@ -1078,6 +1171,13 @@
       passwordScreen.hidden = true;
       startIntro();
       setupNotifications();
+      // Ask for the notification permission on the tap itself (browsers only
+      // show the prompt from a user gesture). setupNotifications used to do
+      // this from inside an async chain, where the prompt is silently
+      // ignored, so no token was ever registered and no reminder could come.
+      if ("Notification" in window && Notification.permission === "default"){
+        try{ Notification.requestPermission().then(function(){ setupNotifications(); }); }catch(e){}
+      }
     } else {
       pwError.textContent = "Şifre yanlış, tekrar dene.";
       pwInput.value = "";
@@ -1085,6 +1185,7 @@
     }
   }
   document.getElementById("passwordSubmit").addEventListener("click", tryPassword);
+  document.getElementById("testNotify").addEventListener("click", showTestNotification);
   pwInput.addEventListener("keydown", function(e){ if (e.key === "Enter") tryPassword(); });
 
   /* ---------------- scene switching ---------------- */

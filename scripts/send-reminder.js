@@ -103,7 +103,13 @@ async function sendPush(accessToken, token, body) {
     body: JSON.stringify({
       message: {
         token,
-        notification: { body },
+        // A title is required: without one FCM rejects the message
+        // (notification.body alone is not a valid Notification).
+        notification: { title: "İkimizin Günlüğü", body },
+        // data is what firebase-messaging-sw.js's onBackgroundMessage reads:
+        // with a notification payload FCM displays it itself and the handler
+        // is not called, so the service worker could not control the click.
+        data: { title: "İkimizin Günlüğü", body, url: "https://fahrrriiiii-lab.github.io/fy-takvim/" },
         webpush: { fcm_options: { link: "https://fahrrriiiii-lab.github.io/fy-takvim/" } },
       },
     }),
@@ -127,10 +133,20 @@ async function main() {
   const minute = parseInt(p.minute, 10);
   const today = `${p.year}-${p.month}-${p.day}`;
 
-  // 23:00-23:09 -> first reminder window; 23:30-23:39 -> second. Outside
-  // these, there's nothing to do (most of the every-10-min ticks exit here).
-  const inFirstWindow = hour === 23 && minute < 10;
-  const inSecondWindow = hour === 23 && minute >= 30 && minute < 40;
+  // Two reminders: 23:00-23:29 ("yazma vakti") and 23:30-23:59 ("henüz
+  // yazmadın").
+  //
+  // Why the windows are this wide: GitHub Actions never starts a job at the
+  // minute it was queued. In this repo's own run history a tick queued at
+  // 08:08 UTC only executed at 11:09 Amman time — three hours late. With the
+  // old 10-minute windows a delayed tick always landed outside them, printed
+  // "Pencere dışı" and exited, which is exactly why no reminder ever
+  // arrived. The windows now cover the whole hour; each still sends at most
+  // once per day (sentFirst / sentSecond below), so a wide window can only
+  // make a reminder late, never duplicate it. 23:30 stays the boundary, so
+  // the second reminder is still the "you haven't written yet" one.
+  const inFirstWindow = hour === 23 && minute < 30;
+  const inSecondWindow = hour === 23 && minute >= 30;
   if (!MANUAL && !inFirstWindow && !inSecondWindow) {
     console.log(`Pencere dışı (${p.hour}:${p.minute} Amman), çıkılıyor.`);
     return;

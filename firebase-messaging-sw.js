@@ -13,14 +13,37 @@ firebase.initializeApp({
 });
 
 var messaging = firebase.messaging();
+var DEFAULT_URL = "https://fahrrriiiii-lab.github.io/fy-takvim/";
 
 // Shows the notification when it arrives while the site isn't open/focused.
+// The reminder script sends a `data` payload (not `notification`), so this
+// handler is what actually displays it — and it is also the only place that
+// can decide what a tap does.
 messaging.onBackgroundMessage(function(payload){
-  var title = (payload.notification && payload.notification.title) || "İkimizin Günlüğü";
-  var body = (payload.notification && payload.notification.body) || "Bugünü yazma zamanı geldi.";
-  self.registration.showNotification(title, {
+  var d = payload.data || {};
+  var n = payload.notification || {};
+  var title = d.title || n.title || "İkimizin Günlüğü";
+  var body = d.body || n.body || "Bugünü yazma zamanı geldi.";
+  return self.registration.showNotification(title, {
     body: body,
-    icon: "photos/p01.jpg",
-    tag: "gunluk-hatirlatma"
+    icon: "icons/icon-192.png",
+    badge: "icons/icon-192.png",
+    tag: "gunluk-hatirlatma",
+    renotify: true,
+    data: { url: d.url || DEFAULT_URL }
   });
+});
+
+// Tapping the notification opens (or focuses) the diary.
+self.addEventListener("notificationclick", function(event){
+  event.notification.close();
+  var url = (event.notification.data && event.notification.data.url) || DEFAULT_URL;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function(list){
+      for (var i = 0; i < list.length; i++){
+        if (list[i].url.indexOf("fy-takvim") !== -1 && "focus" in list[i]) return list[i].focus();
+      }
+      return self.clients.openWindow(url);
+    })
+  );
 });

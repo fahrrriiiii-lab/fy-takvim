@@ -10,48 +10,27 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="fy.">
-<meta name="theme-color" content="#c0613f">
+<meta name="theme-color" content="#08080a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+  /* fixed premium dark theme — always on, regardless of device setting */
   :root{
     padding-top: env(safe-area-inset-top,0px);
     padding-bottom: env(safe-area-inset-bottom,0px);
-    --bg:#fbf6f1;
-    --fg:#2b2420;
-    --muted:#8a7d72;
-    --accent:#c0613f;
-    --accent-2:#5c7267;
-    --card:#ffffff;
-    --line:rgba(43,36,32,.12);
-    --shadow:0 18px 40px -22px rgba(43,36,32,.35);
-    --accent-rgb:192,97,63;
-    --accent-2-rgb:92,114,103;
-    color-scheme: light;
-  }
-  @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]){
-      --bg:#1c1815;
-      --fg:#f1e9e1;
-      --muted:#b3a496;
-      --accent:#e2835d;
-      --accent-2:#8fb3a1;
-      --card:#272120;
-      --line:rgba(241,233,225,.14);
-      --shadow:0 18px 40px -22px rgba(0,0,0,.6);
-      color-scheme: dark;
-    }
-  }
-  :root[data-theme="dark"]{
-    --bg:#1c1815;
-    --fg:#f1e9e1;
-    --muted:#b3a496;
+    --bg:#08080a;
+    --bg-2:#0f0f13;
+    --fg:#f4f2ee;
+    --muted:#908d97;
     --accent:#e2835d;
     --accent-2:#8fb3a1;
-    --card:#272120;
-    --line:rgba(241,233,225,.14);
-    --shadow:0 18px 40px -22px rgba(0,0,0,.6);
+    --card:#141318;
+    --card-2:#1b1a21;
+    --line:rgba(255,255,255,.09);
+    --shadow:0 24px 54px -26px rgba(0,0,0,.75);
+    --accent-rgb:226,131,93;
+    --accent-2-rgb:143,179,161;
     color-scheme: dark;
   }
 
@@ -264,44 +243,56 @@
     font-size:1rem;
   }
   .icon-btn[disabled]{opacity:.35;cursor:not-allowed}
-  .weekday-row,.day-grid{
-    display:grid;
-    grid-template-columns:repeat(7,1fr);
-    gap:.35rem;
+  /* horizontal, scrollable day-strip (schedule-calendar / visualize-booking style) */
+  .day-strip{
+    display:flex;
+    gap:.5rem;
+    overflow-x:auto;
+    scroll-snap-type:x proximity;
+    scroll-padding-inline:max(16px, env(safe-area-inset-left,0px));
+    padding:.3rem max(2px, env(safe-area-inset-left,0px)) .6rem;
+    margin-inline:max(-16px, calc(-1 * env(safe-area-inset-left,0px) - 0px));
+    padding-inline:max(16px, env(safe-area-inset-left,0px));
+    -ms-overflow-style:none;
+    scrollbar-width:none;
   }
-  .weekday-row div{
-    text-align:center;
-    font-size:.72rem;
-    color:var(--muted);
-    letter-spacing:.06em;
-    text-transform:uppercase;
-  }
-  .day-cell{
-    aspect-ratio:1;
-    border-radius:10px;
-    border:1px solid transparent;
+  .day-strip::-webkit-scrollbar{display:none}
+  .day-pill{
+    scroll-snap-align:center;
+    flex:0 0 auto;
+    width:3.1rem;
+    min-height:4.1rem;
+    border-radius:16px;
+    border:1px solid var(--line);
     background:var(--card);
+    color:var(--fg);
     display:flex;
     flex-direction:column;
     align-items:center;
     justify-content:center;
-    font-size:.92rem;
-    gap:.15rem;
+    gap:.3rem;
     cursor:pointer;
-    color:var(--fg);
-    min-width:0;
+    font-family:inherit;
+    padding:.55rem 0;
   }
-  .day-cell.empty{background:transparent;cursor:default}
-  .day-cell.future,.day-cell.before-start{
+  .day-pill-wd{font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .day-pill-num{font-size:1.1rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .day-pill .dot{width:4px;height:4px;border-radius:50%;background:var(--accent-2)}
+  .day-pill.future,.day-pill.before-start{
     opacity:.3;
     cursor:not-allowed;
-    background:transparent;
-    border:1px dashed var(--line);
+    border-style:dashed;
   }
-  .day-cell.today{border-color:var(--accent);font-weight:700}
-  .day-cell .dot{width:5px;height:5px;border-radius:50%;background:var(--accent-2)}
-  .day-cell:not(.empty):not(.future):not(.before-start):hover{border-color:var(--accent)}
-  .legend{display:flex;gap:1rem;flex-wrap:wrap;font-size:.78rem;color:var(--muted)}
+  .day-pill.today:not(.selected){border-color:rgba(var(--accent-rgb),.65)}
+  .day-pill.selected{
+    background:var(--accent);
+    border-color:var(--accent);
+    color:#15110e;
+    box-shadow:0 14px 28px -14px rgba(var(--accent-rgb),.65);
+  }
+  .day-pill.selected .day-pill-wd{color:rgba(0,0,0,.55)}
+  .day-pill.selected .dot{background:#15110e}
+  .legend{display:flex;gap:1rem;flex-wrap:wrap;font-size:.78rem;color:var(--muted);margin:0}
   .legend span{display:inline-flex;align-items:center;gap:.35rem}
   .legend .dot{width:6px;height:6px;border-radius:50%;background:var(--accent-2);display:inline-block}
 
@@ -361,52 +352,53 @@
   }
   .gate-card{
     width:100%;
-    max-width:360px;
-    background:var(--card);
+    max-width:380px;
+    background:linear-gradient(180deg, var(--card-2), var(--card));
     border:1px solid var(--line);
-    border-radius:20px;
-    padding:1.7rem 1.5rem;
+    border-radius:26px;
+    padding:2.1rem 1.6rem 1.8rem;
     box-shadow:var(--shadow);
     text-align:center;
+    position:relative;
+  }
+  .gate-mark{
+    width:2.6rem;height:2.6rem;
+    margin:0 auto .9rem;
+    border-radius:14px;
+    background:linear-gradient(145deg, rgba(var(--accent-rgb),.9), rgba(var(--accent-2-rgb),.9));
+    display:flex;align-items:center;justify-content:center;
+    font-size:1.1rem;
+    box-shadow:0 14px 26px -12px rgba(var(--accent-rgb),.6);
   }
   .pw-input{
     width:100%;
     border:1px solid var(--line);
-    border-radius:12px;
-    padding:.85rem 1rem;
-    font-size:1.05rem;
+    border-radius:14px;
+    padding:.95rem 1rem;
+    font-size:1.1rem;
     font-family:inherit;
-    background:transparent;
+    background:rgba(255,255,255,.03);
     color:var(--fg);
-    margin:.7rem 0 .3rem;
+    margin:.9rem 0 .35rem;
     text-align:center;
-    letter-spacing:.04em;
+    letter-spacing:.08em;
   }
   .pw-input:focus{outline:2px solid var(--accent);outline-offset:1px}
   .gate-card .btn{width:100%;margin-top:.5rem}
+  .gate-card .eyebrow{letter-spacing:.2em}
 
-  /* ---------- modal ---------- */
-  .modal-backdrop{
-    position:fixed;inset:0;
-    background:rgba(20,16,14,.55);
-    display:flex;align-items:flex-end;justify-content:center;
-    z-index:10;
-    padding:max(16px, env(safe-area-inset-left,0px));
-  }
-  @media (min-width:520px){.modal-backdrop{align-items:center}}
-  .modal{
+  /* ---------- inline day panel (schedule-calendar / visualize-booking style) ---------- */
+  .day-panel{
     background:var(--card);
-    border-radius:20px 20px 0 0;
-    max-width:460px;width:100%;
-    padding:1.4rem;
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:1.3rem 1.3rem 1.4rem;
     box-shadow:var(--shadow);
-    max-height:80vh;
-    overflow-y:auto;
+    flex:1;
+    overflow:hidden;
   }
-  @media (min-width:520px){.modal{border-radius:20px}}
-  .modal h3{margin:.1rem 0 .9rem}
-  .modal p{line-height:1.55;white-space:pre-wrap}
-  .modal-close{margin-top:1rem}
+  .day-panel h3{margin:.1rem 0 .9rem}
+  .day-panel p{line-height:1.55;white-space:pre-wrap}
 
   .boot-error{
     position:fixed;inset:0;background:var(--bg);color:var(--fg);
@@ -419,7 +411,7 @@
   /* ========================================================= */
 
   html{-webkit-text-size-adjust:100%}
-  button,a,.day-cell,.tab-btn{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  button,a,.day-pill,.tab-btn{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 
   /* ambient "galaxy" background — a starfield canvas over a soft themed
      glow; cheap (canvas 2d, capped star count + DPR, paused off-screen),
@@ -448,13 +440,6 @@
       from{ opacity:0; transform:translateY(14px) scale(.985); }
       to{ opacity:1; transform:translateY(0) scale(1); }
     }
-    .modal{ animation:modalIn .4s cubic-bezier(.22,.9,.3,1) both; }
-    @keyframes modalIn{
-      from{ opacity:0; transform:translateY(26px) scale(.97); }
-      to{ opacity:1; transform:translateY(0) scale(1); }
-    }
-    .modal-backdrop{ animation:backdropIn .3s ease both; }
-    @keyframes backdropIn{ from{opacity:0} to{opacity:1} }
     .polaroid.active{ animation:polaroidPop .6s cubic-bezier(.2,.8,.3,1) both; }
     @keyframes polaroidPop{
       from{ opacity:0; transform:rotate(var(--r,0deg)) scale(.82) translateY(10px); }
@@ -465,11 +450,24 @@
       from{ opacity:0; transform:scale(.8); }
       to{ opacity:1; transform:scale(1); }
     }
-    .day-cell:not(.empty):not(.future):not(.before-start){
-      animation:cellIn .4s ease both;
-      animation-delay:calc(var(--i,0) * 10ms);
+    .day-pill:not(.future):not(.before-start){
+      animation:pillIn .4s ease both;
+      animation-delay:calc(var(--i,0) * 18ms);
     }
-    @keyframes cellIn{ from{opacity:0; transform:scale(.9)} to{opacity:1; transform:scale(1)} }
+    @keyframes pillIn{ from{opacity:0; transform:translateY(10px) scale(.92)} to{opacity:1; transform:translateY(0) scale(1)} }
+    /* schedule-calendar / visualize-booking style reveal: each row of the
+       day panel slides up from below, staggered, whenever a day is picked */
+    .reveal-row{
+      animation:revealUp .5s cubic-bezier(.22,.85,.3,1) both;
+      animation-delay:calc(var(--i,0) * 70ms);
+    }
+    @keyframes revealUp{
+      from{ opacity:0; transform:translateY(16px); }
+      to{ opacity:1; transform:translateY(0); }
+    }
+  }
+  @media (prefers-reduced-motion:reduce){
+    .reveal-row{ animation:none; }
   }
   @media (prefers-reduced-motion:reduce){
     .bg-galaxy{opacity:.6}
@@ -484,17 +482,13 @@
   .icon-btn:active:not([disabled]){ transform:scale(.9); }
   .tab-btn:active{ transform:scale(.97); }
   .star-btn:hover{ transform:scale(1.12); }
-  .day-cell{
-    transition:transform .18s cubic-bezier(.2,.8,.3,1), border-color .18s ease, box-shadow .18s ease, background .18s ease;
+  .day-pill{
+    transition:transform .18s cubic-bezier(.2,.8,.3,1), border-color .18s ease, box-shadow .18s ease, background .18s ease, color .18s ease;
   }
-  .day-cell:not(.empty):not(.future):not(.before-start):active{
-    transform:scale(.9);
-    box-shadow:0 8px 20px -10px rgba(0,0,0,.35);
+  .day-pill:not(.future):not(.before-start):active{
+    transform:scale(.92);
   }
-  .day-cell.today{
-    box-shadow:0 0 0 1px var(--accent), 0 8px 22px -14px var(--accent);
-  }
-  .write-card,.cal-counter,.gate-card{
+  .write-card,.cal-counter,.gate-card,.day-panel{
     transition:box-shadow .2s ease, transform .2s ease;
   }
   textarea{ transition:outline-color .15s ease, border-color .15s ease; }
@@ -526,44 +520,6 @@
   .swatch.active{
     transform:scale(1.12);
     box-shadow:0 0 0 2px var(--card), 0 0 0 4px var(--fg), 0 8px 16px -6px rgba(0,0,0,.4);
-  }
-
-  /* ---------- electric border (gate card, write card, counter, today) ---------- */
-  @property --electric-angle{
-    syntax:'<angle>';
-    inherits:false;
-    initial-value:0deg;
-  }
-  @keyframes electricSpin{ to{ --electric-angle:360deg; } }
-  .electric-border{ position:relative; isolation:isolate; }
-  .electric-border::before,
-  .day-cell.today::before{
-    content:"";
-    position:absolute;
-    inset:-2px;
-    border-radius:inherit;
-    padding:1.5px;
-    background:conic-gradient(from var(--electric-angle),
-      transparent 0 62%,
-      rgba(var(--accent-rgb),.55) 76%,
-      #fff 86%,
-      rgba(var(--accent-rgb),.55) 92%,
-      transparent 100%);
-    -webkit-mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite:xor;
-            mask-composite:exclude;
-    pointer-events:none;
-    z-index:2;
-  }
-  .day-cell{ position:relative; border-radius:10px; }
-  .day-cell.today::before{ inset:-2px; border-radius:10px; }
-  @media (prefers-reduced-motion:no-preference){
-    .electric-border::before,
-    .day-cell.today::before{ animation:electricSpin 3.4s linear infinite; }
-  }
-  @media (prefers-reduced-motion:reduce){
-    .electric-border::before,
-    .day-cell.today::before{ background:rgba(var(--accent-rgb),.6); mask:none; -webkit-mask:none; padding:0; inset:0; opacity:.14; }
   }
 
   /* ---------- specular (glass) buttons ---------- */
@@ -753,7 +709,10 @@
 
 <!-- ================= PASSWORD GATE ================= -->
 <div id="passwordScreen">
-  <div class="gate-card electric-border">
+  <div class="gate-card">
+    <div class="gate-mark" aria-hidden="true">
+      <svg width="18" height="16" viewBox="0 0 20 18"><path d="M10 17S1 11 1 5.6C1 2.5 3.4 1 6 1c1.9 0 3.3 1 4 2.3C10.7 2 12.1 1 14 1c2.6 0 4.9 1.5 4.9 4.6 0 5.4-9 11.4-9 11.4Z" fill="#fff"/></svg>
+    </div>
     <p class="eyebrow">Giriş</p>
     <h1 style="margin:0 0 .3rem;font-size:1.3rem">Şifreni gir</h1>
     <p class="count-sub" style="margin:0">Bu günlük sadece ikinize özel.</p>
@@ -793,7 +752,7 @@
     <p class="eyebrow">Saat 23:00</p>
     <h1 style="margin:0 0 .2rem" id="writeHeading">Bugün nasıl geçti?</h1>
     <p class="write-date" id="writeDateLabel"></p>
-    <div class="write-card electric-border">
+    <div class="write-card">
       <textarea id="entryText" placeholder="Bugünü anlat… ne yaptınız, neye güldünüz, aklında ne kaldı?"></textarea>
       <div style="display:flex;align-items:center;gap:.8rem;flex-wrap:wrap">
         <button class="btn" id="saveEntry">Kaydet ve takvimi aç</button>
@@ -807,7 +766,7 @@
     <p class="eyebrow">Günü puanla</p>
     <h1 style="margin:0 0 .2rem" id="ratingHeading">Bugün nasıldı?</h1>
     <p class="write-date" id="ratingDateLabel"></p>
-    <div class="write-card electric-border">
+    <div class="write-card">
       <div class="star-row" id="starRow" role="group" aria-label="1-10 arası puan"></div>
       <p class="rating-label" id="ratingLabel">Bir puan seç</p>
       <button class="btn" id="saveRating" disabled>Kaydet ve takvime geç</button>
@@ -816,7 +775,7 @@
 
   <!-- ================= CALENDAR SCREEN ================= -->
   <section id="calendarScreen" hidden>
-    <div class="cal-counter electric-border">
+    <div class="cal-counter">
       <div>
         <p class="eyebrow" style="margin-bottom:.15rem">Bugün</p>
         <span id="calCounterText">— . günümüz</span>
@@ -831,26 +790,17 @@
         <button class="icon-btn" id="nextMonth" aria-label="Sonraki ay">›</button>
       </div>
     </div>
-    <div class="weekday-row">
-      <div>Pt</div><div>Sa</div><div>Ça</div><div>Pe</div><div>Cu</div><div>Ct</div><div>Pz</div>
-    </div>
-    <div class="day-grid" id="dayGrid"></div>
-    <div class="legend">
-      <span><i class="dot"></i> yazılmış gün</span>
-      <span>Tıkla, o günü oku</span>
+
+    <div class="day-strip" id="dayStrip"></div>
+    <p class="legend"><span><i class="dot"></i> yazılmış gün</span><span>Bir güne dokun</span></p>
+
+    <div class="day-panel" id="dayPanel">
+      <p class="eyebrow" id="panelDateLabel"></p>
+      <h3 id="panelTitle">Bu gün</h3>
+      <div id="panelBody"><p class="empty-state">Yükleniyor…</p></div>
     </div>
   </section>
 
-</div>
-
-<!-- ================= ENTRY MODAL ================= -->
-<div class="modal-backdrop" id="entryModal" hidden>
-  <div class="modal">
-    <p class="eyebrow" id="modalDateLabel"></p>
-    <h3 id="modalTitle">Bu gün</h3>
-    <div id="modalBody"><p class="empty-state">Yükleniyor…</p></div>
-    <button class="btn ghost modal-close" id="closeModal">Kapat</button>
-  </div>
 </div>
 
 <script>
@@ -859,16 +809,16 @@
 
   /* ---------------- theme color (10 selectable accents) ---------------- */
   var THEME_COLORS = [
-    { id:"terracotta", name:"Toprak",   accent:"#c0613f", accent2:"#5c7267" },
-    { id:"rose",       name:"Gül",      accent:"#c2495f", accent2:"#7a6a8c" },
-    { id:"plum",       name:"Erik",     accent:"#8c4a7a", accent2:"#4f6f8c" },
-    { id:"ocean",      name:"Okyanus",  accent:"#2f7a8c", accent2:"#c08a3f" },
-    { id:"forest",     name:"Orman",    accent:"#3f7a52", accent2:"#a9683f" },
-    { id:"sunset",     name:"Gün batımı", accent:"#d9793a", accent2:"#4f6a7a" },
-    { id:"berry",      name:"Böğürtlen", accent:"#9c3d5e", accent2:"#3f8c7a" },
-    { id:"lavender",   name:"Lavanta",  accent:"#7a5fa6", accent2:"#c08a5a" },
-    { id:"amber",      name:"Kehribar", accent:"#c99a3f", accent2:"#5f7a6a" },
-    { id:"slate",      name:"Gri-mavi", accent:"#4a6a8c", accent2:"#a65f5f" }
+    { id:"terracotta", name:"Toprak",   accent:"#e2835d", accent2:"#8fb3a1" },
+    { id:"rose",       name:"Gül",      accent:"#ef7a92", accent2:"#a78bc9" },
+    { id:"plum",       name:"Erik",     accent:"#c173ac", accent2:"#6fa3cc" },
+    { id:"ocean",      name:"Okyanus",  accent:"#4bb4cf", accent2:"#e7bd73" },
+    { id:"forest",     name:"Orman",    accent:"#63cb86", accent2:"#e2a568" },
+    { id:"sunset",     name:"Gün batımı", accent:"#f4985f", accent2:"#79a6c9" },
+    { id:"berry",      name:"Böğürtlen", accent:"#dd6c9b", accent2:"#5fd0b2" },
+    { id:"lavender",   name:"Lavanta",  accent:"#ab92fb", accent2:"#e7bd73" },
+    { id:"amber",      name:"Kehribar", accent:"#f2c25f", accent2:"#86b0a1" },
+    { id:"slate",      name:"Gri-mavi", accent:"#78aae0", accent2:"#d79494" }
   ];
   var THEME_STORAGE_KEY = "fyThemeColor";
 
@@ -1287,16 +1237,21 @@
   var todayParts = TODAY.split("-").map(Number);
   var startParts = START.split("-").map(Number);
 
+  var selectedDateStr = null;
+
   function openCalendar(){
     calMonth = {year: todayParts[0], month: todayParts[1]-1};
     document.getElementById("calCounterNum").textContent = TODAY_DAYNUM;
     document.getElementById("calCounterText").textContent = TODAY_DAYNUM+". günümüz · "+formatHuman(TODAY);
     renderCalendar();
+    selectDay(TODAY);
     showOnly(calEl);
   }
 
   function isBeforeStartMonth(y,m){ return (y<startParts[0]) || (y===startParts[0] && m<startParts[1]-1); }
   function isAfterTodayMonth(y,m){ return (y>todayParts[0]) || (y===todayParts[0] && m>todayParts[1]-1); }
+
+  var WEEKDAY_SHORT = ["Pt","Sa","Ça","Pe","Cu","Ct","Pz"];
 
   function renderCalendar(){
     var y = calMonth.year, m = calMonth.month;
@@ -1306,51 +1261,55 @@
     var nextY = m===11?y+1:y, nextM = m===11?0:m+1;
     document.getElementById("nextMonth").disabled = isAfterTodayMonth(nextY, nextM);
 
-    var grid = document.getElementById("dayGrid");
-    grid.innerHTML = "";
+    var strip = document.getElementById("dayStrip");
+    strip.innerHTML = "";
 
-    var firstOfMonth = new Date(Date.UTC(y,m,1));
-    var firstWeekday = (firstOfMonth.getUTCDay()+6)%7; // Monday=0
     var daysInMonth = new Date(Date.UTC(y,m+1,0)).getUTCDate();
-
-    for (var i=0;i<firstWeekday;i++){
-      var blank = document.createElement("div");
-      blank.className = "day-cell empty";
-      grid.appendChild(blank);
-    }
+    var todayPillEl = null;
 
     for (var d=1; d<=daysInMonth; d++){
       var dateStr = y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
-      var cell = document.createElement("div");
-      cell.className = "day-cell";
-      cell.textContent = d;
-      cell.style.setProperty("--i", String((i + d) % 14));
+      var weekday = (new Date(Date.UTC(y,m,d)).getUTCDay()+6)%7; // Monday=0
+      var pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = "day-pill";
+      pill.style.setProperty("--i", String(d % 14));
+      pill.dataset.date = dateStr;
+      pill.innerHTML =
+        '<span class="day-pill-wd">'+WEEKDAY_SHORT[weekday]+'</span>' +
+        '<span class="day-pill-num">'+d+'</span>';
 
       var beforeStart = dateToUTCms(dateStr) < dateToUTCms(START);
       var afterToday = dateToUTCms(dateStr) > dateToUTCms(TODAY);
       var isToday = dateStr === TODAY;
 
       if (beforeStart){
-        cell.classList.add("before-start");
+        pill.classList.add("before-start");
       } else if (afterToday){
-        cell.classList.add("future");
+        pill.classList.add("future");
       } else {
-        if (isToday) cell.classList.add("today");
-        cell.addEventListener("click", (function(ds){
-          return function(){ openDayModal(ds); };
+        if (isToday){ pill.classList.add("today"); todayPillEl = pill; }
+        if (dateStr === selectedDateStr) pill.classList.add("selected");
+        pill.addEventListener("click", (function(ds){
+          return function(){ selectDay(ds); };
         })(dateStr));
-        markIfHasEntry(cell, dateStr);
+        markIfHasEntry(pill, dateStr);
       }
-      grid.appendChild(cell);
+      strip.appendChild(pill);
     }
+
+    requestAnimationFrame(function(){
+      var target = strip.querySelector('.day-pill.selected') || todayPillEl;
+      if (target) target.scrollIntoView({ block:"nearest", inline:"center" });
+    });
   }
 
-  async function markIfHasEntry(cell, dateStr){
+  async function markIfHasEntry(pill, dateStr){
     var snap = await getEntry(dateStr);
     if (snap && snap.exists){
       var dot = document.createElement("span");
       dot.className = "dot";
-      cell.appendChild(dot);
+      pill.appendChild(dot);
     }
   }
 
@@ -1365,8 +1324,7 @@
     renderCalendar();
   });
 
-  /* ---------------- modal ---------------- */
-  var modal = document.getElementById("entryModal");
+  /* ---------------- inline day panel (schedule-calendar / visualize-booking style) ---------------- */
   var countdownTimer = null;
 
   function stopCountdown(){
@@ -1378,24 +1336,31 @@
       var secs = secondsUntil2300();
       if (secs <= 0){
         stopCountdown();
-        body.innerHTML = '<p class="empty-state">Saat 23:00 geldi — günü yazmak için sayfayı yenile.</p>';
+        body.innerHTML = '<p class="empty-state reveal-row">Saat 23:00 geldi — günü yazmak için sayfayı yenile.</p>';
         return;
       }
       body.innerHTML =
-        '<p class="empty-state countdown">Bugünün notu saat 23:00’de yazılabilir.<br><b>'+
+        '<p class="empty-state countdown reveal-row">Bugünün notu saat 23:00’de yazılabilir.<br><b>'+
         formatCountdown(secs)+'</b> kaldı.</p>';
     }
     tick();
     countdownTimer = setInterval(tick, 1000);
   }
 
-  async function openDayModal(dateStr){
+  async function selectDay(dateStr){
     stopCountdown();
-    document.getElementById("modalDateLabel").textContent = formatHuman(dateStr)+" · "+dayNumberFor(dateStr)+". gün";
-    decryptText(document.getElementById("modalTitle"), dateStr===TODAY ? "Bugün" : "O gün", 400);
-    var body = document.getElementById("modalBody");
-    body.innerHTML = '<p class="empty-state">Yükleniyor…</p>';
-    modal.hidden = false;
+    selectedDateStr = dateStr;
+
+    document.querySelectorAll(".day-pill").forEach(function(p){
+      p.classList.toggle("selected", p.dataset.date === dateStr);
+    });
+    var selectedPill = document.querySelector('.day-pill[data-date="'+dateStr+'"]');
+    if (selectedPill) selectedPill.scrollIntoView({ block:"nearest", inline:"center" });
+
+    document.getElementById("panelDateLabel").textContent = formatHuman(dateStr)+" · "+dayNumberFor(dateStr)+". gün";
+    decryptText(document.getElementById("panelTitle"), dateStr===TODAY ? "Bugün" : "O gün", 400);
+    var body = document.getElementById("panelBody");
+    body.innerHTML = '<p class="empty-state reveal-row">Yükleniyor…</p>';
 
     if (dateStr === TODAY && currentHour() < 23){
       renderCountdown(body);
@@ -1403,12 +1368,14 @@
     }
 
     var snap = await getEntry(dateStr);
+    if (dateStr !== selectedDateStr) return; // a newer selection arrived first
     var notes = (snap && snap.exists && snap.data() && snap.data().notes) || {};
 
     body.innerHTML = "";
 
     var tabs = document.createElement("div");
-    tabs.className = "person-tabs";
+    tabs.className = "person-tabs reveal-row";
+    tabs.style.setProperty("--i", "0");
     var fahriBtn = document.createElement("button");
     fahriBtn.type = "button"; fahriBtn.className = "tab-btn"; fahriBtn.textContent = "Fahri";
     var yagmurBtn = document.createElement("button");
@@ -1418,7 +1385,8 @@
     body.appendChild(tabs);
 
     var noteArea = document.createElement("div");
-    noteArea.className = "person-note-area";
+    noteArea.className = "person-note-area reveal-row";
+    noteArea.style.setProperty("--i", "1");
     body.appendChild(noteArea);
 
     function renderNoteInto(container, note){
@@ -1454,19 +1422,16 @@
       var myNote = notes && notes[role];
       var writeBtn = document.createElement("button");
       writeBtn.type = "button";
-      writeBtn.className = "btn";
+      writeBtn.className = "btn reveal-row";
+      writeBtn.style.setProperty("--i", "2");
       writeBtn.style.marginTop = "1rem";
       writeBtn.textContent = myNote && myNote.text ? "Düzenle" : "Bugünü yaz";
       writeBtn.addEventListener("click", function(){
-        modal.hidden = true;
         openWriteScreen(myNote && myNote.text);
       });
       body.appendChild(writeBtn);
     }
-
   }
-  document.getElementById("closeModal").addEventListener("click", function(){ stopCountdown(); modal.hidden = true; });
-  modal.addEventListener("click", function(e){ if (e.target===modal){ stopCountdown(); modal.hidden = true; } });
 
 })();
 </script>

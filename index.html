@@ -26,6 +26,8 @@
     --card:#ffffff;
     --line:rgba(43,36,32,.12);
     --shadow:0 18px 40px -22px rgba(43,36,32,.35);
+    --accent-rgb:192,97,63;
+    --accent-2-rgb:92,114,103;
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark){
@@ -419,38 +421,19 @@
   html{-webkit-text-size-adjust:100%}
   button,a,.day-cell,.tab-btn{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 
-  /* ambient animated background — cheap (transform/opacity only),
-     fixed behind everything, disabled under prefers-reduced-motion */
-  .bg-aurora{
+  /* ambient "galaxy" background — a starfield canvas over a soft themed
+     glow; cheap (canvas 2d, capped star count + DPR, paused off-screen),
+     disabled under prefers-reduced-motion */
+  .bg-galaxy{
     position:fixed;
-    inset:-10vh -10vw;
+    inset:0;
     z-index:0;
     pointer-events:none;
-    overflow:hidden;
-    opacity:.55;
-  }
-  .bg-aurora i{
-    position:absolute;
-    border-radius:50%;
-    filter:blur(60px);
-    opacity:.5;
-    will-change:transform;
-    background:radial-gradient(circle at 30% 30%, var(--accent), transparent 70%);
-  }
-  .bg-aurora i:nth-child(1){ width:52vmax; height:52vmax; top:-18vmax; left:-14vmax; animation:auroraDrift1 26s ease-in-out infinite; }
-  .bg-aurora i:nth-child(2){ width:46vmax; height:46vmax; bottom:-16vmax; right:-12vmax; background:radial-gradient(circle at 60% 40%, var(--accent-2), transparent 70%); animation:auroraDrift2 32s ease-in-out infinite; }
-  .bg-aurora i:nth-child(3){ width:34vmax; height:34vmax; top:38%; left:58%; background:radial-gradient(circle at 50% 50%, var(--accent), transparent 72%); opacity:.35; animation:auroraDrift3 22s ease-in-out infinite; }
-  @keyframes auroraDrift1{
-    0%,100%{ transform:translate(0,0) scale(1); }
-    50%{ transform:translate(6vw,8vh) scale(1.08); }
-  }
-  @keyframes auroraDrift2{
-    0%,100%{ transform:translate(0,0) scale(1); }
-    50%{ transform:translate(-5vw,-6vh) scale(1.06); }
-  }
-  @keyframes auroraDrift3{
-    0%,100%{ transform:translate(0,0) scale(1); }
-    50%{ transform:translate(-4vw,5vh) scale(1.12); }
+    display:block;
+    background:
+      radial-gradient(ellipse 70% 55% at 18% 8%, rgba(var(--accent-rgb),.18), transparent 60%),
+      radial-gradient(ellipse 65% 55% at 85% 92%, rgba(var(--accent-2-rgb),.16), transparent 60%),
+      var(--bg);
   }
   .stage{position:relative;z-index:1}
   body{background:var(--bg)}
@@ -489,7 +472,7 @@
     @keyframes cellIn{ from{opacity:0; transform:scale(.9)} to{opacity:1; transform:scale(1)} }
   }
   @media (prefers-reduced-motion:reduce){
-    .bg-aurora{display:none}
+    .bg-galaxy{opacity:.6}
   }
 
   /* micro-interactions */
@@ -545,6 +528,83 @@
     box-shadow:0 0 0 2px var(--card), 0 0 0 4px var(--fg), 0 8px 16px -6px rgba(0,0,0,.4);
   }
 
+  /* ---------- electric border (gate card, write card, counter, today) ---------- */
+  @property --electric-angle{
+    syntax:'<angle>';
+    inherits:false;
+    initial-value:0deg;
+  }
+  @keyframes electricSpin{ to{ --electric-angle:360deg; } }
+  .electric-border{ position:relative; isolation:isolate; }
+  .electric-border::before,
+  .day-cell.today::before{
+    content:"";
+    position:absolute;
+    inset:-2px;
+    border-radius:inherit;
+    padding:1.5px;
+    background:conic-gradient(from var(--electric-angle),
+      transparent 0 62%,
+      rgba(var(--accent-rgb),.55) 76%,
+      #fff 86%,
+      rgba(var(--accent-rgb),.55) 92%,
+      transparent 100%);
+    -webkit-mask:linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite:xor;
+            mask-composite:exclude;
+    pointer-events:none;
+    z-index:2;
+  }
+  .day-cell{ position:relative; border-radius:10px; }
+  .day-cell.today::before{ inset:-2px; border-radius:10px; }
+  @media (prefers-reduced-motion:no-preference){
+    .electric-border::before,
+    .day-cell.today::before{ animation:electricSpin 3.4s linear infinite; }
+  }
+  @media (prefers-reduced-motion:reduce){
+    .electric-border::before,
+    .day-cell.today::before{ background:rgba(var(--accent-rgb),.6); mask:none; -webkit-mask:none; padding:0; inset:0; opacity:.14; }
+  }
+
+  /* ---------- specular (glass) buttons ---------- */
+  .btn{
+    position:relative;
+    overflow:hidden;
+    isolation:isolate;
+    background:
+      linear-gradient(to bottom, rgba(255,255,255,.26), rgba(255,255,255,0) 58%),
+      var(--accent);
+    border:1px solid rgba(255,255,255,.22);
+  }
+  .btn::before{
+    content:"";
+    position:absolute;
+    top:0; left:-60%;
+    width:35%; height:100%;
+    background:linear-gradient(115deg, transparent, rgba(255,255,255,.55), transparent);
+    transform:skewX(-18deg);
+    pointer-events:none;
+  }
+  @media (prefers-reduced-motion:no-preference){
+    .btn::before{ animation:btnSheen 5.5s ease-in-out infinite; }
+  }
+  @keyframes btnSheen{
+    0%{ left:-60%; }
+    20%{ left:140%; }
+    100%{ left:140%; }
+  }
+  .btn::after{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:radial-gradient(120px 120px at var(--mx,50%) var(--my,0%), rgba(255,255,255,.4), transparent 60%);
+    opacity:0;
+    transition:opacity .25s ease;
+    pointer-events:none;
+  }
+  .btn:hover::after{ opacity:1; }
+  .btn.ghost::before,.btn.ghost::after{ display:none; }
+
   /* ---------- mobile-first refinements ---------- */
   @media (max-width:380px){
     .stage{ padding-block:1.6rem 2.4rem; }
@@ -559,7 +619,97 @@
 </head>
 <body>
 
-<div class="bg-aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+<canvas id="bgGalaxy" class="bg-galaxy" aria-hidden="true"></canvas>
+<script>
+(function(){
+  var canvas = document.getElementById("bgGalaxy");
+  if (!canvas || !canvas.getContext) return;
+  var ctx = canvas.getContext("2d");
+  var reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var DPR = Math.min(window.devicePixelRatio || 1, 2);
+  var W = 0, H = 0, stars = [], shooting = null, raf = null;
+
+  function resize(){
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    canvas.style.width = W + "px";
+    canvas.style.height = H + "px";
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    var count = Math.max(40, Math.min(150, Math.round((W * H) / 9000)));
+    stars = [];
+    for (var i = 0; i < count; i++){
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() * 1.3 + .3,
+        baseA: Math.random() * .45 + .35,
+        phase: Math.random() * Math.PI * 2,
+        speed: Math.random() * .0016 + .0005
+      });
+    }
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  function maybeSpawnShooting(){
+    if (!shooting && Math.random() < 0.0025){
+      shooting = {
+        x: Math.random() * W * 0.6,
+        y: -10,
+        vx: 5 + Math.random() * 4,
+        vy: 3.5 + Math.random() * 3,
+        life: 0,
+        maxLife: 40
+      };
+    }
+  }
+
+  function draw(t){
+    ctx.clearRect(0, 0, W, H);
+    for (var i = 0; i < stars.length; i++){
+      var s = stars[i];
+      var a = reduceMotion ? s.baseA : s.baseA + Math.sin(t * s.speed + s.phase) * .3;
+      ctx.globalAlpha = Math.max(0, Math.min(1, a));
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (!reduceMotion){
+      maybeSpawnShooting();
+      if (shooting){
+        shooting.x += shooting.vx; shooting.y += shooting.vy; shooting.life++;
+        var grad = ctx.createLinearGradient(
+          shooting.x, shooting.y,
+          shooting.x - shooting.vx * 6, shooting.y - shooting.vy * 6
+        );
+        grad.addColorStop(0, "rgba(255,255,255,.9)");
+        grad.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(shooting.x, shooting.y);
+        ctx.lineTo(shooting.x - shooting.vx * 6, shooting.y - shooting.vy * 6);
+        ctx.stroke();
+        if (shooting.life > shooting.maxLife || shooting.x > W + 20 || shooting.y > H + 20) shooting = null;
+      }
+      raf = requestAnimationFrame(draw);
+    }
+  }
+
+  if (reduceMotion){
+    draw(0);
+  } else {
+    raf = requestAnimationFrame(draw);
+    document.addEventListener("visibilitychange", function(){
+      if (document.hidden){ if (raf) cancelAnimationFrame(raf); raf = null; }
+      else if (!raf){ raf = requestAnimationFrame(draw); }
+    });
+  }
+})();
+</script>
 
 <!-- Firebase (shared storage for both people's notes/ratings + push reminders) -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -603,7 +753,7 @@
 
 <!-- ================= PASSWORD GATE ================= -->
 <div id="passwordScreen">
-  <div class="gate-card">
+  <div class="gate-card electric-border">
     <p class="eyebrow">Giriş</p>
     <h1 style="margin:0 0 .3rem;font-size:1.3rem">Şifreni gir</h1>
     <p class="count-sub" style="margin:0">Bu günlük sadece ikinize özel.</p>
@@ -633,7 +783,7 @@
     </div>
     <p class="eyebrow">30 Haziran 2025'ten beri</p>
     <div class="count-number" id="dayCount">0</div>
-    <h1 style="margin:0;font-size:1.2rem">birlikte geçirdiğimiz gün</h1>
+    <h1 style="margin:0;font-size:1.2rem" id="counterHeading">birlikte geçirdiğimiz gün</h1>
     <p class="count-sub" id="counterSub">Bugünün tarihi yükleniyor…</p>
     <button class="btn" id="toNext">Devam et</button>
   </section>
@@ -641,9 +791,9 @@
   <!-- ================= WRITE SCREEN ================= -->
   <section id="writeScreen" hidden>
     <p class="eyebrow">Saat 23:00</p>
-    <h1 style="margin:0 0 .2rem">Bugün nasıl geçti?</h1>
+    <h1 style="margin:0 0 .2rem" id="writeHeading">Bugün nasıl geçti?</h1>
     <p class="write-date" id="writeDateLabel"></p>
-    <div class="write-card">
+    <div class="write-card electric-border">
       <textarea id="entryText" placeholder="Bugünü anlat… ne yaptınız, neye güldünüz, aklında ne kaldı?"></textarea>
       <div style="display:flex;align-items:center;gap:.8rem;flex-wrap:wrap">
         <button class="btn" id="saveEntry">Kaydet ve takvimi aç</button>
@@ -655,9 +805,9 @@
   <!-- ================= RATING SCREEN ================= -->
   <section id="ratingScreen" hidden>
     <p class="eyebrow">Günü puanla</p>
-    <h1 style="margin:0 0 .2rem">Bugün nasıldı?</h1>
+    <h1 style="margin:0 0 .2rem" id="ratingHeading">Bugün nasıldı?</h1>
     <p class="write-date" id="ratingDateLabel"></p>
-    <div class="write-card">
+    <div class="write-card electric-border">
       <div class="star-row" id="starRow" role="group" aria-label="1-10 arası puan"></div>
       <p class="rating-label" id="ratingLabel">Bir puan seç</p>
       <button class="btn" id="saveRating" disabled>Kaydet ve takvime geç</button>
@@ -666,7 +816,7 @@
 
   <!-- ================= CALENDAR SCREEN ================= -->
   <section id="calendarScreen" hidden>
-    <div class="cal-counter">
+    <div class="cal-counter electric-border">
       <div>
         <p class="eyebrow" style="margin-bottom:.15rem">Bugün</p>
         <span id="calCounterText">— . günümüz</span>
@@ -722,12 +872,20 @@
   ];
   var THEME_STORAGE_KEY = "fyThemeColor";
 
+  function hexToRgbStr(hex){
+    var m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    if (!m) return "0,0,0";
+    return parseInt(m[1],16)+","+parseInt(m[2],16)+","+parseInt(m[3],16);
+  }
+
   function applyThemeColor(id, skipSave){
     var theme = null;
     for (var i=0;i<THEME_COLORS.length;i++){ if (THEME_COLORS[i].id===id){ theme = THEME_COLORS[i]; break; } }
     if (!theme) theme = THEME_COLORS[0];
     document.documentElement.style.setProperty("--accent", theme.accent);
     document.documentElement.style.setProperty("--accent-2", theme.accent2);
+    document.documentElement.style.setProperty("--accent-rgb", hexToRgbStr(theme.accent));
+    document.documentElement.style.setProperty("--accent-2-rgb", hexToRgbStr(theme.accent2));
     if (!skipSave){
       try{ localStorage.setItem(THEME_STORAGE_KEY, theme.id); }catch(e){}
     }
@@ -761,6 +919,43 @@
     });
   }
   initThemePicker();
+
+  /* ---------------- decrypted-text heading reveal ---------------- */
+  var DECRYPT_CHARS = "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ0123456789";
+  var reducedMotionMQ = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+
+  function decryptText(el, finalText, duration){
+    if (!el) return;
+    if (reducedMotionMQ && reducedMotionMQ.matches){ el.textContent = finalText; return; }
+    duration = duration || 600;
+    var len = finalText.length;
+    var start = null;
+    if (el._decryptRaf){ cancelAnimationFrame(el._decryptRaf); }
+    function frame(ts){
+      if (start === null) start = ts;
+      var progress = Math.min(1, (ts - start) / duration);
+      var revealCount = Math.floor(progress * len);
+      var out = "";
+      for (var i=0;i<len;i++){
+        var ch = finalText[i];
+        if (ch === " " || ch === "'" || ch === "’" || i < revealCount){ out += ch; }
+        else { out += DECRYPT_CHARS[Math.floor(Math.random()*DECRYPT_CHARS.length)]; }
+      }
+      el.textContent = out;
+      if (progress < 1){ el._decryptRaf = requestAnimationFrame(frame); }
+      else { el.textContent = finalText; el._decryptRaf = null; }
+    }
+    el._decryptRaf = requestAnimationFrame(frame);
+  }
+
+  /* ---------------- specular buttons: pointer-following highlight ---------------- */
+  document.addEventListener("pointermove", function(e){
+    var btn = e.target && e.target.closest ? e.target.closest(".btn") : null;
+    if (!btn) return;
+    var r = btn.getBoundingClientRect();
+    btn.style.setProperty("--mx", ((e.clientX - r.left) / r.width * 100) + "%");
+    btn.style.setProperty("--my", ((e.clientY - r.top) / r.height * 100) + "%");
+  }, { passive:true });
 
   /* ---------------- constants ---------------- */
   var START = "2025-06-30"; // relationship start (Amman local date)
@@ -961,13 +1156,15 @@
   });
   function startIntro(){
     introEl.hidden = false;
+    decryptText(document.getElementById("introCaption"), "biz", 900);
     slideTimer = setInterval(nextSlide, 950);
     nextSlide();
   }
 
   /* ---------------- counter reveal ---------------- */
   function revealCounter(){
-    document.getElementById("dayCount").textContent = TODAY_DAYNUM;
+    decryptText(document.getElementById("dayCount"), String(TODAY_DAYNUM), 750);
+    decryptText(document.getElementById("counterHeading"), "birlikte geçirdiğimiz gün", 650);
     document.getElementById("counterSub").textContent =
       formatHuman(START)+"'ten bugüne, "+formatHuman(TODAY)+" itibarıyla.";
   }
@@ -988,6 +1185,7 @@
 
   /* ---------------- write screen ---------------- */
   function openWriteScreen(prefillText){
+    decryptText(document.getElementById("writeHeading"), "Bugün nasıl geçti?", 550);
     var roleLabel = role === "yagmur" ? "Yağmur" : "Fahri";
     document.getElementById("writeDateLabel").textContent =
       formatHuman(WDATE)+" · "+WDATE_DAYNUM+". günümüz · "+roleLabel+"'nin notu, saat 01:00'e kadar düzenlenebilir";
@@ -1063,6 +1261,7 @@
   }
 
   function openRatingScreen(){
+    decryptText(document.getElementById("ratingHeading"), "Bugün nasıldı?", 550);
     selectedRating = 0;
     updateStars();
     document.getElementById("ratingDateLabel").textContent =
@@ -1193,7 +1392,7 @@
   async function openDayModal(dateStr){
     stopCountdown();
     document.getElementById("modalDateLabel").textContent = formatHuman(dateStr)+" · "+dayNumberFor(dateStr)+". gün";
-    document.getElementById("modalTitle").textContent = dateStr===TODAY ? "Bugün" : "O gün";
+    decryptText(document.getElementById("modalTitle"), dateStr===TODAY ? "Bugün" : "O gün", 400);
     var body = document.getElementById("modalBody");
     body.innerHTML = '<p class="empty-state">Yükleniyor…</p>';
     modal.hidden = false;

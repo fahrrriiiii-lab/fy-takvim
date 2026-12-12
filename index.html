@@ -465,6 +465,12 @@
       from{ opacity:0; transform:translateY(16px); }
       to{ opacity:1; transform:translateY(0); }
     }
+    .day-panel.panel-pop{ animation:panelPop .45s cubic-bezier(.22,.85,.3,1); }
+    @keyframes panelPop{
+      0%{ transform:scale(.97) translateY(6px); box-shadow:0 0 0 0 rgba(var(--accent-rgb),0); }
+      55%{ box-shadow:0 0 0 6px rgba(var(--accent-rgb),.12); }
+      100%{ transform:scale(1) translateY(0); box-shadow:0 0 0 0 rgba(var(--accent-rgb),0); }
+    }
   }
   @media (prefers-reduced-motion:reduce){
     .reveal-row{ animation:none; }
@@ -785,10 +791,6 @@
 
     <div class="cal-head">
       <h2 id="calMonthLabel">—</h2>
-      <div class="cal-nav">
-        <button class="icon-btn" id="prevMonth" aria-label="Önceki ay">‹</button>
-        <button class="icon-btn" id="nextMonth" aria-label="Sonraki ay">›</button>
-      </div>
     </div>
 
     <div class="day-strip" id="dayStrip"></div>
@@ -818,7 +820,14 @@
     { id:"berry",      name:"Böğürtlen", accent:"#dd6c9b", accent2:"#5fd0b2" },
     { id:"lavender",   name:"Lavanta",  accent:"#ab92fb", accent2:"#e7bd73" },
     { id:"amber",      name:"Kehribar", accent:"#f2c25f", accent2:"#86b0a1" },
-    { id:"slate",      name:"Gri-mavi", accent:"#78aae0", accent2:"#d79494" }
+    { id:"slate",      name:"Gri-mavi", accent:"#78aae0", accent2:"#d79494" },
+    { id:"charcoal",   name:"Kömür",    accent:"#363737", accent2:"#5a5b5b" },
+    { id:"graphite",   name:"Antrasit", accent:"#5a5b5b", accent2:"#808181" },
+    { id:"gray",       name:"Gri",      accent:"#808181", accent2:"#a8a9a9" },
+    { id:"ashgray",    name:"Açık gri", accent:"#a8a9a9", accent2:"#d3d3d3" },
+    { id:"silver",     name:"Gümüş",    accent:"#d3d3d3", accent2:"#a8a9a9" },
+    { id:"dustyrose",  name:"Toz pembe", accent:"#b98a94", accent2:"#8a7377" },
+    { id:"dustylilac", name:"Toz mor",  accent:"#9a8aa8", accent2:"#7d7377" }
   ];
   var THEME_STORAGE_KEY = "fyThemeColor";
 
@@ -1232,76 +1241,85 @@
     openCalendar();
   });
 
-  /* ---------------- calendar ---------------- */
-  var calMonth; // {year, month} currently shown, month 0-based
+  /* ---------------- calendar: one continuous scrollable strip, all days ---------------- */
   var todayParts = TODAY.split("-").map(Number);
   var startParts = START.split("-").map(Number);
-
   var selectedDateStr = null;
+  var calendarRendered = false;
 
   function openCalendar(){
-    calMonth = {year: todayParts[0], month: todayParts[1]-1};
     document.getElementById("calCounterNum").textContent = TODAY_DAYNUM;
     document.getElementById("calCounterText").textContent = TODAY_DAYNUM+". günümüz · "+formatHuman(TODAY);
-    renderCalendar();
+    if (!calendarRendered){ renderCalendar(); calendarRendered = true; }
     selectDay(TODAY);
     showOnly(calEl);
+    requestAnimationFrame(function(){
+      var target = document.querySelector('.day-pill.today');
+      if (target) target.scrollIntoView({ block:"nearest", inline:"center" });
+    });
   }
-
-  function isBeforeStartMonth(y,m){ return (y<startParts[0]) || (y===startParts[0] && m<startParts[1]-1); }
-  function isAfterTodayMonth(y,m){ return (y>todayParts[0]) || (y===todayParts[0] && m>todayParts[1]-1); }
 
   var WEEKDAY_SHORT = ["Pt","Sa","Ça","Pe","Cu","Ct","Pz"];
 
-  function renderCalendar(){
-    var y = calMonth.year, m = calMonth.month;
-    document.getElementById("calMonthLabel").textContent = MONTHS[m]+" "+y;
-    var prevY = m===0?y-1:y, prevM = m===0?11:m-1;
-    document.getElementById("prevMonth").disabled = isBeforeStartMonth(prevY, prevM);
-    var nextY = m===11?y+1:y, nextM = m===11?0:m+1;
-    document.getElementById("nextMonth").disabled = isAfterTodayMonth(nextY, nextM);
+  function addUTCDays(dateStr, n){
+    var p = dateStr.split("-").map(Number);
+    var dt = new Date(Date.UTC(p[0], p[1]-1, p[2] + n));
+    return dt.getUTCFullYear()+"-"+String(dt.getUTCMonth()+1).padStart(2,"0")+"-"+String(dt.getUTCDate()).padStart(2,"0");
+  }
 
+  function renderCalendar(){
     var strip = document.getElementById("dayStrip");
     strip.innerHTML = "";
 
-    var daysInMonth = new Date(Date.UTC(y,m+1,0)).getUTCDate();
-    var todayPillEl = null;
-
-    for (var d=1; d<=daysInMonth; d++){
-      var dateStr = y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+    var dateStr = START;
+    var i = 0;
+    while (dateToUTCms(dateStr) <= dateToUTCms(TODAY)){
+      var p = dateStr.split("-").map(Number);
+      var y = p[0], m = p[1]-1, d = p[2];
       var weekday = (new Date(Date.UTC(y,m,d)).getUTCDay()+6)%7; // Monday=0
+      var isToday = dateStr === TODAY;
+
       var pill = document.createElement("button");
       pill.type = "button";
       pill.className = "day-pill";
-      pill.style.setProperty("--i", String(d % 14));
+      pill.style.setProperty("--i", String(i % 14));
       pill.dataset.date = dateStr;
+      pill.dataset.month = MONTHS[m]+" "+y;
       pill.innerHTML =
         '<span class="day-pill-wd">'+WEEKDAY_SHORT[weekday]+'</span>' +
         '<span class="day-pill-num">'+d+'</span>';
-
-      var beforeStart = dateToUTCms(dateStr) < dateToUTCms(START);
-      var afterToday = dateToUTCms(dateStr) > dateToUTCms(TODAY);
-      var isToday = dateStr === TODAY;
-
-      if (beforeStart){
-        pill.classList.add("before-start");
-      } else if (afterToday){
-        pill.classList.add("future");
-      } else {
-        if (isToday){ pill.classList.add("today"); todayPillEl = pill; }
-        if (dateStr === selectedDateStr) pill.classList.add("selected");
-        pill.addEventListener("click", (function(ds){
-          return function(){ selectDay(ds); };
-        })(dateStr));
-        markIfHasEntry(pill, dateStr);
-      }
+      if (isToday) pill.classList.add("today");
+      pill.addEventListener("click", (function(ds){
+        return function(){ selectDay(ds); };
+      })(dateStr));
+      markIfHasEntry(pill, dateStr);
       strip.appendChild(pill);
+
+      dateStr = addUTCDays(dateStr, 1);
+      i++;
     }
 
-    requestAnimationFrame(function(){
-      var target = strip.querySelector('.day-pill.selected') || todayPillEl;
-      if (target) target.scrollIntoView({ block:"nearest", inline:"center" });
-    });
+    // sticky-feeling month label that follows horizontal scroll position
+    var monthLabel = document.getElementById("calMonthLabel");
+    var scrollRaf = null;
+    function updateMonthLabel(){
+      scrollRaf = null;
+      var pills = strip.querySelectorAll(".day-pill");
+      if (!pills.length) return;
+      var stripRect = strip.getBoundingClientRect();
+      var anchor = stripRect.left + 28;
+      var current = pills[0];
+      for (var k=0;k<pills.length;k++){
+        var r = pills[k].getBoundingClientRect();
+        if (r.left <= anchor) current = pills[k]; else break;
+      }
+      monthLabel.textContent = current.dataset.month;
+    }
+    strip.addEventListener("scroll", function(){
+      if (scrollRaf) return;
+      scrollRaf = requestAnimationFrame(updateMonthLabel);
+    }, { passive:true });
+    updateMonthLabel();
   }
 
   async function markIfHasEntry(pill, dateStr){
@@ -1312,17 +1330,6 @@
       pill.appendChild(dot);
     }
   }
-
-  document.getElementById("prevMonth").addEventListener("click", function(){
-    if (this.disabled) return;
-    calMonth.month--; if (calMonth.month<0){calMonth.month=11; calMonth.year--;}
-    renderCalendar();
-  });
-  document.getElementById("nextMonth").addEventListener("click", function(){
-    if (this.disabled) return;
-    calMonth.month++; if (calMonth.month>11){calMonth.month=0; calMonth.year++;}
-    renderCalendar();
-  });
 
   /* ---------------- inline day panel (schedule-calendar / visualize-booking style) ---------------- */
   var countdownTimer = null;
@@ -1356,6 +1363,11 @@
     });
     var selectedPill = document.querySelector('.day-pill[data-date="'+dateStr+'"]');
     if (selectedPill) selectedPill.scrollIntoView({ block:"nearest", inline:"center" });
+
+    var panelEl = document.getElementById("dayPanel");
+    panelEl.classList.remove("panel-pop");
+    void panelEl.offsetWidth; // force reflow so the animation restarts every tap
+    panelEl.classList.add("panel-pop");
 
     document.getElementById("panelDateLabel").textContent = formatHuman(dateStr)+" · "+dayNumberFor(dateStr)+". gün";
     decryptText(document.getElementById("panelTitle"), dateStr===TODAY ? "Bugün" : "O gün", 400);

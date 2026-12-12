@@ -11,6 +11,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="fy.">
 <meta name="theme-color" content="#c0613f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
     padding-top: env(safe-area-inset-top,0px);
@@ -409,9 +412,154 @@
     text-align:center;padding:2rem;z-index:50;
   }
 
+  /* ========================================================= */
+  /* ---------- premium redesign: motion, depth, theming ---------- */
+  /* ========================================================= */
+
+  html{-webkit-text-size-adjust:100%}
+  button,a,.day-cell,.tab-btn{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+
+  /* ambient animated background — cheap (transform/opacity only),
+     fixed behind everything, disabled under prefers-reduced-motion */
+  .bg-aurora{
+    position:fixed;
+    inset:-10vh -10vw;
+    z-index:0;
+    pointer-events:none;
+    overflow:hidden;
+    opacity:.55;
+  }
+  .bg-aurora i{
+    position:absolute;
+    border-radius:50%;
+    filter:blur(60px);
+    opacity:.5;
+    will-change:transform;
+    background:radial-gradient(circle at 30% 30%, var(--accent), transparent 70%);
+  }
+  .bg-aurora i:nth-child(1){ width:52vmax; height:52vmax; top:-18vmax; left:-14vmax; animation:auroraDrift1 26s ease-in-out infinite; }
+  .bg-aurora i:nth-child(2){ width:46vmax; height:46vmax; bottom:-16vmax; right:-12vmax; background:radial-gradient(circle at 60% 40%, var(--accent-2), transparent 70%); animation:auroraDrift2 32s ease-in-out infinite; }
+  .bg-aurora i:nth-child(3){ width:34vmax; height:34vmax; top:38%; left:58%; background:radial-gradient(circle at 50% 50%, var(--accent), transparent 72%); opacity:.35; animation:auroraDrift3 22s ease-in-out infinite; }
+  @keyframes auroraDrift1{
+    0%,100%{ transform:translate(0,0) scale(1); }
+    50%{ transform:translate(6vw,8vh) scale(1.08); }
+  }
+  @keyframes auroraDrift2{
+    0%,100%{ transform:translate(0,0) scale(1); }
+    50%{ transform:translate(-5vw,-6vh) scale(1.06); }
+  }
+  @keyframes auroraDrift3{
+    0%,100%{ transform:translate(0,0) scale(1); }
+    50%{ transform:translate(-4vw,5vh) scale(1.12); }
+  }
+  .stage{position:relative;z-index:1}
+  body{background:var(--bg)}
+
+  /* scene-entry motion: re-triggers automatically whenever an element
+     goes from [hidden] to visible, since the animation restarts on display */
+  @media (prefers-reduced-motion:no-preference){
+    #intro,#counterScreen,#writeScreen,#ratingScreen,#calendarScreen{
+      animation:sceneIn .55s cubic-bezier(.22,.8,.3,1) both;
+    }
+    @keyframes sceneIn{
+      from{ opacity:0; transform:translateY(14px) scale(.985); }
+      to{ opacity:1; transform:translateY(0) scale(1); }
+    }
+    .modal{ animation:modalIn .4s cubic-bezier(.22,.9,.3,1) both; }
+    @keyframes modalIn{
+      from{ opacity:0; transform:translateY(26px) scale(.97); }
+      to{ opacity:1; transform:translateY(0) scale(1); }
+    }
+    .modal-backdrop{ animation:backdropIn .3s ease both; }
+    @keyframes backdropIn{ from{opacity:0} to{opacity:1} }
+    .polaroid.active{ animation:polaroidPop .6s cubic-bezier(.2,.8,.3,1) both; }
+    @keyframes polaroidPop{
+      from{ opacity:0; transform:rotate(var(--r,0deg)) scale(.82) translateY(10px); }
+      to{ opacity:1; transform:rotate(var(--r,0deg)) scale(1) translateY(0); }
+    }
+    .count-number{ animation:countPop .7s cubic-bezier(.2,.85,.3,1) both; }
+    @keyframes countPop{
+      from{ opacity:0; transform:scale(.8); }
+      to{ opacity:1; transform:scale(1); }
+    }
+    .day-cell:not(.empty):not(.future):not(.before-start){
+      animation:cellIn .4s ease both;
+      animation-delay:calc(var(--i,0) * 10ms);
+    }
+    @keyframes cellIn{ from{opacity:0; transform:scale(.9)} to{opacity:1; transform:scale(1)} }
+  }
+  @media (prefers-reduced-motion:reduce){
+    .bg-aurora{display:none}
+  }
+
+  /* micro-interactions */
+  .btn{ transition:transform .18s cubic-bezier(.2,.8,.3,1), box-shadow .18s ease, filter .18s ease; }
+  .btn:hover{ filter:brightness(1.04); box-shadow:0 20px 44px -20px rgba(0,0,0,.4); }
+  .btn:active{ transform:scale(.96); }
+  .icon-btn,.star-btn,.tab-btn{ transition:transform .15s ease, color .15s ease, background .15s ease, border-color .15s ease; }
+  .icon-btn{ width:2.5rem; height:2.5rem; }
+  .icon-btn:active:not([disabled]){ transform:scale(.9); }
+  .tab-btn:active{ transform:scale(.97); }
+  .star-btn:hover{ transform:scale(1.12); }
+  .day-cell{
+    transition:transform .18s cubic-bezier(.2,.8,.3,1), border-color .18s ease, box-shadow .18s ease, background .18s ease;
+  }
+  .day-cell:not(.empty):not(.future):not(.before-start):active{
+    transform:scale(.9);
+    box-shadow:0 8px 20px -10px rgba(0,0,0,.35);
+  }
+  .day-cell.today{
+    box-shadow:0 0 0 1px var(--accent), 0 8px 22px -14px var(--accent);
+  }
+  .write-card,.cal-counter,.gate-card{
+    transition:box-shadow .2s ease, transform .2s ease;
+  }
+  textarea{ transition:outline-color .15s ease, border-color .15s ease; }
+
+  /* ---------- theme-color picker (password screen) ---------- */
+  .theme-picker{
+    margin:1.1rem 0 .2rem;
+  }
+  .theme-picker .eyebrow{ margin-bottom:.55rem; }
+  .theme-swatches{
+    display:flex;
+    flex-wrap:wrap;
+    gap:.55rem;
+    justify-content:center;
+  }
+  .swatch{
+    appearance:none;
+    border:none;
+    width:2.1rem;
+    height:2.1rem;
+    border-radius:50%;
+    cursor:pointer;
+    position:relative;
+    box-shadow:0 6px 14px -6px rgba(0,0,0,.4), inset 0 0 0 2px rgba(255,255,255,.35);
+    transition:transform .18s cubic-bezier(.3,1.4,.4,1), box-shadow .18s ease;
+  }
+  .swatch:hover{ transform:scale(1.1); }
+  .swatch:active{ transform:scale(.92); }
+  .swatch.active{
+    transform:scale(1.12);
+    box-shadow:0 0 0 2px var(--card), 0 0 0 4px var(--fg), 0 8px 16px -6px rgba(0,0,0,.4);
+  }
+
+  /* ---------- mobile-first refinements ---------- */
+  @media (max-width:380px){
+    .stage{ padding-block:1.6rem 2.4rem; }
+    .count-number{ font-size:clamp(3rem,20vw,4.4rem); }
+    .gate-card{ padding:1.4rem 1.1rem; }
+  }
+  @media (min-width:720px){
+    .stage{ max-width:620px; }
+    .write-card,.gate-card{ padding:1.6rem 1.8rem; }
+  }
 </style>
 </head>
 <body>
+
+<div class="bg-aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 
 <!-- Firebase (shared storage for both people's notes/ratings + push reminders) -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -462,6 +610,10 @@
     <input type="password" id="passwordInput" class="pw-input" placeholder="Şifre" autocomplete="off" inputmode="text" />
     <p class="save-note" id="passwordError"></p>
     <button class="btn" id="passwordSubmit" type="button">Devam et</button>
+    <div class="theme-picker">
+      <p class="eyebrow" style="margin-top:1.1rem">Tema rengi</p>
+      <div class="theme-swatches" id="themeSwatches"></div>
+    </div>
   </div>
 </div>
 
@@ -554,6 +706,61 @@
 <script>
 (function(){
   "use strict";
+
+  /* ---------------- theme color (10 selectable accents) ---------------- */
+  var THEME_COLORS = [
+    { id:"terracotta", name:"Toprak",   accent:"#c0613f", accent2:"#5c7267" },
+    { id:"rose",       name:"Gül",      accent:"#c2495f", accent2:"#7a6a8c" },
+    { id:"plum",       name:"Erik",     accent:"#8c4a7a", accent2:"#4f6f8c" },
+    { id:"ocean",      name:"Okyanus",  accent:"#2f7a8c", accent2:"#c08a3f" },
+    { id:"forest",     name:"Orman",    accent:"#3f7a52", accent2:"#a9683f" },
+    { id:"sunset",     name:"Gün batımı", accent:"#d9793a", accent2:"#4f6a7a" },
+    { id:"berry",      name:"Böğürtlen", accent:"#9c3d5e", accent2:"#3f8c7a" },
+    { id:"lavender",   name:"Lavanta",  accent:"#7a5fa6", accent2:"#c08a5a" },
+    { id:"amber",      name:"Kehribar", accent:"#c99a3f", accent2:"#5f7a6a" },
+    { id:"slate",      name:"Gri-mavi", accent:"#4a6a8c", accent2:"#a65f5f" }
+  ];
+  var THEME_STORAGE_KEY = "fyThemeColor";
+
+  function applyThemeColor(id, skipSave){
+    var theme = null;
+    for (var i=0;i<THEME_COLORS.length;i++){ if (THEME_COLORS[i].id===id){ theme = THEME_COLORS[i]; break; } }
+    if (!theme) theme = THEME_COLORS[0];
+    document.documentElement.style.setProperty("--accent", theme.accent);
+    document.documentElement.style.setProperty("--accent-2", theme.accent2);
+    if (!skipSave){
+      try{ localStorage.setItem(THEME_STORAGE_KEY, theme.id); }catch(e){}
+    }
+    var row = document.getElementById("themeSwatches");
+    if (row){
+      row.querySelectorAll(".swatch").forEach(function(b){
+        b.classList.toggle("active", b.dataset.themeId === theme.id);
+      });
+    }
+  }
+
+  function initThemePicker(){
+    var row = document.getElementById("themeSwatches");
+    if (!row) return;
+    var saved = "terracotta";
+    try{ saved = localStorage.getItem(THEME_STORAGE_KEY) || "terracotta"; }catch(e){}
+    THEME_COLORS.forEach(function(theme){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "swatch";
+      b.dataset.themeId = theme.id;
+      b.style.background = theme.accent;
+      b.setAttribute("aria-label", theme.name);
+      b.addEventListener("click", function(){ applyThemeColor(theme.id); });
+      row.appendChild(b);
+    });
+    applyThemeColor(saved, true);
+    // reflect saved choice as active swatch
+    row.querySelectorAll(".swatch").forEach(function(b){
+      b.classList.toggle("active", b.dataset.themeId === saved);
+    });
+  }
+  initThemePicker();
 
   /* ---------------- constants ---------------- */
   var START = "2025-06-30"; // relationship start (Amman local date)
@@ -918,6 +1125,7 @@
       var cell = document.createElement("div");
       cell.className = "day-cell";
       cell.textContent = d;
+      cell.style.setProperty("--i", String((i + d) % 14));
 
       var beforeStart = dateToUTCms(dateStr) < dateToUTCms(START);
       var afterToday = dateToUTCms(dateStr) > dateToUTCms(TODAY);

@@ -419,6 +419,132 @@
   .gate-card .btn{width:100%;margin-top:.5rem}
   .gate-card .eyebrow{letter-spacing:.2em}
 
+  /* ---------- secondary button (opens a sheet) ---------- */
+  .btn-ghost{
+    display:block;
+    width:100%;
+    margin:.55rem 0 0;
+    padding:.7rem .9rem;
+    border:1px solid var(--line);
+    border-radius:14px;
+    background:transparent;
+    color:var(--fg);
+    font-family:inherit;
+    font-size:.86rem;
+    letter-spacing:.03em;
+    cursor:pointer;
+    transition:transform .16s cubic-bezier(.2,.8,.3,1), border-color .16s ease, color .16s ease;
+  }
+  .btn-ghost:hover{border-color:rgba(var(--accent-rgb),.55);color:var(--accent)}
+  .btn-ghost:active{transform:scale(.97)}
+
+  /* ---------- bottom sheet: theme picker ---------- */
+  .sheet{
+    position:fixed;
+    left:0;right:0;bottom:0;
+    margin:0 auto;
+    max-width:560px;
+    width:100%;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-bottom:none;
+    border-radius:22px 22px 0 0;
+    padding:1.1rem max(16px, env(safe-area-inset-left,0px)) calc(1.3rem + env(safe-area-inset-bottom,0px)) max(16px, env(safe-area-inset-right,0px));
+    box-shadow:0 -20px 46px -20px rgba(0,0,0,.6);
+    max-height:80vh;
+    overflow-y:auto;
+    z-index:30;
+  }
+  .sheet.panel-pop{ animation:panelPop .45s cubic-bezier(.22,.85,.3,1); }
+  .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:.8rem}
+  .sheet-head h3{margin:.1rem 0}
+  .sheet-close{
+    border:1px solid var(--line);
+    background:transparent;
+    color:var(--muted);
+    border-radius:999px;
+    width:2rem;height:2rem;
+    line-height:1;
+    font-size:1rem;
+    cursor:pointer;
+  }
+  .custom-theme{
+    margin-top:1.2rem;
+    padding-top:1.1rem;
+    border-top:1px solid var(--line);
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:.7rem;
+  }
+  .custom-theme .eyebrow{grid-column:1/-1;margin:0}
+  .color-field{
+    display:flex;
+    align-items:center;
+    gap:.6rem;
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:.55rem .7rem;
+    font-size:.8rem;
+    color:var(--muted);
+  }
+  .color-field input[type=color]{
+    appearance:none;
+    width:1.9rem;height:1.9rem;
+    padding:0;border:none;border-radius:50%;
+    background:transparent;cursor:pointer;
+  }
+  .color-field input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+  .color-field input[type=color]::-webkit-color-swatch{border:none;border-radius:50%}
+  .custom-theme .btn,.custom-theme .save-note{grid-column:1/-1}
+  .custom-theme .btn{margin-top:.2rem}
+  .swatch-custom{box-shadow:0 6px 14px -6px rgba(0,0,0,.4), inset 0 0 0 2px rgba(255,255,255,.35), 0 0 0 1px var(--accent-2)}
+
+  /* ---------- calendar: one month per page, arrows to turn it ---------- */
+  .cal-nav{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:.6rem;
+    margin:.9rem 0 .5rem;
+  }
+  .cal-nav-btn{
+    border:1px solid var(--line);
+    background:transparent;
+    color:var(--fg);
+    border-radius:999px;
+    width:2.4rem;height:2.4rem;
+    font-size:1.05rem;
+    line-height:1;
+    cursor:pointer;
+    transition:transform .16s cubic-bezier(.2,.8,.3,1), border-color .16s ease, color .16s ease;
+  }
+  .cal-nav-btn:hover:not(:disabled){border-color:rgba(var(--accent-rgb),.6);color:var(--accent)}
+  .cal-nav-btn:active:not(:disabled){transform:scale(.9)}
+  .cal-nav-btn:disabled{opacity:.25;cursor:not-allowed}
+  .cal-nav-title{
+    flex:1;
+    text-align:center;
+    margin:0;
+    font-size:1.25rem;
+    font-family:'Fraunces','Space Grotesk',Georgia,serif;
+    font-weight:600;
+  }
+  .cal-page{ position:relative; }
+  .cal-page.slide-next{ animation:calSlideNext .34s cubic-bezier(.22,.85,.3,1); }
+  .cal-page.slide-prev{ animation:calSlidePrev .34s cubic-bezier(.22,.85,.3,1); }
+  @keyframes calSlideNext{
+    from{opacity:0; transform:translateX(26px)}
+    to{opacity:1; transform:translateX(0)}
+  }
+  @keyframes calSlidePrev{
+    from{opacity:0; transform:translateX(-26px)}
+    to{opacity:1; transform:translateX(0)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .cal-page.slide-next,.cal-page.slide-prev{animation:none}
+    .sheet.panel-pop{animation:none}
+  }
+
   /* ---------- day panel: pinned bottom sheet so it stays visible while the
      month grid above it scrolls through every day ---------- */
   .day-panel{
@@ -540,11 +666,7 @@
   }
   textarea{ transition:outline-color .15s ease, border-color .15s ease; }
 
-  /* ---------- theme-color picker (password screen) ---------- */
-  .theme-picker{
-    margin:1.1rem 0 .2rem;
-  }
-  .theme-picker .eyebrow{ margin-bottom:.55rem; }
+  /* ---------- theme-color swatches (inside the theme sheet) ---------- */
   .theme-swatches{
     display:flex;
     flex-wrap:wrap;
@@ -766,11 +888,25 @@
     <input type="password" id="passwordInput" class="pw-input" placeholder="Şifre" autocomplete="off" inputmode="text" />
     <p class="save-note" id="passwordError"></p>
     <button class="btn" id="passwordSubmit" type="button">Devam et</button>
-    <button class="test-notify" id="testNotify" type="button">Bildirimleri test et</button>
-    <div class="theme-picker">
-      <p class="eyebrow" style="margin-top:1.1rem">Tema rengi</p>
-      <div class="theme-swatches" id="themeSwatches"></div>
-    </div>
+    <button class="btn-ghost" id="themeBtn" type="button">Tema</button>
+  </div>
+</div>
+
+<!-- Theme sheet: opened by the password screen's "Tema" button, with the
+     same panel-pop + reveal-row motion the day panel uses. -->
+<div class="sheet" id="themeSheet" hidden>
+  <div class="sheet-head reveal-row" style="--i:0">
+    <h3>Tema</h3>
+    <button class="sheet-close" id="themeSheetClose" type="button" aria-label="Kapat">×</button>
+  </div>
+  <p class="eyebrow reveal-row" style="--i:1;margin:.9rem 0 .55rem">Hazır renkler</p>
+  <div class="theme-swatches reveal-row" id="themeSwatches" style="--i:2"></div>
+  <div class="custom-theme">
+    <p class="eyebrow reveal-row" style="--i:3">Kendi teman</p>
+    <label class="color-field reveal-row" style="--i:4">Ana renk<input type="color" id="customAccent" value="#e2835d" aria-label="Ana renk"></label>
+    <label class="color-field reveal-row" style="--i:5">İkinci renk<input type="color" id="customAccent2" value="#8fb3a1" aria-label="İkinci renk"></label>
+    <button class="btn reveal-row" id="customThemeSave" type="button" style="--i:6">Kendi temamı kaydet</button>
+    <p class="save-note reveal-row" id="customThemeHint" style="--i:7"></p>
   </div>
 </div>
 
@@ -831,10 +967,18 @@
       <b id="calCounterNum">0</b>
     </div>
 
-    <div class="cal-weekdays">
-      <span>Pt</span><span>Sa</span><span>Ça</span><span>Pe</span><span>Cu</span><span>Ct</span><span>Pz</span>
+    <div class="cal-nav">
+      <button class="cal-nav-btn" id="calPrev" type="button" aria-label="Önceki ay">‹</button>
+      <h2 class="cal-nav-title" id="calMonthTitle">—</h2>
+      <button class="cal-nav-btn" id="calNext" type="button" aria-label="Sonraki ay">›</button>
     </div>
-    <div class="cal-grid-scroll" id="calGridScroll"></div>
+
+    <div class="cal-page" id="calPage">
+      <div class="cal-weekdays">
+        <span>Pt</span><span>Sa</span><span>Ça</span><span>Pe</span><span>Cu</span><span>Ct</span><span>Pz</span>
+      </div>
+      <div class="cal-grid-scroll" id="calGridScroll"></div>
+    </div>
     <p class="legend"><span><i class="dot"></i> yazılmış gün</span><span>Bir güne dokun</span></p>
     <div class="cal-bottom-spacer" aria-hidden="true"></div>
   </section>
@@ -855,7 +999,7 @@
 (function(){
   "use strict";
 
-  /* ---------------- theme color (10 selectable accents) ---------------- */
+  /* ---------------- theme colors + custom theme ---------------- */
   var THEME_COLORS = [
     { id:"terracotta", name:"Toprak",   accent:"#e2835d", accent2:"#8fb3a1" },
     { id:"rose",       name:"Gül",      accent:"#ef7a92", accent2:"#a78bc9" },
@@ -876,17 +1020,48 @@
     { id:"dustylilac", name:"Toz mor",  accent:"#9a8aa8", accent2:"#7d7377" }
   ];
   var THEME_STORAGE_KEY = "fyThemeColor";
+  // A theme made with the colour pickers is stored by its id here, so the
+  // same swatch (and the same accent) survives a reload.
+  var CUSTOM_THEME_KEY = "fyThemeCustom";
+  var CUSTOM_ID = "custom";
+  var HEX_RE = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i;
 
   function hexToRgbStr(hex){
-    var m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+    var m = HEX_RE.exec(hex);
     if (!m) return "0,0,0";
     return parseInt(m[1],16)+","+parseInt(m[2],16)+","+parseInt(m[3],16);
   }
+  function normHex(hex){
+    var m = HEX_RE.exec(String(hex || ""));
+    return m ? "#"+(m[1]+m[2]+m[3]).toLowerCase() : null;
+  }
+
+  function readCustomTheme(){
+    try{
+      var raw = localStorage.getItem(CUSTOM_THEME_KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      var a = normHex(o && o.accent), b = normHex(o && o.accent2);
+      if (!a || !b) return null;
+      return { id:CUSTOM_ID, name:"Kendi temam", accent:a, accent2:b };
+    }catch(e){ return null; }
+  }
+  function saveCustomTheme(accent, accent2){
+    var custom = { id:CUSTOM_ID, name:"Kendi temam", accent:accent, accent2:accent2 };
+    try{ localStorage.setItem(CUSTOM_THEME_KEY, JSON.stringify(custom)); }catch(e){}
+    var i = THEME_COLORS.length;
+    while (i--){ if (THEME_COLORS[i].id === CUSTOM_ID) THEME_COLORS.splice(i,1); }
+    THEME_COLORS.push(custom);
+    return custom;
+  }
+
+  function findTheme(id){
+    for (var i=0;i<THEME_COLORS.length;i++){ if (THEME_COLORS[i].id===id) return THEME_COLORS[i]; }
+    return null;
+  }
 
   function applyThemeColor(id, skipSave){
-    var theme = null;
-    for (var i=0;i<THEME_COLORS.length;i++){ if (THEME_COLORS[i].id===id){ theme = THEME_COLORS[i]; break; } }
-    if (!theme) theme = THEME_COLORS[0];
+    var theme = findTheme(id) || THEME_COLORS[0];
     document.documentElement.style.setProperty("--accent", theme.accent);
     document.documentElement.style.setProperty("--accent-2", theme.accent2);
     document.documentElement.style.setProperty("--accent-rgb", hexToRgbStr(theme.accent));
@@ -894,12 +1069,31 @@
     if (!skipSave){
       try{ localStorage.setItem(THEME_STORAGE_KEY, theme.id); }catch(e){}
     }
-    var row = document.getElementById("themeSwatches");
-    if (row){
-      row.querySelectorAll(".swatch").forEach(function(b){
-        b.classList.toggle("active", b.dataset.themeId === theme.id);
-      });
-    }
+    document.querySelectorAll("#themeSwatches .swatch").forEach(function(b){
+      b.classList.toggle("active", b.dataset.themeId === theme.id);
+    });
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme.accent);
+  }
+
+  /* ---------------- the pop-up sheet the theme picker opens in ----------------
+     Same motion as the day panel (panel-pop + staggered reveal-row), so the
+     theme choice no longer sits in plain sight on the password screen. */
+  function openSheet(el, onOpen){
+    if (!el) return;
+    el.hidden = false;
+    el.classList.remove("panel-pop");
+    void el.offsetWidth; // restart the animation on every open
+    el.classList.add("panel-pop");
+    el.querySelectorAll(".reveal-row").forEach(function(r){
+      r.style.animation = "none";
+      void r.offsetWidth;
+      r.style.animation = "";
+    });
+    if (typeof onOpen === "function") onOpen();
+  }
+  function closeSheet(el){
+    if (el) el.hidden = true;
   }
 
   function initThemePicker(){
@@ -907,6 +1101,11 @@
     if (!row) return;
     var saved = "terracotta";
     try{ saved = localStorage.getItem(THEME_STORAGE_KEY) || "terracotta"; }catch(e){}
+
+    var custom = readCustomTheme();
+    if (custom) THEME_COLORS.push(custom);
+
+    row.innerHTML = "";
     THEME_COLORS.forEach(function(theme){
       var b = document.createElement("button");
       b.type = "button";
@@ -914,16 +1113,58 @@
       b.dataset.themeId = theme.id;
       b.style.background = theme.accent;
       b.setAttribute("aria-label", theme.name);
+      if (theme.id === CUSTOM_ID) b.classList.add("swatch-custom");
       b.addEventListener("click", function(){ applyThemeColor(theme.id); });
       row.appendChild(b);
     });
     applyThemeColor(saved, true);
-    // reflect saved choice as active swatch
-    row.querySelectorAll(".swatch").forEach(function(b){
-      b.classList.toggle("active", b.dataset.themeId === saved);
-    });
   }
   initThemePicker();
+
+  /* ---------------- "Kendi temam" — two colour pickers ---------------- */
+  function initCustomTheme(){
+    var a = document.getElementById("customAccent");
+    var b = document.getElementById("customAccent2");
+    var save = document.getElementById("customThemeSave");
+    var hint = document.getElementById("customThemeHint");
+    if (!a || !b || !save) return;
+
+    var current = findTheme(document.documentElement.style.getPropertyValue("--accent")) ||
+                  THEME_COLORS[0];
+    var savedCustom = readCustomTheme();
+    var start = savedCustom || current;
+    a.value = normHex(start.accent) || "#e2835d";
+    b.value = normHex(start.accent2) || "#8fb3a1";
+
+    function preview(){
+      document.documentElement.style.setProperty("--accent", a.value);
+      document.documentElement.style.setProperty("--accent-2", b.value);
+      document.documentElement.style.setProperty("--accent-rgb", hexToRgbStr(a.value));
+      document.documentElement.style.setProperty("--accent-2-rgb", hexToRgbStr(b.value));
+    }
+    a.addEventListener("input", preview);
+    b.addEventListener("input", preview);
+
+    save.addEventListener("click", function(){
+      var custom = saveCustomTheme(normHex(a.value) || "#e2835d", normHex(b.value) || "#8fb3a1");
+      applyThemeColor(custom.id);
+      initThemePicker();
+      if (hint) hint.textContent = "Kendi teman kaydedildi ✓";
+    });
+  }
+  initCustomTheme();
+
+  /* ---------------- sheet wiring (theme / month) ---------------- */
+  var themeSheet = document.getElementById("themeSheet");
+  var themeBtn = document.getElementById("themeBtn");
+  if (themeBtn) themeBtn.addEventListener("click", function(){ openSheet(themeSheet); });
+  var themeClose = document.getElementById("themeSheetClose");
+  if (themeClose) themeClose.addEventListener("click", function(){ closeSheet(themeSheet); });
+  if (themeSheet){
+    themeSheet.addEventListener("click", function(e){
+      if (e.target === themeSheet) closeSheet(themeSheet);
+    });
+  }
 
   /* ---------------- decrypted-text heading reveal ---------------- */
   var DECRYPT_CHARS = "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ0123456789";
@@ -1129,40 +1370,6 @@
   var pwInput = document.getElementById("passwordInput");
   var pwError = document.getElementById("passwordError");
 
-  // "Bildirimleri test et" — asks the browser to show a notification right now,
-  // through the same service worker a real reminder uses. This is what tells
-  // "the phone blocks notifications" apart from "the reminder never got sent".
-  function showTestNotification(){
-    var out = document.getElementById("passwordError");
-    if (!("Notification" in window)){
-      if (out) out.textContent = "Bu tarayıcı bildirim desteklemiyor.";
-      return;
-    }
-    var go = function(){
-      if (Notification.permission !== "granted"){
-        if (out) out.textContent = "Bildirim izni yok — izin vermeden hatırlatma gelmez.";
-        return;
-      }
-      navigator.serviceWorker.ready.then(function(reg){
-        return reg.showNotification("İkimizin Günlüğü", {
-          body: "Bildirimler çalışıyor ✓ — 23:00'te hatırlatma gelecek.",
-          icon: "icons/icon-192.png",
-          tag: "gunluk-test",
-          data: { url: location.href }
-        });
-      }).then(function(){
-        if (out) out.textContent = "Test bildirimi gönderildi.";
-      }).catch(function(e){
-        if (out) out.textContent = "Test bildirimi gösterilemedi: "+(e && e.message ? e.message : "hata");
-      });
-    };
-    if (Notification.permission === "default"){
-      Notification.requestPermission().then(go, go);
-    } else {
-      go();
-    }
-  }
-
   function tryPassword(){
     var val = (pwInput.value || "").trim();
     var matched = PASSWORDS[val];
@@ -1185,7 +1392,6 @@
     }
   }
   document.getElementById("passwordSubmit").addEventListener("click", tryPassword);
-  document.getElementById("testNotify").addEventListener("click", showTestNotification);
   pwInput.addEventListener("keydown", function(e){ if (e.key === "Enter") tryPassword(); });
 
   /* ---------------- scene switching ---------------- */
@@ -1374,86 +1580,139 @@
     openCalendar();
   });
 
-  /* ---------------- calendar: continuous vertical month grid, all days (native Calendar app style) ---------------- */
+  /* ---------------- calendar: one month per page, ‹ › turns it ---------------- */
   var selectedDateStr = null;
-  var calendarRendered = false;
+  // The month on screen, as {y, m} with m 0-based. It starts on the month of
+  // the relationship start and jumps to today's month when the calendar opens.
+  var calYear = 0, calMonth = 0;
+  var MONTH_CACHE = {}; // "YYYY-MM" -> [{dateStr, day, inRange, isToday}]
+
+  function daysInMonth(y, m){ return new Date(Date.UTC(y, m+1, 0)).getUTCDate(); }
+  function pad2(n){ return n < 10 ? "0"+n : ""+n; }
+  function monthKey(y, m){ return y+"-"+pad2(m+1); }
+
+  var START_Y = Number(START.split("-")[0]);
+  var START_M = Number(START.split("-")[1]) - 1;
+  var TODAY_Y = Number(TODAY.split("-")[0]);
+  var TODAY_M = Number(TODAY.split("-")[1]) - 1;
+
+  // Months only run from the month the diary starts to this month: there is
+  // nothing to see before or after.
+  function isFirstMonth(y, m){ return y === START_Y && m === START_M; }
+  function isLastMonth(y, m){ return y === TODAY_Y && m === TODAY_M; }
+
+  function monthDays(y, m){
+    var key = monthKey(y, m);
+    if (MONTH_CACHE[key]) return MONTH_CACHE[key];
+    var out = [];
+    var total = daysInMonth(y, m);
+    var startMs = dateToUTCms(START), todayMs = dateToUTCms(TODAY);
+    for (var d=1; d<=total; d++){
+      var dateStr = y+"-"+pad2(m+1)+"-"+pad2(d);
+      var ms = dateToUTCms(dateStr);
+      out.push({
+        dateStr: dateStr,
+        day: d,
+        inRange: ms >= startMs && ms <= todayMs,
+        isToday: dateStr === TODAY
+      });
+    }
+    MONTH_CACHE[key] = out;
+    return out;
+  }
 
   function openCalendar(){
     document.getElementById("calCounterNum").textContent = TODAY_DAYNUM;
     document.getElementById("calCounterText").textContent = TODAY_DAYNUM+". günümüz · "+formatHuman(TODAY);
-    if (!calendarRendered){ renderCalendar(); calendarRendered = true; }
-    selectDay(TODAY);
+    calYear = TODAY_Y;
+    calMonth = TODAY_M;
     showOnly(calEl);
-    requestAnimationFrame(function(){
-      var target = document.querySelector('.day-cell.today');
-      if (target) target.scrollIntoView({ block:"center" });
-    });
+    renderMonth(null);
+    selectDay(TODAY);
   }
 
-  function daysInMonth(y, m){ return new Date(Date.UTC(y, m+1, 0)).getUTCDate(); }
-  function pad2(n){ return n < 10 ? "0"+n : ""+n; }
-
-  function renderCalendar(){
+  // dir: "next" / "prev" for the slide-in direction, null on first render.
+  function renderMonth(dir){
     var scroller = document.getElementById("calGridScroll");
     scroller.innerHTML = "";
 
-    var startParts = START.split("-").map(Number);
-    var todayParts = TODAY.split("-").map(Number);
-    var y = startParts[0], m = startParts[1]-1;
-    var endY = todayParts[0], endM = todayParts[1]-1;
+    var grid = document.createElement("div");
+    grid.className = "month-grid";
 
-    while (y < endY || (y === endY && m <= endM)){
-      var block = document.createElement("div");
-      block.className = "month-block";
+    var firstWeekday = (new Date(Date.UTC(calYear, calMonth, 1)).getUTCDay()+6)%7; // Monday=0
+    for (var e=0; e<firstWeekday; e++){
+      var empty = document.createElement("div");
+      empty.className = "day-cell-empty";
+      grid.appendChild(empty);
+    }
 
-      var label = document.createElement("h2");
-      label.className = "month-block-label";
-      label.textContent = MONTHS[m]+" "+y;
-      block.appendChild(label);
-
-      var grid = document.createElement("div");
-      grid.className = "month-grid";
-
-      var firstWeekday = (new Date(Date.UTC(y, m, 1)).getUTCDay()+6)%7; // Monday=0
-      for (var e=0; e<firstWeekday; e++){
-        var empty = document.createElement("div");
-        empty.className = "day-cell-empty";
-        grid.appendChild(empty);
+    var days = monthDays(calYear, calMonth);
+    for (var i=0; i<days.length; i++){
+      var info = days[i];
+      var cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = "day-cell";
+      cell.dataset.date = info.dateStr;
+      cell.textContent = info.day;
+      if (info.isToday) cell.classList.add("today");
+      if (info.dateStr < START) cell.classList.add("before-start");
+      if (info.dateStr > TODAY) cell.classList.add("future");
+      if (!info.inRange){
+        cell.disabled = true;
+      } else {
+        cell.addEventListener("click", (function(ds){
+          return function(){ selectDay(ds); };
+        })(info.dateStr));
+        markIfHasEntry(cell, info.dateStr);
       }
+      grid.appendChild(cell);
+    }
 
-      var total = daysInMonth(y, m);
-      for (var d=1; d<=total; d++){
-        var dateStr = y+"-"+pad2(m+1)+"-"+pad2(d);
-        var isToday = dateStr === TODAY;
-        var isBeforeStart = dateToUTCms(dateStr) < dateToUTCms(START);
-        var isFuture = dateToUTCms(dateStr) > dateToUTCms(TODAY);
-        var inRange = !isBeforeStart && !isFuture;
+    scroller.appendChild(grid);
 
-        var cell = document.createElement("button");
-        cell.type = "button";
-        cell.className = "day-cell";
-        cell.dataset.date = dateStr;
-        cell.textContent = d;
-        if (isToday) cell.classList.add("today");
-        if (isBeforeStart) cell.classList.add("before-start");
-        if (isFuture) cell.classList.add("future");
-        if (!inRange) cell.disabled = true;
-        else {
-          cell.addEventListener("click", (function(ds){
-            return function(){ selectDay(ds); };
-          })(dateStr));
-          markIfHasEntry(cell, dateStr);
-        }
-        grid.appendChild(cell);
-      }
+    document.getElementById("calMonthTitle").textContent = MONTHS[calMonth]+" "+calYear;
+    document.getElementById("calPrev").disabled = isFirstMonth(calYear, calMonth);
+    document.getElementById("calNext").disabled = isLastMonth(calYear, calMonth);
 
-      block.appendChild(grid);
-      scroller.appendChild(block);
+    // re-mark the selected day in the month that just came on screen
+    if (selectedDateStr){
+      document.querySelectorAll(".day-cell").forEach(function(p){
+        p.classList.toggle("selected", p.dataset.date === selectedDateStr);
+      });
+    }
 
-      m++;
-      if (m > 11){ m = 0; y++; }
+    if (dir){
+      var page = document.getElementById("calPage");
+      page.classList.remove("slide-next","slide-prev");
+      void page.offsetWidth;
+      page.classList.add(dir === "next" ? "slide-next" : "slide-prev");
     }
   }
+
+  function stepMonth(delta){
+    var y = calYear, m = calMonth + delta;
+    if (m < 0){ m = 11; y--; }
+    if (m > 11){ m = 0; y++; }
+    if (y < START_Y || (y === START_Y && m < START_M)) return;
+    if (y > TODAY_Y || (y === TODAY_Y && m > TODAY_M)) return;
+    calYear = y;
+    calMonth = m;
+    renderMonth(delta > 0 ? "next" : "prev");
+  }
+
+  var calPrevBtn = document.getElementById("calPrev");
+  var calNextBtn = document.getElementById("calNext");
+  if (calPrevBtn) calPrevBtn.addEventListener("click", function(){ stepMonth(-1); });
+  if (calNextBtn) calNextBtn.addEventListener("click", function(){ stepMonth(1); });
+
+  // Left/right arrows turn the month too, except while a text field has focus.
+  document.addEventListener("keydown", function(e){
+    if (calEl.hidden) return;
+    var t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+    if (e.key === "ArrowLeft"){ stepMonth(-1); }
+    else if (e.key === "ArrowRight"){ stepMonth(1); }
+  });
 
   async function markIfHasEntry(cell, dateStr){
     var snap = await getEntry(dateStr);
@@ -1463,7 +1722,6 @@
       cell.appendChild(dot);
     }
   }
-
   /* ---------------- inline day panel (schedule-calendar / visualize-booking style) ---------------- */
   var countdownTimer = null;
 

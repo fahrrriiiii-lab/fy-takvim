@@ -761,6 +761,16 @@
     if (!st) {
       if (near && near.state === "waitingFood") { toast("Yemeği mutfakta hazırla, sonra buraya getir."); return; }
       if (!p.hand) {
+        // Elinde tabak yok: yakında sipariş bekleyen müşteri varsa sipariş al.
+        var waiting = customers.filter(function (c) {
+          return c.state === "ordering" && Math.hypot(c.x / TILE - p.x, c.y / TILE - p.y) < 3.2;
+        })[0];
+        if (waiting) {
+          waiting.state = "waitingFood";
+          waiting.waited = 0;
+          toast(G.RECIPES[waiting.food].name + " siparişi alındı — hazırlayıp getir.");
+          return;
+        }
         openQuickCook();
         return;
       }

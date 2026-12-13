@@ -1193,23 +1193,24 @@
     }
   }
 
-  function pongOnlineWrite(){
+  function pongOnlineWrite(force){
     if (!db || !me || !pong.online) return;
     var now = Date.now();
-    if (now - pong.pushAt < 90) return;      // saniyede ~11 yazma: akıcı ama kota güvenli
+    if (!force && now - pong.pushAt < 90) return;   // saniyede ~11 yazma
     pong.pushAt = now;
-    if (!pong.host && me) return;   // topu/skoru ev sahibi yönetir
-    var doc = {
-      ball: { x: Math.round(pong.ball.x), y: Math.round(pong.ball.y), vx: Math.round(pong.ball.vx), vy: Math.round(pong.ball.vy) },
-      leftY: Math.round(pong.left.y),
-      rightY: Math.round(pong.right.y),
-      score: pong.score,
-      running: pong.running,
-      over: pong.over,
-      mode: pong.mode,
-      by: me,
-      at: now
-    };
+    var doc = { by: me, at: now, mode: pong.mode };
+    if (pong.host){
+      // ev sahibi: top, skor, oyun durumu + kendi raketi
+      doc.ball = { x: Math.round(pong.ball.x), y: Math.round(pong.ball.y), vx: Math.round(pong.ball.vx), vy: Math.round(pong.ball.vy) };
+      doc.score = pong.score;
+      doc.running = pong.running;
+      doc.over = pong.over;
+      doc.leftY = Math.round(pong.left.y);
+    } else {
+      // misafir: YALNIZCA kendi raketi (sağ raket)
+      doc.rightY = Math.round(pong.right.y);
+      doc.hostAck = pong.lastApply || 0;
+    }
     try{
       var p = db.collection("game").doc("pong").set(doc, { merge: true });
       if (p && p.catch) p.catch(function(){});
@@ -1237,8 +1238,9 @@
 
   function pongOnlineApply(d){
     if (!d) return;
-    // Topu yalnızca ev sahibi (fahri) yönetir; kendi verimizi uygulamayız.
-    if (d.by === me) return;
+    // "by" alanı dokümanı son yazanı söyler; alanları tek tek sahibine göre uygula.
+    var fromHost = (d.by === "fahri");
+    if (d.by === me && !d.ball) return;
     if (!d.ball) return;
     pong.lastApply = Date.now();
     if (d.score){ pong.score.l = d.score.l || 0; pong.score.r = d.score.r || 0; }
@@ -1255,13 +1257,13 @@
       pong.ball.vx = d.ball.vx || 0;
       pong.ball.vy = d.ball.vy || 0;
     }
-    // raketler: sol = fahri, sağ = yağmur. Ağdan gelen konumu hedef al,
-    // her karede yumuşakça yaklaş (raket zıplamasın).
+    // raketler: sol = fahri, sağ = yağmur. Karşı tarafın raketini hedef al.
     if (me === "fahri"){
       if (typeof d.rightY === "number") pong.remoteRight = d.rightY;
     } else {
       if (typeof d.leftY === "number") pong.remoteLeft = d.leftY;
     }
+    // PC (fahri) tarafı kendi raketini yerel tutar; ağdan gelen sol raketi yok say.
     pongStatus();
     if (pong.mode === "online") pongOnlineWrite();
     if (!pong.running) pongDraw();
@@ -1383,6 +1385,7 @@
     } else {
       pong.right.y = Math.max(pong.right.h / 2, Math.min(pong.H - pong.right.h / 2, y));
     }
+    if (pong.mode === "online" && pong.online) pongOnlineWrite(true);   // raket anında gitsin
     if (!pong.running) pongDraw();
   }
 

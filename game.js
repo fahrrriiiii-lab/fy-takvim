@@ -469,10 +469,9 @@
       return loadRestaurant();
     }).then(function () {
       listenRestaurant();
-      listenPlayers();
       listenTime();
-      listenPlayers();
       startPositions();
+      listenPlayers();
       startTicker();
       resize();          // önce tahtayı ekrana oturt, sonra çizmeye başla
       startLoop();

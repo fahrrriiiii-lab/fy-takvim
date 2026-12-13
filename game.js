@@ -480,7 +480,7 @@
       if (!state.restaurant) state.restaurant = G.newRestaurant();
       return null;
     }).then(function () {
-      listenRestaurant();
+      listenRestaurant();   // tekrar çağrı güvenli (önceki abonelik kapanır)
       listenTime();
       startPositions();
       listenPlayers();
@@ -509,7 +509,7 @@
     if (!Array.isArray(rest.items)) rest.items = G.newRestaurant().items;
     if (typeof rest.money !== "number" || !isFinite(rest.money)) rest.money = 1500;
     if (typeof rest.day !== "number" || rest.day < 1) rest.day = 1;
-    if (typeof rest.popularity !== "number") rest.popularity = 50;
+    if (typeof rest.popularity !== "number" || !isFinite(rest.popularity)) rest.popularity = 50;
     if (!Array.isArray(rest.unlockedFoods) || !rest.unlockedFoods.length) rest.unlockedFoods = ["hamburger", "patates", "kahve"];
     if (!rest.menu || typeof rest.menu !== "object") rest.menu = G.defaultMenu();
     if (!rest.w || !rest.h) { rest.w = 18; rest.h = 12; }
@@ -521,6 +521,9 @@
       state.restaurant = G.newRestaurant();
       return Promise.resolve();
     }
+    // Dinleyici EN BAŞTAN kurulur: ilk okuma gecikse/hatalasa bile
+    // kayıtlı restoran (para, gün, eşyalar) kendiliğinden gelir.
+    listenRestaurant();
     return db.collection("game").doc(G.RESTAURANT_ID).get().then(function (snap) {
       var d = snap.exists ? snap.data() : null;
       if (d && Array.isArray(d.items) && d.w && d.h) {
@@ -530,7 +533,8 @@
         return saveRestaurant(true);
       }
     }).catch(function () {
-      state.restaurant = G.newRestaurant();
+      // hata olsa da dinleyici gelirse oyun dolu gelir
+      state.restaurant = state.restaurant || G.newRestaurant();
     });
   }
 
@@ -788,7 +792,7 @@
   }
 
   function startStep(p, st, recipe, step) {
-    var dur = Math.min(4500, (recipe.cookTime * 700) / stationSpeed(st));
+    var dur = Math.max(900, Math.min(3000, (recipe.cookTime * 450) / stationSpeed(st)));
     var slot = { hand: state.myHand, done: false, endsAt: Date.now() + dur, label: step };
     stationState(st).slots.push(slot);
     state.busyUntil = Date.now() + dur;
@@ -984,6 +988,46 @@
 
   $("shopBtn").addEventListener("click", openShop);
   $("menuBtn").addEventListener("click", openMenuEditor);
+
+  // Eşya seçimi (taşı / döndür / sat) — oyuncunun yakınındaki eşyalar listelenir.
+  $("editBtn").addEventListener("click", openEditPanel);
+
+  function openEditPanel() {
+    var rest = state.restaurant;
+    var p = players[state.role];
+    var box = $("menuBox");
+    box.innerHTML = "<h3>Eşyalar</h3><p class='muted'>Yakınındaki eşyayı seç: R döndür · G sat · ok tuşları taşı.</p>";
+    var near = rest.items.filter(function (it) {
+      var f = G.footprint(it);
+      var dx = Math.max(f.x - p.x, 0, p.x - (f.x + f.w));
+      var dy = Math.max(f.y - p.y, 0, p.y - (f.y + f.h));
+      return Math.hypot(dx, dy) < 2.2;
+    });
+    if (!near.length) {
+      var warn = document.createElement("p");
+      warn.className = "muted";
+      warn.textContent = "Yakınında eşya yok. Tahtaya dokunarak bir eşyanın yanına yürü.";
+      box.appendChild(warn);
+    }
+    near.forEach(function (it) {
+      var d = G.EQUIPMENT[it.kind];
+      var b = document.createElement("button");
+      b.className = "ghost-btn";
+      b.textContent = d.name + (it.level ? " · sv" + it.level : "");
+      b.addEventListener("click", function () {
+        selectedItem = it;
+        $("menuModal").hidden = true;
+        toast(d.name + " seçildi · R döndür · G sat · ok tuşları taşı");
+      });
+      box.appendChild(b);
+    });
+    var close = document.createElement("button");
+    close.className = "ghost-btn";
+    close.textContent = "Kapat";
+    close.addEventListener("click", function () { $("menuModal").hidden = true; });
+    box.appendChild(close);
+    $("menuModal").hidden = false;
+  }
 
   function openShop() {
     var rest = state.restaurant;
@@ -1548,7 +1592,7 @@
 
   function step(dt) {
     if (!state.dayRunning || state.gameOver) return;
-    var speed = 3.2;
+    var speed = 5.0;
     var p = players[state.role];
     var mx = 0, my = 0;
     if (keys["arrowleft"] || keys["a"]) mx -= 1;
@@ -1600,9 +1644,9 @@
       var w = toWorld(e);
       walkTarget = w;
       // Eşyanın üstüne dokunulduysa aynı zamanda seç (döndür / sat için)
+      // Yürümek için dokunmak seçimi bozmaz; el de korunur.
       var hit = itemAt(w.x, w.y);
-      if (hit) toggleSelect(w.x, w.y);
-      else selectedItem = null;
+      if (hit && e.shiftKey) toggleSelect(w.x, w.y);
       cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
     });
     cv.addEventListener("pointerup", function () { walkTarget = null; });

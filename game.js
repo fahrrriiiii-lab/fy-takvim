@@ -573,7 +573,13 @@
       if (!d || !d.items) return;
       // kendi yazdığımız son hâli geri almayalım
       if (Date.now() - state.lastSavedAt < 1200) return;
-      state.restaurant = d;
+      var incoming = normalizeRestaurant(d);
+      // Sunucuda para/popülerlik yok ya da bozuksa yereldeki değeri koru:
+      // oyun asla 0 parada kilitlenmesin.
+      var cur = state.restaurant || {};
+      if (typeof d.money !== "number" || !isFinite(d.money)) incoming.money = cur.money || 1500;
+      if (typeof d.popularity !== "number" || !isFinite(d.popularity)) incoming.popularity = cur.popularity || 50;
+      state.restaurant = incoming;
     });
   }
 
@@ -1782,6 +1788,12 @@
     $("hudDay").textContent = rest.day;
     $("hudMoney").textContent = Math.round(rest.money);
     $("hudPop").textContent = Math.round(rest.popularity);
+    // Kendi kendini onaran kayıt: para/popülerlik boş ya da hatalıysa
+    // düzeltilmiş değer sunucuya yazılır (oyun asla 0 parada kilitlenmesin).
+    if (typeof rest.money !== "number" || !isFinite(rest.money) ||
+        typeof rest.popularity !== "number" || !isFinite(rest.popularity)) {
+      saveRestaurant();
+    }
 
     var r = G.computeSession(state.session, serverNow());
     // Sunucu saati henüz gelmediyse (belge yok) süre "dolu" varsayılır;

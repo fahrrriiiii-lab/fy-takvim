@@ -356,7 +356,7 @@
   function goReady() {
     $("lobby").hidden = true;
     $("lobby").style.display = "none";
-    document.body.classList.add("in-game");
+    if (document.body && document.body.classList) document.body.classList.add("in-game");
     $("ready").hidden = false;
     renderReady();
     // İki oyuncu da burada: ikisi de hazır olduğunda (ya da "Yine de başla"
@@ -459,7 +459,7 @@
     $("ready").style.display = "none";
     $("game").hidden = false;
     $("game").style.display = "";
-    document.body.classList.add("in-game");
+    if (document.body && document.body.classList) document.body.classList.add("in-game");
     // Yeni oturum: yarım kalmış tabak ve iş yok sayılır.
     state.myHand = null;
     state.busyUntil = 0;

@@ -138,7 +138,12 @@
     if (!btn) return;
     var r = G.computeSession(state.session, serverNow());
     // Diğer oyuncu burada değilse ve günlük ortak süre kaldıysa düğme açık.
-    btn.hidden = r.remaining <= 0 || state.otherReady;
+    // (hidden özniteliği HTML'de duruyor; gizleme sınıfla yapılıyor ki
+    //  tarayıcı önbelleği eski dosyayı tutsa bile düğme görünsün.)
+    var hide = r.remaining <= 0 || state.otherReady;
+    btn.hidden = hide;
+    btn.removeAttribute("hidden");
+    btn.style.display = hide ? "none" : "block";
     btn.disabled = false;
     btn.textContent = "Tek başıma oynayayım";
   }

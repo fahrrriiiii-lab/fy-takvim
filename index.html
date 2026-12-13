@@ -1829,16 +1829,20 @@
   }
 
   function renderCountdown(body){
+    // Built once, then only the number is replaced: rebuilding the paragraph
+    // every second re-ran its reveal animation and made the row blink.
+    body.innerHTML =
+      '<p class="empty-state countdown">Bugünün notu saat 23:00’de yazılabilir.<br>'+
+      '<b></b> kaldı.</p>';
+    var numEl = body.querySelector(".countdown b");
     function tick(){
       var secs = secondsUntil2300();
       if (secs <= 0){
         stopCountdown();
-        body.innerHTML = '<p class="empty-state reveal-row">Saat 23:00 geldi — günü yazmak için sayfayı yenile.</p>';
+        body.innerHTML = '<p class="empty-state">Saat 23:00 geldi — günü yazmak için sayfayı yenile.</p>';
         return;
       }
-      body.innerHTML =
-        '<p class="empty-state countdown reveal-row">Bugünün notu saat 23:00’de yazılabilir.<br><b>'+
-        formatCountdown(secs)+'</b> kaldı.</p>';
+      numEl.textContent = formatCountdown(secs);
     }
     tick();
     countdownTimer = setInterval(tick, 1000);

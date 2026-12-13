@@ -1732,11 +1732,12 @@
       var dt = lastT ? Math.min(0.1, (t - lastT) / 1000) : 0;
       lastT = t;
       try { step(dt); } catch (e) {}
-      try { draw(); } catch (e) {
+      try { draw(); if (!drawOkLogged) { drawOkLogged = true; debugLog("çizim tamam"); } } catch (e) {
         if (!drawErrorLogged) {
           drawErrorLogged = true;
           console.error("çizim hatası", e);
           // Hata görünür olsun: sessizce boş tahta kalmasın.
+          debugLog("ÇİZİM HATASI: " + (e && e.message));
           if (window.__drawError) window.__drawError(e && e.message);
         }
       }
@@ -1746,6 +1747,18 @@
     every(function () { try { draw(); } catch (e) {} }, 1000);
   }
   var drawErrorLogged = false;
+  var drawOkLogged = false;
+
+  // Ekranda her zaman ne olduğunu yazan küçük günlük (hata ayıklama için).
+  var debugLines = [];
+  function debugLog(msg) {
+    debugLines.push(new Date().toLocaleTimeString("tr-TR") + "  " + msg);
+    if (debugLines.length > 8) debugLines.shift();
+    try {
+      var el = document.getElementById("debugBox");
+      if (el) el.textContent = debugLines.join("\n");
+    } catch (e) {}
+  }
   window.__drawError = function (msg) {
     try {
       var d = document.createElement("div");

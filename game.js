@@ -362,7 +362,9 @@
   }
 
   function isLandscape() {
-    return window.innerWidth > window.innerHeight * 1.05;
+    // Yatay: genişlik yükseklikten fazla. Telefonlarda bazı tarayıcılar
+    // döndürmede ölçüyü geciktirir; eşit genişlik/yükseklikte de geçilir.
+    return window.innerWidth >= window.innerHeight * 0.98;
   }
 
   function checkOrientation() {

@@ -115,6 +115,12 @@
   #game{position:fixed;inset:0;overflow:hidden;background:#0b0a0c}
   #world{position:absolute;left:0;top:0;transform-origin:0 0}
   canvas#board{display:block;image-rendering:auto}
+  /* Düğme şeridi: telefonda da yer kaplamasın, tahtanın üstünü kapatmasın */
+  .hud-buttons{gap:6px;flex-wrap:wrap;max-width:60vw}
+  .hud-buttons .hud-btn{font-size:12px;padding:6px 9px}
+  @media (max-width:640px){
+    .hud-buttons{max-width:calc(100vw - 20px);justify-content:center;margin-top:auto;bottom:calc(100% - 100vh + 96px)}
+  }
   .hud{position:absolute;pointer-events:none;z-index:5}
   .hud > *{pointer-events:auto}
   .hud-top{top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:max(8px,env(safe-area-inset-top)) 12px 8px;gap:8px}
@@ -284,7 +290,7 @@
     </div>
   </div>
 
-  <div class="hud hud-top" style="top:auto;bottom:auto;margin-top:52px;justify-content:flex-end">
+  <div class="hud hud-top hud-buttons" style="top:auto;bottom:auto;margin-top:52px;justify-content:flex-end">
     <button class="hud-btn" id="shopBtn" type="button">Mağaza</button>
     <button class="hud-btn" id="menuBtn" type="button">Menü</button>
     <button class="hud-btn" id="saveBtn" type="button">Kaydet</button>

@@ -1466,8 +1466,17 @@
     return H_ITEM;
   }
 
+  var drawCount = 0;
   function draw() {
     var rest = state.restaurant;
+    if (!rest || !ctx) return;
+    drawCount++;
+    if (drawCount === 2) {
+      debugLog("tuval " + canvas.width + "x" + canvas.height + " css " + canvas.style.width + "x" + canvas.style.height +
+        " ekran " + window.innerWidth + "x" + window.innerHeight);
+      debugLog("transform " + (world && world.style ? world.style.transform : "?"));
+      debugLog("oyun gizli mi: " + (document.getElementById("game") ? document.getElementById("game").hidden : "?"));
+    }
     if (!rest) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 

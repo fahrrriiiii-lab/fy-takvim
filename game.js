@@ -54,6 +54,12 @@
     otherReady: false,
     gameOver: false,
     lastSavedAt: 0,
+    myHand: null,           // sadece kendi elimiz (başkasının eli bizi etkilemez)
+    busyUntil: 0,
+    busyLabel: "",
+    dayRunning: false,
+    dayEndsAt: 0,
+    readySent: false,
   };
 
   /* ================= saat ================= */
@@ -555,7 +561,8 @@
         if (!p) return;
         if (typeof p.x === "number") players[r].x = p.x;
         if (typeof p.y === "number") players[r].y = p.y;
-        players[r].hand = p.hand || null;
+        // El yalnızca karşı oyuncu için ağdan okunur; kendi elimiz yereldir.
+        if (r !== state.role) players[r].hand = p.hand || null;
       });
       updateHand();
     });
@@ -575,7 +582,7 @@
     lastPush = now;
     var upd = {};
     var p = players[state.role];
-    upd[state.role] = { x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100, hand: p.hand };
+    upd[state.role] = { x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100, hand: state.myHand };
     db.collection("game").doc("players").set(upd, { merge: true });
   }
 
@@ -639,7 +646,8 @@
 
   function interact() {
     var p = players[state.role];
-    if (p.busyUntil > Date.now()) { toast(p.busyLabel || "Biraz bekle…"); return; }
+    if (state.busyUntil > Date.now()) { toast(state.busyLabel || "Biraz bekle…"); return; }
+    p.hand = state.myHand;   // elin tek kaynağı state.myHand
 
     // 1) elinde tabak varsa ve müşteri yakındaysa: servis
     var near = nearestCustomer(2.2);
@@ -683,7 +691,7 @@
     // eli boş: yeni sipariş mi, hazır tabak alma mı?
     var readyPlate = stationState(st).slots.filter(function (s) { return s.done; })[0];
     if (readyPlate) {
-      p.hand = readyPlate.hand;
+      state.myHand = readyPlate.hand; p.hand = state.myHand;
       stationState(st).slots = stationState(st).slots.filter(function (s) { return s !== readyPlate; });
       pushMe(); updateHand();
       toast(G.RECIPES[p.hand.food].name + " elinde.");
@@ -698,43 +706,46 @@
 
   function startStep(p, st, recipe, step) {
     var dur = Math.min(4500, (recipe.cookTime * 700) / stationSpeed(st));
-    var slot = { hand: p.hand, done: false, endsAt: Date.now() + dur, label: step };
+    var slot = { hand: state.myHand, done: false, endsAt: Date.now() + dur, label: step };
     stationState(st).slots.push(slot);
-    p.busyUntil = Date.now() + dur;
-    p.busyLabel = step + "…";
+    state.busyUntil = Date.now() + dur;
+    state.busyLabel = step + "…";
+    p.busyUntil = state.busyUntil;
+    p.busyLabel = state.busyLabel;
     // tabak istasyonda: oyuncunun elinden çık
     p.hand = null;
     pushMe(); updateHand();
     toast(step + "…");
     setTimeout(function () {
       slot.done = true;
-      if (p.busyUntil <= Date.now()) { p.busyLabel = ""; }
+      if (Date.now() >= state.busyUntil) { state.busyLabel = ""; p.busyLabel = ""; }
       updateHand();
     }, dur);
   }
 
   function serveCustomer(c, p) {
+    p.hand = state.myHand;
     if (c.food !== p.hand.food) {
       toast("Bu müşteri " + G.RECIPES[c.food].name + " istedi.");
       return;
     }
     c.state = "eating";
     c.waited = 0;
-    p.hand = null;
+    state.myHand = null; p.hand = null;
     state.stats.served++;
     pushMe(); updateHand();
     toast("Servis edildi: " + G.RECIPES[c.food].name);
   }
 
   function updateHand() {
-    var p = players[state.role];
     var el = $("handInfo");
     if (!el) return;
-    if (p.busyUntil > Date.now() && p.busyLabel) { el.textContent = p.busyLabel; return; }
-    if (!p.hand) { el.textContent = "Elinde bir şey yok"; return; }
-    var r = G.RECIPES[p.hand.food];
-    var s = r.steps[Math.min(p.hand.step, r.steps.length - 1)];
-    el.textContent = r.name + (p.hand.plated ? " · tabakta" : " · sıradaki: " + s);
+    if (state.busyUntil > Date.now() && state.busyLabel) { el.textContent = state.busyLabel; return; }
+    var hand = state.myHand;
+    if (!hand || !G.RECIPES[hand.food]) { el.textContent = "Elinde bir şey yok"; return; }
+    var r = G.RECIPES[hand.food];
+    var step = r.steps[Math.min(hand.step, r.steps.length - 1)];
+    el.textContent = r.name + (hand.plated ? " · tabakta" : " · sıradaki: " + step);
   }
 
   $("actBtn").addEventListener("click", interact);
@@ -750,7 +761,8 @@
       b.className = "ghost-btn";
       b.textContent = G.RECIPES[f].name + " · " + (rest.menu[f] || G.RECIPES[f].price) + " ₺";
       b.addEventListener("click", function () {
-        players[state.role].hand = { food: f, step: 0, plated: false };
+        state.myHand = { food: f, step: 0, plated: false };
+        players[state.role].hand = state.myHand;
         pushMe();
         updateHand();
         $("menuModal").hidden = true;
@@ -1322,8 +1334,8 @@
     var rest = state.restaurant;
     if (!rest) return;
     $("hudDay").textContent = rest.day;
-    $("hudMoney").textContent = rest.money;
-    $("hudPop").textContent = rest.popularity;
+    $("hudMoney").textContent = (typeof rest.money === "number" ? rest.money : 0);
+    $("hudPop").textContent = (typeof rest.popularity === "number" ? rest.popularity : 50);
 
     var r = G.computeSession(state.session, serverNow());
     state.remaining = r.remaining;

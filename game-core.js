@@ -276,7 +276,7 @@
       w: 18,
       h: 12,
       items: items,
-      money: 500,           // başlangıç sermayesi
+      money: 1500,          // başlangıç sermayesi (ilk geliştirmeler için)
       day: 1,
       popularity: 50,
       unlockedFoods: ["hamburger", "patates", "kahve"],

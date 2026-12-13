@@ -723,7 +723,9 @@
     var px = p.x * TILE, py = p.y * TILE;
     var best = null, bestD = (maxTiles || 2) * TILE;
     customers.forEach(function (c) {
-      var dist = Math.hypot(c.x + TILE - px, c.y + TILE - py);
+      // c.x/c.y her zaman kare cinsinden tutulur.
+      var cx = c.x * TILE, cy = c.y * TILE;
+      var dist = Math.hypot(cx - px, cy - py);
       if (dist < bestD) { bestD = dist; best = c; }
     });
     return best;
@@ -742,18 +744,30 @@
     state.busyLabel = "";
     p.hand = state.myHand;   // elin tek kaynağı state.myHand
 
-    // 1) elinde tabak varsa ve müşteri yakındaysa: servis
-    var near = nearestCustomer(2.2);
-    if (p.hand && p.hand.plated && near && near.state === "waitingFood") {
-      serveCustomer(near, p);
-      return;
+    // 1) elinde tabak varsa ve yakında sipariş vermiş müşteri varsa: servis
+    var near = nearestCustomer(2.6);
+    var foodNear = customers.filter(function (c) {
+      return (c.state === "waitingFood" || c.state === "ordering") &&
+        Math.hypot(c.x - p.x, c.y - p.y) < 3.0;
+    })[0];
+    if (p.hand && p.hand.plated) {
+      var target = (near && near.state === "waitingFood") ? near : foodNear;
+      if (target && target.state === "waitingFood") { serveCustomer(target, p); return; }
+      if (target && target.state === "ordering") {
+        // siparişi al ve hemen servis et (elinde yemek varsa beklemesin)
+        target.state = "waitingFood";
+        target.waited = 0;
+        if (target.food === p.hand.food) { serveCustomer(target, p); return; }
+        toast("Bu müşteri " + G.RECIPES[target.food].name + " istedi. Elindeki: " + G.RECIPES[p.hand.food].name + ".");
+        return;
+      }
     }
 
     // 2) sipariş al: yakındaki müşteri bekliyorsa
-    if (near && near.state === "ordering" && !p.hand) {
-      near.state = "waitingFood";
-      near.waited = 0;
-      toast(G.NAMES[state.role] + " siparişi aldı: " + G.RECIPES[near.food].name);
+    if (foodNear && foodNear.state === "ordering" && !p.hand) {
+      foodNear.state = "waitingFood";
+      foodNear.waited = 0;
+      toast(G.NAMES[state.role] + " siparişi aldı: " + G.RECIPES[foodNear.food].name);
       return;
     }
 
@@ -763,7 +777,7 @@
       if (!p.hand) {
         // Elinde tabak yok: yakında sipariş bekleyen müşteri varsa sipariş al.
         var waiting = customers.filter(function (c) {
-          return c.state === "ordering" && Math.hypot(c.x / TILE - p.x, c.y / TILE - p.y) < 3.2;
+          return c.state === "ordering" && Math.hypot(c.x - p.x, c.y - p.y) < 3.2;
         })[0];
         if (waiting) {
           waiting.state = "waitingFood";
@@ -960,8 +974,9 @@
       waited: 0,
       satisfaction: 1,
       tip: 0,
-      x: table.x * TILE,
-      y: table.y * TILE,
+      // Kare cinsinden konum (çizimde TILE ile çarpılır).
+      x: table.x + 0.5,
+      y: table.y + 0.5,
       walk: 0,
     });
     state.stats.customers++;
@@ -1017,6 +1032,12 @@
     state.stats.tips += c.tip;
     state.stats.cost += G.RECIPES[c.food].cost;
     state.stats.sold++;
+    // Para anında kasaya girer (gün sonunu beklemez), kaydedilir.
+    rest.money = (typeof rest.money === "number" ? rest.money : 1500) + price + c.tip - G.RECIPES[c.food].cost;
+    state.stats.paidCost = (state.stats.paidCost || 0) + G.RECIPES[c.food].cost;
+    toast("+" + price + (c.tip ? " ₺ + " + c.tip + " ₺ bahşiş" : " ₺"));
+    saveRestaurant();
+    updateHud();
     if (c.satisfaction > 0.5) state.stats.happy++;
     c.state = "paying";
     c.waited = 0;

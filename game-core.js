@@ -517,7 +517,9 @@
     if (typeof rest.money !== "number" || !isFinite(rest.money)) rest.money = 1500;
     var grossRevenue = stats.revenue;
     var net = grossRevenue + stats.tips - stats.cost;
-    rest.money += net;
+    // Para servis sırasında kasaya girmişti; gün sonunda yalnızca malzeme
+    // gideri düşülür (çift sayılmasın).
+    rest.money += -Math.max(0, stats.cost - (stats.paidCost || 0));
     var popDelta = 0;
     if (stats.customers > 0) {
       var happyRatio = stats.happy / stats.customers;

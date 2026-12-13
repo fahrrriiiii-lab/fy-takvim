@@ -491,7 +491,7 @@
       startLoop();
       updateHud();       // para/popülerlik doğru değerle görünsün
       startDay();
-      every(updateHud, 500);
+      if (!hudTimer) hudTimer = every(updateHud, 500);
       updateHud();
       updateHand();
       toast("Restoran açıldı. İyi mesailer!");
@@ -527,7 +527,7 @@
         state.restaurant = normalizeRestaurant(d);
       } else {
         state.restaurant = G.newRestaurant();
-        return saveRestaurant();
+        return saveRestaurant(true);
       }
     }).catch(function () {
       state.restaurant = G.newRestaurant();
@@ -734,11 +734,6 @@
     if (!st) {
       if (near && near.state === "waitingFood") { toast("Yemeği mutfakta hazırla, sonra buraya getir."); return; }
       if (!p.hand) {
-        var any = nearestAny(1.5);
-        if (any) {
-          var ad = G.EQUIPMENT[any.kind];
-          toast(ad ? (ad.name + " — burada bir işlem yok. Yemek için hazırlık menüsü açılıyor.") : "Hazırlık menüsü açılıyor.");
-        }
         openQuickCook();
         return;
       }
@@ -1158,112 +1153,322 @@
     showReport(report);
   }
 
-  /* ================= döngü ve çizim ================= */
+  /* ================= 3B kuşbakışı çizim ================= */
 
   var canvas = $("board"), ctx = canvas.getContext("2d");
   var world = $("world");
-  var lastT = 0, camScale = 1;
+  // Izgara düz değil, izometrik (2:1) yansıtılır; eşyaların yüksekliği var,
+  // duvarlar ve gölgeler hacim verir. Mantık katmanı hâlâ kare ızgarada.
+
+  var ISO_X = 1, ISO_Y = 0.5;       // izometrik oran
+  var WALL_H = 26;                  // duvar yüksekliği (px)
+  var H_ITEM = 16;                  // eşya yüksekliği (px)
+  var H_TABLE = 11, H_CHAIR = 8, H_DECOR = 6;
+
+  function isoPoint(tx, ty) {
+    return { x: (tx - ty) * ISO_X * TILE, y: (tx + ty) * ISO_Y * TILE };
+  }
+
+  // Dünya sınırları: izometrik dönüşümden sonra
+  function worldBounds(rest) {
+    var a = isoPoint(0, 0), b = isoPoint(rest.w, 0), c = isoPoint(0, rest.h), d = isoPoint(rest.w, rest.h);
+    var minX = Math.min(a.x, b.x, c.x, d.x), maxX = Math.max(a.x, b.x, c.x, d.x);
+    var minY = Math.min(a.y, b.y, c.y, d.y), maxY = Math.max(a.y, b.y, c.y, d.y);
+    return { minX: minX, maxX: maxX, minY: minY - WALL_H - 40, maxY: maxY + 40,
+             w: maxX - minX, h: (maxY + 40) - (minY - WALL_H - 40) };
+  }
 
   function resize() {
     var rest = state.restaurant;
     if (!rest) return;
-    var W = rest.w * TILE, H = rest.h * TILE;
-    canvas.width = W; canvas.height = H;
-    canvas.style.width = W + "px"; canvas.style.height = H + "px";
+    var b = worldBounds(rest);
+    var pad = 40;
+    canvas.width = Math.ceil(b.w + pad * 2);
+    canvas.height = Math.ceil(b.h + pad * 2);
+    canvas.style.width = canvas.width + "px";
+    canvas.style.height = canvas.height + "px";
+    state.originX = pad - b.minX;
+    state.originY = pad - b.minY;
     var vw = window.innerWidth, vh = window.innerHeight;
-    camScale = Math.min(vw / W, vh / H);
-    world.style.transform = "translate(" + Math.max(0, (vw - W * camScale) / 2) + "px," + Math.max(0, (vh - H * camScale) / 2) + "px) scale(" + camScale + ")";
+    camScale = Math.min(vw / canvas.width, vh / canvas.height);
+    world.style.transform = "translate(" + Math.max(0, (vw - canvas.width * camScale) / 2) + "px," +
+      Math.max(0, (vh - canvas.height * camScale) / 2) + "px) scale(" + camScale + ")";
+    state.scale = camScale;
   }
   window.addEventListener("resize", function () { if (state.restaurant) resize(); });
+
+  function isoXY(tx, ty) {
+    var p = isoPoint(tx, ty);
+    return { x: p.x + state.originX, y: p.y + state.originY };
+  }
+
+  function shade(hex, amt) {
+    var h = String(hex || "#888888").replace("#", "");
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+    if (isNaN(r) || isNaN(g) || isNaN(b)) { r = g = b = 136; }
+    r = G.clamp(Math.round(r + amt), 0, 255);
+    g = G.clamp(Math.round(g + amt), 0, 255);
+    b = G.clamp(Math.round(b + amt), 0, 255);
+    return "rgb(" + r + "," + g + "," + b + ")";
+  }
+
+  function tilePath(tx, ty, inset) {
+    inset = inset || 0;
+    var p0 = isoXY(tx + inset, ty + inset);
+    var p1 = isoXY(tx + 1 - inset, ty + inset);
+    var p2 = isoXY(tx + 1 - inset, ty + 1 - inset);
+    var p3 = isoXY(tx + inset, ty + 1 - inset);
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.lineTo(p3.x, p3.y);
+    ctx.closePath();
+  }
+
+  // Yüksekliği olan blok: gölge + iki yan yüz + üst yüz
+  function isoBox(tx, ty, tw, th, height, topColor, sideA, sideB) {
+    var top = [isoXY(tx, ty), isoXY(tx + tw, ty), isoXY(tx + tw, ty + th), isoXY(tx, ty + th)];
+
+    ctx.fillStyle = "rgba(0,0,0,.28)";
+    var s0 = isoXY(tx + 0.1, ty + 0.12), s1 = isoXY(tx + tw + 0.1, ty + 0.12);
+    var s2 = isoXY(tx + tw + 0.1, ty + th + 0.12), s3 = isoXY(tx + 0.1, ty + th + 0.12);
+    ctx.beginPath();
+    ctx.moveTo(s0.x, s0.y); ctx.lineTo(s1.x, s1.y); ctx.lineTo(s2.x, s2.y); ctx.lineTo(s3.x, s3.y);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = sideA;
+    ctx.beginPath();
+    ctx.moveTo(top[3].x, top[3].y);
+    ctx.lineTo(top[2].x, top[2].y);
+    ctx.lineTo(top[2].x, top[2].y - height);
+    ctx.lineTo(top[3].x, top[3].y - height);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = sideB;
+    ctx.beginPath();
+    ctx.moveTo(top[1].x, top[1].y);
+    ctx.lineTo(top[2].x, top[2].y);
+    ctx.lineTo(top[2].x, top[2].y - height);
+    ctx.lineTo(top[1].x, top[1].y - height);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = topColor;
+    ctx.beginPath();
+    ctx.moveTo(top[0].x, top[0].y - height);
+    ctx.lineTo(top[1].x, top[1].y - height);
+    ctx.lineTo(top[2].x, top[2].y - height);
+    ctx.lineTo(top[3].x, top[3].y - height);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,.22)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    return top;
+  }
+
+  function itemHeight(kind) {
+    if (kind === "table") return H_TABLE;
+    if (kind === "chair") return H_CHAIR;
+    if (kind === "decor") return H_DECOR;
+    return H_ITEM;
+  }
 
   function draw() {
     var rest = state.restaurant;
     if (!rest) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // zemin
-    ctx.fillStyle = "#171418";
+    var bg = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    bg.addColorStop(0, "#151318");
+    bg.addColorStop(1, "#0c0a0e");
+    ctx.fillStyle = bg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // zemin: damalı taşlar
     for (var y = 0; y < rest.h; y++) {
       for (var x = 0; x < rest.w; x++) {
-        var edge = x === 0 || y === 0 || x === rest.w - 1 || y === rest.h - 1;
-        ctx.fillStyle = edge ? "#221d22" : ((x + y) % 2 ? "#1d1a1e" : "#1a171b");
-        ctx.fillRect(x * TILE, y * TILE, TILE - 1, TILE - 1);
+        tilePath(x, y, 0);
+        var inner = !(x === 0 || y === 0 || x === rest.w - 1 || y === rest.h - 1);
+        ctx.fillStyle = inner ? ((x + y) % 2 ? "#2c2632" : "#342d3a") : "#221d26";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(0,0,0,.14)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
       }
     }
 
-    // ekipmanlar
-    rest.items.forEach(function (it) {
-      var d = G.EQUIPMENT[it.kind];
-      if (!d) return;
-      var f = G.footprint(it);
-      var px = f.x * TILE, py = f.y * TILE, pw = f.w * TILE, ph = f.h * TILE;
-      ctx.fillStyle = d.tint;
-      roundRect(px + 2, py + 2, pw - 4, ph - 4, 6);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(0,0,0,.35)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.fillStyle = "rgba(0,0,0,.62)";
-      ctx.font = "600 9px Inter,sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(d.name, px + pw / 2, py + ph / 2 + 3);
-      if (it.level > 0) {
-        ctx.fillStyle = "rgba(0,0,0,.5)";
-        ctx.beginPath();
-        ctx.arc(px + pw - 7, py + 7, 6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#f2c25f";
-        ctx.font = "700 8px Inter,sans-serif";
-        ctx.fillText(String(it.level), px + pw - 7, py + 10);
-      }
+    // duvarlar: arkadaki iki kenar
+    for (var i = 0; i < rest.w; i++) isoBox(i, 0, 1, 1, WALL_H, "#3b3444", "#2b2532", "#251f2c");
+    for (var j = 0; j < rest.h; j++) isoBox(rest.w - 1, j, 1, 1, WALL_H, "#3b3444", "#2b2532", "#251f2c");
+
+    // çizim sırası: uzaktan yakına
+    var drawn = [];
+    rest.items.forEach(function (it) { drawn.push({ kind: "item", it: it }); });
+    customers.forEach(function (c) { drawn.push({ kind: "cust", c: c }); });
+    Object.keys(players).forEach(function (r) { drawn.push({ kind: "player", r: r }); });
+
+    function depthOf(o) {
+      if (o.kind === "item") { var f = G.footprint(o.it); return f.x + f.y + f.w + f.h; }
+      if (o.kind === "cust") return (o.c.x / TILE) + (o.c.y / TILE) + 2;
+      var p = players[o.r];
+      return p.x + p.y + 2;
+    }
+    drawn.sort(function (a, b) { return depthOf(a) - depthOf(b); });
+
+    drawn.forEach(function (o) {
+      if (o.kind === "item") drawItem(o.it);
+      else if (o.kind === "cust") drawCustomer(o.c);
+      else drawPlayer(o.r);
     });
 
-    // seçili eşya çerçevesi
     if (selectedItem) {
       var sf = G.footprint(selectedItem);
       ctx.strokeStyle = "#e2835d";
       ctx.lineWidth = 2;
       ctx.setLineDash([5, 4]);
-      ctx.strokeRect(sf.x * TILE + 1, sf.y * TILE + 1, sf.w * TILE - 2, sf.h * TILE - 2);
+      tilePath(sf.x, sf.y, 0);
+      ctx.stroke();
       ctx.setLineDash([]);
     }
+  }
 
-    // müşteriler
-    customers.forEach(function (c) {
-      var cx = c.x + TILE, cy = c.y + TILE;
-      ctx.fillStyle = G.CUSTOMERS[c.typeId].color;
+  function drawItem(it) {
+    var d = G.EQUIPMENT[it.kind];
+    if (!d) return;
+    var f = G.footprint(it);
+    var h = itemHeight(it.kind);
+    var base = d.tint;
+    var top = shade(base, 20);
+    var left = shade(base, -38);
+    var right = shade(base, -16);
+    if (it.kind === "table") { top = "#bb8d5e"; left = "#7a5636"; right = "#906842"; }
+    if (it.kind === "chair") { top = "#8d7052"; left = "#5d4833"; right = "#6d553d"; }
+    if (it.kind === "cook") { top = "#e2735f"; left = "#8e3f34"; right = "#a94b3c"; }
+    if (it.kind === "oven") { top = "#d9a44b"; left = "#8a6222"; right = "#a3762c"; }
+
+    isoBox(f.x, f.y, f.w, f.h, h, top, left, right);
+
+    var c = isoXY(f.x + f.w / 2, f.y + f.h / 2);
+    var cy = c.y - h;
+    if (it.kind === "cook") {
+      ctx.fillStyle = "rgba(20,16,14,.55)";
       ctx.beginPath();
-      ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+      ctx.ellipse(c.x, cy, f.w * TILE * 0.26, f.h * TILE * 0.15, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "rgba(0,0,0,.45)";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      if (c.state === "ordering" || c.state === "waitingFood") {
-        var pct = G.clamp(1 - c.waited / Math.max(1, c.patience), 0, 1);
-        ctx.fillStyle = "rgba(0,0,0,.55)";
-        ctx.fillRect(cx - 11, cy - 20, 22, 4);
-        ctx.fillStyle = pct > 0.5 ? "#63cb86" : pct > 0.25 ? "#f2c25f" : "#e0776b";
-        ctx.fillRect(cx - 11, cy - 20, 22 * pct, 4);
-        ctx.fillStyle = "#f2c25f";
-        ctx.font = "700 10px Inter,sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(c.state === "ordering" ? "?" : "!", cx, cy - 24);
+      ctx.fillStyle = "rgba(255,150,80,.8)";
+      ctx.beginPath();
+      ctx.ellipse(c.x, cy, f.w * TILE * 0.13, f.h * TILE * 0.07, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (it.kind === "sink") {
+      ctx.fillStyle = "rgba(200,235,255,.35)";
+      ctx.beginPath();
+      ctx.ellipse(c.x, cy, f.w * TILE * 0.22, f.h * TILE * 0.12, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (it.kind === "prep" || it.kind === "table") {
+      ctx.fillStyle = "rgba(255,255,255,.10)";
+      ctx.beginPath();
+      ctx.ellipse(c.x, cy, f.w * TILE * 0.22, f.h * TILE * 0.12, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    var slots = stationState(it).slots || [];
+    slots.forEach(function (sl, idx) {
+      var off = (idx - (slots.length - 1) / 2) * 0.28;
+      var sp = isoXY(f.x + f.w / 2 + off, f.y + f.h / 2 + off);
+      var sy = sp.y - h - 4;
+      ctx.fillStyle = sl.done ? "#f4efe6" : "rgba(244,239,230,.45)";
+      ctx.beginPath();
+      ctx.ellipse(sp.x, sy, 7, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (sl.done) {
+        ctx.strokeStyle = "rgba(99,203,134,.9)";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
       }
     });
 
-    // oyuncular
-    Object.keys(players).forEach(function (r) {
-      var p = players[r];
-      ctx.fillStyle = G.COLORS[r];
+    var lp = isoXY(f.x + f.w / 2, f.y + f.h + 0.22);
+    ctx.font = "600 9px Inter,sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(0,0,0,.55)";
+    var tw = ctx.measureText(d.name).width;
+    roundRect(lp.x - tw / 2 - 4, lp.y - 9, tw + 8, 13, 4);
+    ctx.fill();
+    ctx.fillStyle = "#efe6e0";
+    ctx.fillText(d.name, lp.x, lp.y);
+
+    if (it.level > 0) {
+      var bp = isoXY(f.x + f.w * 0.8, f.y + f.h * 0.2);
+      ctx.fillStyle = "rgba(0,0,0,.6)";
       ctx.beginPath();
-      ctx.arc(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2, 11, 0, Math.PI * 2);
+      ctx.arc(bp.x, bp.y - h, 7, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#15110e";
-      ctx.font = "700 9px Inter,sans-serif";
+      ctx.fillStyle = "#f2c25f";
+      ctx.font = "700 8px Inter,sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(G.NAMES[r][0], p.x * TILE + TILE / 2, p.y * TILE + TILE / 2 + 3);
-    });
+      ctx.fillText(String(it.level), bp.x, bp.y - h + 3);
+    }
+  }
+
+  function drawChar(tx, ty, color, letter, ring) {
+    var p = isoXY(tx, ty);
+    var bob = Math.sin(Date.now() / 260) * 1.2;
+    ctx.fillStyle = "rgba(0,0,0,.38)";
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y + 2, 10, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = shade(color, -32);
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y - 7 + bob, 9, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y - 15 + bob, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    if (ring) {
+      ctx.strokeStyle = ring;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#15110e";
+    ctx.font = "700 8px Inter,sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(letter, p.x, p.y - 12 + bob);
+  }
+
+  function drawPlayer(r) {
+    var p = players[r];
+    drawChar(p.x + 0.5, p.y + 0.5, G.COLORS[r], G.NAMES[r][0], r === state.role ? "rgba(255,255,255,.85)" : null);
+    if (p.hand) {
+      var hp = isoXY(p.x + 0.5, p.y + 0.5);
+      ctx.fillStyle = "#f4efe6";
+      ctx.beginPath();
+      ctx.ellipse(hp.x + 8, hp.y - 16, 5, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (p.hand.plated) {
+        ctx.strokeStyle = "rgba(99,203,134,.9)";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+    }
+  }
+
+  function drawCustomer(c) {
+    var tx = c.x / TILE, ty = c.y / TILE;
+    drawChar(tx, ty, G.CUSTOMERS[c.typeId].color, "•", null);
+    var p = isoXY(tx, ty);
+    if (c.state === "ordering" || c.state === "waitingFood") {
+      var pct = G.clamp(1 - c.waited / Math.max(1, c.patience), 0, 1);
+      ctx.fillStyle = "rgba(0,0,0,.6)";
+      ctx.fillRect(p.x - 11, p.y - 32, 22, 4);
+      ctx.fillStyle = pct > 0.5 ? "#63cb86" : pct > 0.25 ? "#f2c25f" : "#e0776b";
+      ctx.fillRect(p.x - 11, p.y - 32, 22 * pct, 4);
+      ctx.fillStyle = "#f2c25f";
+      ctx.font = "700 11px Inter,sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(c.state === "ordering" ? "?" : "!", p.x, p.y - 36);
+    }
   }
 
   function roundRect(x, y, w, h, r) {
@@ -1342,7 +1547,7 @@
   function len0(a, b) { return Math.hypot(a, b); }
 
   function step(dt) {
-    if (state.gameOver) return;
+    if (!state.dayRunning || state.gameOver) return;
     var speed = 3.2;
     var p = players[state.role];
     var mx = 0, my = 0;
@@ -1377,16 +1582,27 @@
   var walkTarget = null;
   (function setupTapWalk() {
     var cv = $("board");
+    // Ekrandaki noktayı izometrik düzlemden kare ızgaraya çevirir.
     function toWorld(e) {
       var t = e.changedTouches ? e.changedTouches[0] : e;
       var r = cv.getBoundingClientRect();
-      var x = (t.clientX - r.left) / state.scale;
-      var y = (t.clientY - r.top) / state.scale;
-      return { x: x / TILE, y: y / TILE };
+      var sx = (t.clientX - r.left) / state.scale - state.originX;
+      var sy = (t.clientY - r.top) / state.scale - state.originY;
+      // x = (tx - ty) * TILE  ,  y = (tx + ty) * 0.5 * TILE
+      var a = sx / TILE;              // tx - ty
+      var b = sy / (0.5 * TILE);      // tx + ty
+      var tx = (a + b) / 2;
+      var ty = (b - a) / 2;
+      return { x: tx, y: ty };
     }
     cv.addEventListener("pointerdown", function (e) {
       if (!state.restaurant) return;
-      walkTarget = toWorld(e);
+      var w = toWorld(e);
+      walkTarget = w;
+      // Eşyanın üstüne dokunulduysa aynı zamanda seç (döndür / sat için)
+      var hit = itemAt(w.x, w.y);
+      if (hit) toggleSelect(w.x, w.y);
+      else selectedItem = null;
       cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
     });
     cv.addEventListener("pointerup", function () { walkTarget = null; });
@@ -1469,6 +1685,8 @@
     });
   }
 
+  var hudTimer = null;
+
   function updateHud() {
     var rest = state.restaurant;
     if (!rest) return;
@@ -1477,6 +1695,9 @@
     $("hudPop").textContent = Math.round(rest.popularity);
 
     var r = G.computeSession(state.session, serverNow());
+    // Sunucu saati henüz gelmediyse (belge yok) süre "dolu" varsayılır;
+    // ekranda boş/0 görünmesin.
+    if (!r || typeof r.remaining !== "number" || !isFinite(r.remaining)) r = { remaining: G.DAILY_MS };
     state.remaining = r.remaining;
     $("hudTimerVal").textContent = G.formatClock(r.remaining);
     $("hudTimer").className = "hud-pill hud-timer " + G.timeState(r.remaining);

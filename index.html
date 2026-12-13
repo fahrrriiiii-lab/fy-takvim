@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>İkimizin Günlüğü</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
@@ -578,6 +578,11 @@
   /* ========================================================= */
 
   html{-webkit-text-size-adjust:100%}
+  /* No double-tap zoom: on a phone a quick double tap on a day (or anywhere)
+     used to zoom the whole page, which then stayed zoomed. Removes the zoom
+     gesture and the ~300 ms wait for the second tap, so taps feel immediate. */
+  html,body{touch-action:manipulation;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+  input,textarea,select{touch-action:manipulation}
   button,a,.day-cell,.tab-btn{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 
   /* ambient "galaxy" background — a starfield canvas over a soft themed

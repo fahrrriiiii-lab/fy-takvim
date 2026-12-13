@@ -1349,49 +1349,35 @@
     var a = isoPoint(0, 0), b = isoPoint(rest.w, 0), c = isoPoint(0, rest.h), d = isoPoint(rest.w, rest.h);
     var minX = Math.min(a.x, b.x, c.x, d.x), maxX = Math.max(a.x, b.x, c.x, d.x);
     var minY = Math.min(a.y, b.y, c.y, d.y), maxY = Math.max(a.y, b.y, c.y, d.y);
-    return { minX: minX, maxX: maxX, minY: minY - WALL_H - 40, maxY: maxY + 40,
-             w: maxX - minX, h: (maxY + 40) - (minY - WALL_H - 40) };
+    return { minX: minX, maxX: maxX, minY: minY - WALL_H - 30, maxY: maxY + 30,
+             w: maxX - minX, h: (maxY + 30) - (minY - WALL_H - 30) };
   }
 
+  // Tuval her zaman ekran kadardır; dünya (restoran) ekrana sığdırılıp ortalanır.
   function resize() {
     var rest = state.restaurant;
     if (!rest) return;
-    var b = worldBounds(rest);
-    var pad = 40;
-    canvas.width = Math.ceil(b.w + pad * 2);
-    canvas.height = Math.ceil(b.h + pad * 2);
+    var vw = window.innerWidth, vh = window.innerHeight;
+    canvas.width = Math.ceil(vw);
+    canvas.height = Math.ceil(vh);
     canvas.style.width = canvas.width + "px";
     canvas.style.height = canvas.height + "px";
-    state.originX = pad - b.minX;
-    state.originY = pad - b.minY;
-    var vw = window.innerWidth, vh = window.innerHeight;
-    // Tuval en az ekran kadar olsun: aksi hâlde tarayıcı tuvali kırpar.
-    if (canvas.width < vw) {
-      state.originX += (vw - canvas.width) / 2;
-      canvas.width = Math.ceil(vw);
-      canvas.style.width = canvas.width + "px";
-    }
-    if (canvas.height < vh) {
-      state.originY += (vh - canvas.height) / 2;
-      canvas.height = Math.ceil(vh);
-      canvas.style.height = canvas.height + "px";
-    }
-    // Ölçek: tuval zaten ekran boyutunda olduğu için 1 (gerekirse küçült).
-    camScale = Math.min(1, vw / canvas.width, vh / canvas.height);
-    var tx = Math.max(0, (vw - canvas.width * camScale) / 2);
-    var ty = Math.max(0, (vh - canvas.height * camScale) / 2);
-    world.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + camScale + ")";
-    state.scale = camScale;
-  }
-  window.addEventListener("resize", function () {
-    if (!state.restaurant) return;
-    resize();
-    try { draw(); } catch (e) {}
-  });
 
+    var b = worldBounds(rest);
+    var s2 = Math.min((vw - 16) / b.w, (vh - 16) / b.h, 1.35);
+    state.scale = s2;
+    // Dünya merkezini ekran merkezine getir.
+    state.originX = vw / 2 - ((b.minX + b.maxX) / 2) * s2;
+    state.originY = vh / 2 - ((b.minY + b.maxY) / 2) * s2;
+
+    if (world && world.style) world.style.transform = "none";
+    debugLog("tuval " + canvas.width + "x" + canvas.height + " ölçek " + s2.toFixed(2) +
+      " konum " + Math.round(state.originX) + "," + Math.round(state.originY));
+  }
   function isoXY(tx, ty) {
     var p = isoPoint(tx, ty);
-    return { x: p.x + state.originX, y: p.y + state.originY };
+    var sc = state.scale || 1;
+    return { x: p.x * sc + state.originX, y: p.y * sc + state.originY };
   }
 
   function shade(hex, amt) {
@@ -1486,6 +1472,11 @@
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+    // Dünyayı ekrana sığdırıp ortala.
+    var sc = state.scale || 1;
+    ctx.save();
+    ctx.setTransform(sc, 0, 0, sc, state.originX, state.originY);
+
     // zemin: damalı taşlar
     for (var y = 0; y < rest.h; y++) {
       for (var x = 0; x < rest.w; x++) {
@@ -1532,6 +1523,8 @@
       ctx.stroke();
       ctx.setLineDash([]);
     }
+
+    ctx.restore();
   }
 
   function drawItem(it) {
@@ -1819,8 +1812,9 @@
     function toWorld(e) {
       var t = e.changedTouches ? e.changedTouches[0] : e;
       var r = cv.getBoundingClientRect();
-      var sx = (t.clientX - r.left) / state.scale - state.originX;
-      var sy = (t.clientY - r.top) / state.scale - state.originY;
+      var sc = state.scale || 1;
+      var sx = ((t.clientX - r.left) - state.originX) / sc;
+      var sy = ((t.clientY - r.top) - state.originY) / sc;
       // x = (tx - ty) * ISO_X * TILE ,  y = (tx + ty) * ISO_Y * TILE
       var a = sx / (ISO_X * TILE);    // tx - ty
       var b = sy / (ISO_Y * TILE);    // tx + ty

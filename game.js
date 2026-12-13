@@ -771,6 +771,29 @@
       return;
     }
 
+    // Elinde tabak varsa: sıradaki adımın istasyonu (yakında olmasa bile).
+    if (p.hand && G.RECIPES[p.hand.food]) {
+      var rcp = G.RECIPES[p.hand.food];
+      var stp = rcp.steps[Math.min(p.hand.step, rcp.steps.length - 1)];
+      var needKind = rcp.stations[stp];
+      if (!p.hand.plated && needKind) {
+        var stHere = nearestStation();
+        if (!stHere || stHere.kind !== needKind) {
+          var tgt = nearestStationOfKind(needKind);
+          if (tgt) {
+            var tf2 = G.footprint(tgt);
+            players[state.role].x = tf2.x + tf2.w / 2;
+            players[state.role].y = tf2.y + tf2.h + 0.5;
+            pushMe();
+            toast(stp + " için " + stationLabel(needKind) + " — oraya geçtin, tekrar Etkileşim.");
+            return;
+          }
+          toast(stp + " için " + stationLabel(needKind) + " gerekiyor (mağazadan alabilirsin).");
+          return;
+        }
+      }
+    }
+
     var st = nearestStation();
     if (!st) {
       if (near && near.state === "waitingFood") { toast("Yemeği mutfakta hazırla, sonra buraya getir."); return; }
@@ -810,6 +833,14 @@
       var recipe = G.RECIPES[p.hand.food];
       var step = recipe.steps[p.hand.step];
       var need = recipe.stations[step];
+      if (!step || !need) {
+        // Tarif adımı tanınmadı (bozuk/eski kayıt): tabağı tabakla ve bitir.
+        p.hand.plated = true;
+        state.myHand = p.hand;
+        updateHand(); pushMe();
+        toast(G.RECIPES[p.hand.food].name + " hazır! Müşteriye götür.");
+        return;
+      }
       if (need !== st.kind) {
         // Doğru istasyona kendiliğinden yürü: oyuncu istasyon aramak zorunda
         // kalmasın.
@@ -1673,14 +1704,18 @@
 
   function startLoop() {
     resize();
-    requestAnimationFrame(function frame(t) {
-      var dt = lastT ? (t - lastT) / 1000 : 0;
+    function frame(t) {
+      requestAnimationFrame(frame);   // önce sıradaki kareyi kur: hata olsa da döngü sürsün
+      var dt = lastT ? Math.min(0.1, (t - lastT) / 1000) : 0;
       lastT = t;
-      step(dt);
-      draw();
-      requestAnimationFrame(frame);
-    });
+      try { step(dt); } catch (e) {}
+      try { draw(); } catch (e) { if (!drawErrorLogged) { drawErrorLogged = true; console.error("çizim hatası", e); } }
+    }
+    requestAnimationFrame(frame);
+    // Emniyet: kare döngüsü bir sebeple durursa saniyede bir yeniden çiz.
+    every(function () { try { draw(); } catch (e) {} }, 1000);
   }
+  var drawErrorLogged = false;
 
   function len0(a, b) { return Math.hypot(a, b); }
 

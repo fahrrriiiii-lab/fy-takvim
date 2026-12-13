@@ -367,12 +367,13 @@
   // kalmak, yatay uyarısını kaçırmaktan daha kötü.
   function startOrientationFallback() {
     if (state.orientationFallback) return;
-    every(function () {
+    state.orientationFallback = true;
+    setTimeout(function () {
       if (state.myOrientationReady) return;
-      state.orientationFallback = true;
+      state.orientationReadyByFallback = true;
       checkOrientation();
       toast("Ekran yatay değil — yine de başlıyoruz. En iyi görüntü için telefonu yatay çevir.");
-    }, 12000);
+    }, 6000);
   }
 
   // Gerçek telefonlarda oyun yatayda oynanır. Ancak bir telefonda değilsek
@@ -393,7 +394,7 @@
     // Telefonda: yatay (veya neredeyse kare) ekran. Ekranı çeviremiyorsa
     // (tarayıcı kilitli) 12 saniye sonra yine de başlarız — kilitli kalmasın.
     if (window.innerWidth >= window.innerHeight * 0.98) return true;
-    return !!state.orientationFallback;
+    return !!state.orientationReadyByFallback;
   }
 
   function checkOrientation() {
@@ -424,6 +425,13 @@
     // tek başına modda ikinci oyuncuyu beklemiyoruz
     if (state.solo || state.otherReady) startGame();
   }
+
+  // Hazırlık ekranındaki "yine de başla": dikey ekranda bile oyuna girilir.
+  var forceBtn = document.getElementById("forceStart");
+  if (forceBtn) forceBtn.addEventListener("click", function () {
+    state.orientationReadyByFallback = true;
+    checkOrientation();
+  });
 
   function renderReady() {
     $("phoneIcon").hidden = state.myOrientationReady;

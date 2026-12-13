@@ -32,6 +32,12 @@ on:
           - yagmur
         default: both
 
+# Aynı anda iki tetikleme (cron-job.org + GitHub'ın kendi zamanlayıcısı)
+# aynı pencereyi yakalarsa iki bildirim gidebiliyordu; sıraya al.
+concurrency:
+  group: daily-reminder
+  cancel-in-progress: false
+
 jobs:
   notify:
     runs-on: ubuntu-latest

@@ -103,12 +103,10 @@ async function sendPush(accessToken, token, body) {
     body: JSON.stringify({
       message: {
         token,
-        // A title is required: without one FCM rejects the message
-        // (notification.body alone is not a valid Notification).
-        notification: { title: "İkimizin Günlüğü", body },
-        // data is what firebase-messaging-sw.js's onBackgroundMessage reads:
-        // with a notification payload FCM displays it itself and the handler
-        // is not called, so the service worker could not control the click.
+        // SADECE `data` gönderiliyor. `notification` bloğu da olursa FCM
+        // bildirimi kendisi gösterir VE service worker'daki
+        // onBackgroundMessage bir tane daha gösterir -> çift bildirim.
+        // Artık gösterimi yalnızca firebase-messaging-sw.js yapıyor.
         data: { title: "İkimizin Günlüğü", body, url: "https://fahrrriiiii-lab.github.io/fy-takvim/" },
         webpush: { fcm_options: { link: "https://fahrrriiiii-lab.github.io/fy-takvim/" } },
       },
@@ -182,6 +180,16 @@ async function main() {
   const sentField = inFirstWindow ? "sentFirst" : "sentSecond";
   if (fieldBool(remindersDoc, sentField)) {
     console.log("Bu pencere için bugün zaten gönderildi, atlanıyor.");
+    return;
+  }
+  // Aynı pencereyi iki ayrı tetikleme aynı anda yakalarsa (10 dakikada bir
+  // çalışan iş + GitHub'ın kendi zamanlayıcısı), ikisi de "gönderilmedi"
+  // görüp iki kez gönderiyordu. Göndermeden ÖNCE işaretle; sonra tekrar
+  // okuyup gerçekten bizim işaretimiz mi diye bak.
+  await markSent(accessToken, remindersPath, sentField);
+  const after = await getFirestoreDoc(accessToken, remindersPath);
+  if (!fieldBool(after, sentField)) {
+    console.log("İşaretleme tutmadı, çift gönderimi önlemek için çıkılıyor.");
     return;
   }
 

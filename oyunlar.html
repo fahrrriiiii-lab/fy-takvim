@@ -1193,24 +1193,28 @@
     }
   }
 
+  // HER İKİ TARAF DA AYNI ŞEMAYI YAZAR. Kok neden: ev sahibi yalnizca
+  // {ball, score, running, over, leftY} yaziyordu; misafirin listener'i ise
+  // "if (!d.ball) return" ile basliyordu -> misafirin raket yazisi ev sahibinde
+  // HIC islenmiyordu. Artik iki taraf da ball + leftY + rightY + score yazar;
+  // kendi yazdigimiz degerleri geri almayiz (host->leftY, guest->rightY).
   function pongOnlineWrite(force){
     if (!db || !me || !pong.online) return;
     var now = Date.now();
     if (!force && now - pong.pushAt < 90) return;   // saniyede ~11 yazma
     pong.pushAt = now;
-    var doc = { by: me, at: now, mode: pong.mode };
-    if (pong.host){
-      // ev sahibi: top, skor, oyun durumu + kendi raketi
-      doc.ball = { x: Math.round(pong.ball.x), y: Math.round(pong.ball.y), vx: Math.round(pong.ball.vx), vy: Math.round(pong.ball.vy) };
-      doc.score = pong.score;
-      doc.running = pong.running;
-      doc.over = pong.over;
-      doc.leftY = Math.round(pong.left.y);
-    } else {
-      // misafir: YALNIZCA kendi raketi (sağ raket)
-      doc.rightY = Math.round(pong.right.y);
-      doc.hostAck = pong.lastApply || 0;
-    }
+    var doc = {
+      by: me,
+      at: now,
+      mode: pong.mode,
+      ball: { x: Math.round(pong.ball.x), y: Math.round(pong.ball.y),
+              vx: Math.round(pong.ball.vx), vy: Math.round(pong.ball.vy) },
+      score: pong.score,
+      running: pong.running,
+      over: pong.over,
+      leftY: Math.round(pong.left.y),
+      rightY: Math.round(pong.right.y)
+    };
     try{
       var p = db.collection("game").doc("pong").set(doc, { merge: true });
       if (p && p.catch) p.catch(function(){});
@@ -1239,9 +1243,6 @@
   function pongOnlineApply(d){
     if (!d) return;
     // "by" alanı dokümanı son yazanı söyler; alanları tek tek sahibine göre uygula.
-    var fromHost = (d.by === "fahri");
-    if (d.by === me && !d.ball) return;
-    if (!d.ball) return;
     pong.lastApply = Date.now();
     if (d.score){ pong.score.l = d.score.l || 0; pong.score.r = d.score.r || 0; }
     if (typeof d.running === "boolean"){
@@ -1250,12 +1251,14 @@
       if (pong.running && !pong.raf) { pong.last = 0; pong.raf = requestAnimationFrame(pongLoop); }
     }
     pong.over = !!d.over;
-    // top: hedef + hız (misafir arada tahmin eder)
-    pong.netBall = { x: d.ball.x, y: d.ball.y };
-    pong.netAt = Date.now();
-    if (!pong.host){
-      pong.ball.vx = d.ball.vx || 0;
-      pong.ball.vy = d.ball.vy || 0;
+    // top: yalnizca ev sahibinin yazdigi ball gecerlidir (misafir tahmin eder)
+    if (d.ball && d.by === "fahri"){
+      pong.netBall = { x: d.ball.x, y: d.ball.y };
+      pong.netAt = Date.now();
+      if (!pong.host){
+        pong.ball.vx = d.ball.vx || 0;
+        pong.ball.vy = d.ball.vy || 0;
+      }
     }
     // raketler: sol = fahri, sağ = yağmur. Karşı tarafın raketini hedef al.
     if (me === "fahri"){
@@ -1338,6 +1341,7 @@
   function pongEnter(){
     pong.cv = $("pongCanvas");
     pong.ctx = pong.cv.getContext("2d");
+    pongBindInput();          // dinleyicileri canvas hazırken bağla
     pongSize();
     pong.score.l = 0; pong.score.r = 0;
     pong.over = false;
@@ -1389,11 +1393,28 @@
     if (!pong.running) pongDraw();
   }
 
-  pong.cv && pong.cv.addEventListener("pointermove", function(e){ if (e.buttons || e.pointerType === "touch") pongPointer(e); });
-  document.addEventListener("pointermove", function(e){
-    if (screens.pong.style.display === "none") return;
-    if (e.target === pong.cv) pongPointer(e);
-  });
+  // NOT: bu satır script yüklenirken çalışır ama pong.cv henüz null'dur
+  // (yalnızca pongEnter() içinde atanır) — bu yüzden dinleyici bağlanmıyordu.
+  // Gerçek bağlama pongBindInput() içinde, canvas hazır olduğunda yapılır.
+  function pongBindInput(){
+    if (!pong.cv || pong.cvBound) return;
+    pong.cvBound = true;
+    var move = function(e){
+      if (e.pointerType === "touch" || e.pointerType === "pen" || e.buttons) pongPointer(e);
+    };
+    pong.cv.addEventListener("pointerdown", function(e){
+      try{ if (pong.cv.setPointerCapture) pong.cv.setPointerCapture(e.pointerId); }catch(err){}
+      pongPointer(e);
+    });
+    pong.cv.addEventListener("pointermove", move);
+    pong.cv.addEventListener("touchmove", function(e){
+      if (e.cancelable) e.preventDefault();
+      pongPointer(e);
+    }, { passive: false });
+    pong.cv.addEventListener("mousemove", function(e){
+      if (e.buttons || pong.mode === "ai" || pong.mode === "two") pongPointer(e);
+    });
+  }
   window.addEventListener("resize", function(){
     if (screens.pong.style.display === "none" || !pong.cv) return;
     var l = pong.left.y / pong.H, r2 = pong.right.y / pong.H;

@@ -90,43 +90,35 @@
     border:1px solid var(--line);
   }
   .btn[disabled]{opacity:.45;cursor:not-allowed}
-  .skip{
-    position:fixed;
-    top:max(16px, env(safe-area-inset-top,0px));
-    right:max(16px, env(safe-area-inset-right,0px));
-    z-index:5;
-    background:rgba(0,0,0,.28);
-    color:#fff;
-    border:none;
-    border-radius:999px;
-    padding:.5rem 1rem;
-    font-size:.78rem;
-    font-family:inherit;
-    cursor:pointer;
-  }
 
-  /* ---------- scene: intro collage ---------- */
+  /* ---------- scene: intro (same quiet page as the password screen) ---------- */
   #intro{
     position:fixed;
     inset:0;
-    background:#120f0d;
+    background:var(--bg);
     display:flex;
     align-items:center;
     justify-content:center;
     overflow:hidden;
     z-index:2;
+    padding-left:max(22px, env(safe-area-inset-left,0px));
+    padding-right:max(22px, env(safe-area-inset-right,0px));
   }
+  /* the gate layout, tightened: the photo block takes the place of the form */
+  .intro-gate .gate-line{margin-bottom:1.9rem}
+  .intro-gate .gate-submit{margin-top:1.9rem}
   .collage-frame{
     position:relative;
-    width:min(78vw,320px);
+    width:min(70vw,300px);
     aspect-ratio:4/5;
+    margin:0 auto;
   }
   .polaroid{
     position:absolute;
     inset:0;
     background:var(--card);
     border-radius:10px;
-    padding:10px 10px 22px;
+    padding:9px 9px 20px;
     box-shadow:0 30px 60px -20px rgba(0,0,0,.6);
     opacity:0;
     transform:rotate(var(--r,0deg)) scale(.94);
@@ -149,17 +141,13 @@
     display:block;
   }
   .intro-caption{
-    position:absolute;
-    bottom:max(28px, env(safe-area-inset-bottom,0px));
-    left:0;right:0;
+    margin:1.5rem 0 0;
     text-align:center;
-    color:#f1e9e1;
-    font-size:.85rem;
-    letter-spacing:.08em;
+    color:var(--muted);
+    font-size:.72rem;
+    letter-spacing:.22em;
     text-transform:uppercase;
-    opacity:.75;
   }
-
   /* ---------- scene: counter reveal ---------- */
   #counterScreen{
     flex:1;
@@ -976,9 +964,15 @@
 
   <!-- ================= INTRO COLLAGE ================= -->
   <div id="intro" hidden>
-    <button class="skip" id="skipIntro" type="button">Atla →</button>
-    <div class="collage-frame" id="collageFrame"></div>
-    <div class="intro-caption" id="introCaption">biz</div>
+    <div class="gate intro-gate">
+      <p class="gate-brand">fy.</p>
+      <p class="gate-line">İkimizin günlüğü</p>
+
+      <div class="collage-frame" id="collageFrame"></div>
+
+      <p class="intro-caption" id="introCaption">biz</p>
+      <button class="gate-submit" id="skipIntro" type="button">Devam et</button>
+    </div>
   </div>
 
   <!-- ================= COUNTER REVEAL ================= -->
@@ -1255,12 +1249,14 @@
   var MONTHS = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
 
   var PHOTO_COUNT = 20;
-  var ROTATIONS = [-6,4,-3,7,-8,5,-5,3,-7,6,-4,8,6,-5,4,-7,3,-4,8,-6];
+  // one angle for the whole stack: rotating each photo differently made the
+  // frame jump a little on every slide
+  var PHOTO_TILT = -3;
   var PHOTOS = [];
   for (var pi=1; pi<=PHOTO_COUNT; pi++){
     PHOTOS.push({
       url: "photos/p"+(pi<10?"0"+pi:pi)+".jpg",
-      r: ROTATIONS[(pi-1) % ROTATIONS.length]
+      r: PHOTO_TILT
     });
   }
 
@@ -1518,7 +1514,7 @@
   });
   function startIntro(){
     introEl.hidden = false;
-    decryptText(document.getElementById("introCaption"), "biz", 900);
+    decryptText(document.getElementById("introCaption"), "biz", 0);
     slideTimer = setInterval(nextSlide, 950);
     nextSlide();
   }

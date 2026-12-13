@@ -332,18 +332,43 @@
   .legend span{display:inline-flex;align-items:center;gap:.35rem}
   .legend .dot{width:6px;height:6px;border-radius:50%;background:var(--accent-2);display:inline-block}
 
-  .cal-counter{
-    background:var(--card);
-    border:1px solid var(--line);
-    border-radius:16px;
-    padding:1rem 1.1rem;
+  /* ---------- calendar: same quiet page as the rest, month underneath ---------- */
+  #calendarScreen{
     display:flex;
-    align-items:baseline;
-    justify-content:space-between;
-    box-shadow:var(--shadow);
+    flex-direction:column;
+    flex:1;
+    padding-top:max(1.4rem, env(safe-area-inset-top,0px));
   }
-  .cal-counter b{font-size:1.4rem;color:var(--accent);font-variant-numeric:tabular-nums}
-
+  .cal-head{
+    text-align:center;
+    padding-bottom:1.1rem;
+  }
+  .cal-head .gate-brand{font-size:1.5rem}
+  .cal-head .gate-line{margin:.4rem 0 1.3rem;font-size:.66rem}
+  .cal-month{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:.6rem;
+  }
+  .cal-month-title{
+    flex:1;
+    margin:0;
+    font-family:'Fraunces','Space Grotesk',Georgia,serif;
+    font-size:1.15rem;
+    font-weight:600;
+    letter-spacing:-.01em;
+  }
+  .cal-today{
+    margin:.7rem 0 0;
+    font-size:.74rem;
+    letter-spacing:.04em;
+    color:var(--muted);
+  }
+  .cal-body{
+    border-top:1px solid var(--line);
+    padding-top:1rem;
+  }
   .empty-state{
     text-align:center;
     color:var(--muted);
@@ -570,35 +595,21 @@
   .swatch-custom{box-shadow:0 6px 14px -6px rgba(0,0,0,.4), inset 0 0 0 2px rgba(255,255,255,.35), 0 0 0 1px var(--accent-2)}
 
   /* ---------- calendar: one month per page, arrows to turn it ---------- */
-  .cal-nav{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:.6rem;
-    margin:.9rem 0 .5rem;
-  }
   .cal-nav-btn{
-    border:1px solid var(--line);
+    border:none;
     background:transparent;
-    color:var(--fg);
-    border-radius:999px;
-    width:2.4rem;height:2.4rem;
-    font-size:1.05rem;
+    color:var(--muted);
+    border-radius:50%;
+    width:2.2rem;height:2.2rem;
+    font-size:1.25rem;
     line-height:1;
     cursor:pointer;
     transition:transform .16s cubic-bezier(.2,.8,.3,1), border-color .16s ease, color .16s ease;
   }
-  .cal-nav-btn:hover:not(:disabled){border-color:rgba(var(--accent-rgb),.6);color:var(--accent)}
+  .cal-nav-btn:hover:not(:disabled){color:var(--accent)}
   .cal-nav-btn:active:not(:disabled){transform:scale(.9)}
   .cal-nav-btn:disabled{opacity:.25;cursor:not-allowed}
-  .cal-nav-title{
-    flex:1;
-    text-align:center;
-    margin:0;
-    font-size:1.25rem;
-    font-family:'Fraunces','Space Grotesk',Georgia,serif;
-    font-weight:600;
-  }
+
   .cal-page{ position:relative; }
   .cal-page.slide-next{ animation:calSlideNext .34s cubic-bezier(.22,.85,.3,1); }
   .cal-page.slide-prev{ animation:calSlidePrev .34s cubic-bezier(.22,.85,.3,1); }
@@ -635,7 +646,7 @@
   }
   .day-panel h3{margin:.1rem 0 .9rem}
   .day-panel p{line-height:1.55;white-space:pre-wrap}
-  .cal-bottom-spacer{height:42vh}
+  .cal-body{padding-bottom:calc(44vh + 1.5rem)}
 
   .boot-error{
     position:fixed;inset:0;background:var(--bg);color:var(--fg);
@@ -736,7 +747,7 @@
   .day-cell:not(.future):not(.before-start):active{
     transform:scale(.92);
   }
-  .write-card,.cal-counter,.day-panel{
+  .write-card,.day-panel{
     transition:box-shadow .2s ease, transform .2s ease;
   }
   textarea{ transition:outline-color .15s ease, border-color .15s ease; }
@@ -1047,32 +1058,30 @@
 
   <!-- ================= CALENDAR SCREEN ================= -->
   <section id="calendarScreen" hidden>
-    <div class="cal-counter">
-      <div>
-        <p class="eyebrow" style="margin-bottom:.15rem">Bugün</p>
-        <span id="calCounterText">— . günümüz</span>
+    <div class="cal-head">
+      <p class="gate-brand">fy.</p>
+      <p class="gate-line">İkimizin günlüğü</p>
+
+      <div class="cal-month">
+        <button class="cal-nav-btn" id="calPrev" type="button" aria-label="Önceki ay">‹</button>
+        <h2 class="cal-month-title" id="calMonthTitle">—</h2>
+        <button class="cal-nav-btn" id="calNext" type="button" aria-label="Sonraki ay">›</button>
       </div>
-      <b id="calCounterNum">0</b>
+      <p class="cal-today" id="calCounterText">—</p>
     </div>
 
-    <div class="cal-nav">
-      <button class="cal-nav-btn" id="calPrev" type="button" aria-label="Önceki ay">‹</button>
-      <h2 class="cal-nav-title" id="calMonthTitle">—</h2>
-      <button class="cal-nav-btn" id="calNext" type="button" aria-label="Sonraki ay">›</button>
-    </div>
-
-    <div class="cal-page" id="calPage">
+    <div class="cal-body">
       <div class="cal-weekdays">
         <span>Pt</span><span>Sa</span><span>Ça</span><span>Pe</span><span>Cu</span><span>Ct</span><span>Pz</span>
       </div>
-      <div class="cal-grid-scroll" id="calGridScroll"></div>
+      <div class="cal-page" id="calPage">
+        <div class="cal-grid-scroll" id="calGridScroll"></div>
+      </div>
+      <p class="legend"><span><i class="dot"></i> yazılmış gün</span><span>Bir güne dokun</span></p>
     </div>
-    <p class="legend"><span><i class="dot"></i> yazılmış gün</span><span>Bir güne dokun</span></p>
-    <div class="cal-bottom-spacer" aria-hidden="true"></div>
   </section>
 
 </div>
-
 <!-- day-panel lives outside .stage/#calendarScreen (and their scene-change
      animation, which keeps a non-"none" transform on #calendarScreen and
      would otherwise re-root this panel's position:fixed to that element
@@ -1713,7 +1722,6 @@
   }
 
   function openCalendar(){
-    document.getElementById("calCounterNum").textContent = TODAY_DAYNUM;
     document.getElementById("calCounterText").textContent = TODAY_DAYNUM+". günümüz · "+formatHuman(TODAY);
     calYear = TODAY_Y;
     calMonth = TODAY_M;

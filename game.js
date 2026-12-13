@@ -133,19 +133,26 @@
 
   // Diğer oyuncu bugünkü ortak süreyi tükettiyse (ya da hiç gelmeyecekse)
   // tek başına oynanabilir. Aksi hâlde onun yerine oynamış oluruz: süre ortak.
+  // Diğer oyuncu gelmeden tek başına oynama düğmesi. Düğme her zaman
+  // görünür (önbellekteki eski sayfada bile), yalnızca ortak süre bittiyse
+  // veya diğer oyuncu buradaysa tıklanamaz duruma gelir.
   function renderSoloButton() {
     var btn = $("soloBtn");
     if (!btn) return;
     var r = G.computeSession(state.session, serverNow());
-    // Diğer oyuncu burada değilse ve günlük ortak süre kaldıysa düğme açık.
-    // (hidden özniteliği HTML'de duruyor; gizleme sınıfla yapılıyor ki
-    //  tarayıcı önbelleği eski dosyayı tutsa bile düğme görünsün.)
-    var hide = r.remaining <= 0 || state.otherReady;
-    btn.hidden = hide;
+    btn.style.display = "block";
+    btn.hidden = false;
     btn.removeAttribute("hidden");
-    btn.style.display = hide ? "none" : "block";
-    btn.disabled = false;
-    btn.textContent = "Tek başıma oynayayım";
+    if (state.otherReady) {
+      btn.disabled = true;
+      btn.textContent = G.NAMES[state.otherRole] + " burada — birlikte oynayın";
+    } else if (r.remaining <= 0) {
+      btn.disabled = true;
+      btn.textContent = "Bugünkü süre doldu";
+    } else {
+      btn.disabled = false;
+      btn.textContent = "Tek başıma oynayayım";
+    }
   }
 
   $("soloBtn").addEventListener("click", function () {

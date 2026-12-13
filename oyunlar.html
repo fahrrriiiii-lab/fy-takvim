@@ -9,8 +9,9 @@
   :root{
     --bg:#08080a; --card:#131215; --line:rgba(255,255,255,.10);
     --fg:#f4f2ee; --muted:#908d97;
+    /* Varsayılan; açılışta günlükteki temayla değiştirilir. */
     --accent:#e2835d; --accent-rgb:226,131,93;
-    --accent2:#8fb3a1;
+    --accent-2:#8fb3a1; --accent-2-rgb:143,179,161;
   }
   *{box-sizing:border-box}
   html,body{height:100%;margin:0}
@@ -79,7 +80,7 @@
   }
   .cell:hover{background:#1d1c21}
   .cell.x{color:var(--accent)}
-  .cell.o{color:var(--accent2)}
+  .cell.o{color:var(--accent-2)}
   .cell.win{border-color:var(--accent);background:rgba(var(--accent-rgb),.12)}
 
   /* ---- ping pong ---- */
@@ -130,6 +131,13 @@
   }
   .rot-warn.hide{display:none}
 
+  .vote-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}
+  @media (max-width:520px){ .vote-row{grid-template-columns:1fr} }
+  .gcard.voted{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  .gcard.voted .play{color:var(--accent);font-weight:600}
+  .vote-note{margin-top:16px;color:var(--muted);font-size:.84rem;text-align:center}
+  .vote-note b{color:var(--fg)}
+
   .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
   .btn{
     border:1px solid var(--line);border-radius:12px;padding:.62rem 1rem;background:transparent;
@@ -139,6 +147,40 @@
   .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a1210;font-weight:600}
   .btn.primary:hover{opacity:.92;color:#1a1210}
 </style>
+<script>
+  /* Günlükteki (index.html) tema seçimini burada da kullan. */
+  (function(){
+    var THEMES = {
+      terracotta:["#e2835d","#8fb3a1"], rose:["#ef7a92","#a78bc9"], plum:["#c173ac","#6fa3cc"],
+      ocean:["#4bb4cf","#e7bd73"], forest:["#63cb86","#e2a568"], sunset:["#f4985f","#79a6c9"],
+      berry:["#dd6c9b","#5fd0b2"], lavender:["#ab92fb","#e7bd73"], amber:["#f2c25f","#86b0a1"],
+      slate:["#78aae0","#d79494"], charcoal:["#363737","#5a5b5b"], graphite:["#5a5b5b","#808181"],
+      gray:["#808181","#a8a9a9"], ashgray:["#a8a9a9","#d3d3d3"], silver:["#d3d3d3","#a8a9a9"],
+      dustyrose:["#b98a94","#8a7377"], dustylilac:["#9a8aa8","#7d7377"]
+    };
+    function hexToRgb(h){
+      var m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(h || "");
+      return m ? parseInt(m[1],16)+","+parseInt(m[2],16)+","+parseInt(m[3],16) : null;
+    }
+    function apply(a, b){
+      var r = document.documentElement;
+      r.style.setProperty("--accent", a);
+      r.style.setProperty("--accent-2", b);
+      var ra = hexToRgb(a), rb = hexToRgb(b);
+      if (ra) r.style.setProperty("--accent-rgb", ra);
+      if (rb) r.style.setProperty("--accent-2-rgb", rb);
+    }
+    try{
+      var id = localStorage.getItem("fyThemeColor") || "terracotta";
+      if (id === "custom"){
+        var c = JSON.parse(localStorage.getItem("fyThemeCustom") || "null");
+        if (c && c.accent && c.accent2){ apply(c.accent, c.accent2); return; }
+      }
+      var t = THEMES[id];
+      if (t) apply(t[0], t[1]);
+    }catch(e){}
+  })();
+</script>
 </head>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -184,60 +226,56 @@
       <div class="plist" id="lobbyPlayers"></div>
       <div class="spin" id="lobbySpin"></div>
       <div class="rot-warn hide" id="rotWarn">Telefonunu yatay çevir — oyunlar yatay ekranda daha rahat oynanıyor.</div>
-      <div class="btns" style="margin-top:18px">
-        <button class="btn primary" id="modeOnline" type="button">Online · Yağmur'la</button>
-        <button class="btn" id="modeSame" type="button">Aynı cihazda</button>
-      </div>
       <div class="btns">
         <button class="btn primary" id="lobbyGo" type="button">Oyunlara geç</button>
-        <button class="btn" id="lobbySolo" type="button">Tek başıma oynayayım</button>
         <button class="btn" id="lobbyLeave" type="button">Çık</button>
       </div>
     </div>
   </div>
 
-  <!-- ============ OYUN LİSTESİ ============ -->
+  <!-- ============ OYLAMA ============ -->
   <div id="list" style="display:none">
     <div class="head">
-      <h1>Oyunlar</h1>
-      <p id="listWho">İkimiz için iki küçük oyun. Birini seç.</p>
+      <h1>Hangi oyunu oynayalım?</h1>
+      <p id="listWho">İkiniz de oy verin — çoğunluk ne derse o açılır.</p>
       <div class="btns" style="margin-top:12px">
         <button class="btn" id="backLobby" type="button">← Odaya dön</button>
       </div>
     </div>
 
-    <div class="games">
-      <button class="gcard" type="button" data-game="xox">
+    <div class="vote-row" id="voteRow">
+      <button class="gcard" type="button" data-vote="xox">
         <div class="art">
           <svg width="76" height="76" viewBox="0 0 76 76" fill="none" stroke-width="3.4" stroke-linecap="round">
-            <path d="M12 12 L32 32 M32 12 L12 32" stroke="#e2835d"/>
-            <circle cx="52" cy="52" r="11" stroke="#8fb3a1"/>
-            <path d="M52 12 L72 32 M72 12 L52 32" stroke="#e2835d" opacity=".28"/>
+            <path d="M12 12 L32 32 M32 12 L12 32" stroke="var(--accent)"/>
+            <circle cx="52" cy="52" r="11" stroke="var(--accent-2)"/>
           </svg>
         </div>
         <div class="txt">
           <h2>XOX</h2>
-          <p>Klasik üç taş. İki kişi sırayla oynar, bilgisayara karşı da oynayabilirsin.</p>
-          <span class="play">Oyna →</span>
+          <p>Üç taş. Sırayla hamle, ilk üçlüyü kuran kazanır.</p>
+          <span class="play" data-votes>Oy ver →</span>
         </div>
       </button>
 
-      <button class="gcard" type="button" data-game="pong">
+      <button class="gcard" type="button" data-vote="pong">
         <div class="art">
           <svg width="86" height="60" viewBox="0 0 86 60" fill="none">
-            <rect x="4" y="12" width="5" height="34" rx="2.5" fill="#e2835d"/>
-            <rect x="77" y="18" width="5" height="34" rx="2.5" fill="#8fb3a1"/>
-            <line x1="43" y1="2" x2="43" y2="58" stroke="rgba(255,255,255,.18)" stroke-width="2" stroke-dasharray="4 5"/>
+            <rect x="4" y="12" width="5" height="34" rx="2.5" fill="var(--accent)"/>
+            <rect x="77" y="18" width="5" height="34" rx="2.5" fill="var(--accent-2)"/>
+            <line x1="43" y1="2" x2="43" y2="58" stroke="rgba(255,255,255,.18)" stroke-width="2" stroke-dasharray="5 5"/>
             <circle cx="46" cy="30" r="5" fill="#f4f2ee"/>
           </svg>
         </div>
         <div class="txt">
           <h2>Ping Pong</h2>
-          <p>İki raket, bir top. Parmağınla ya da fareyle raketi sürükle.</p>
-          <span class="play">Oyna →</span>
+          <p>İki raket bir top. Raketini parmağınla sürükle.</p>
+          <span class="play" data-votes>Oy ver →</span>
         </div>
       </button>
     </div>
+
+    <div class="vote-note" id="voteNote">Oy vermen bekleniyor…</div>
   </div>
 
   <!-- ============ XOX ============ -->
@@ -293,7 +331,7 @@
       if (!el) return;
       el.style.display = (k === name) ? "block" : "none";
     });
-    if (name === "list") updateListWho();
+    if (name === "list"){ updateListWho(); votesStart(); } else { votesStop(); }
     if (name === "xox") xoxEnter();
     if (name === "pong") pongEnter();
     if (name !== "pong") pongLeave();
@@ -307,7 +345,7 @@
   var me = null;              // "fahri" | "yagmur"
   var db = null, roomRef = null, roomUnsub = null, lobbyTimer = 0;
   var room = { fahri: null, yagmur: null };   // her oyuncunun son görülme zamanı (ms)
-  var playMode = "online";                    // "online" | "same"
+  var playMode = "online";                    // yalnızca Yağmur'la online
   var PRESENCE_MS = 15000;    // 15 sn içinde yazan "odada" sayılır
 
   try{
@@ -376,16 +414,11 @@
     var o = other(me);
     var both = isHere(me) && isHere(o);
     var msg = $("lobbyMsg");
-    if (playMode === "same"){
-      msg.textContent = "Aynı cihazda oynayacaksınız — sırayla ya da iki parmakla. Yağmur'un girmesi gerekmiyor.";
-      both = true;
-    } else if (both){
+    if (both){
       msg.innerHTML = "<b>" + NAMES[o] + "</b> da odada! Hazırsınız.";
     } else {
       msg.textContent = NAMES[o] + " bekleniyor… O da şifresiyle girince burada görünecek.";
     }
-    $("modeOnline").className = "btn" + (playMode === "online" ? " primary" : "");
-    $("modeSame").className = "btn" + (playMode === "same" ? " primary" : "");
     $("lobbySpin").style.display = both ? "none" : "block";
     $("lobbyWho").textContent = NAMES[me] + " olarak girdin";
   }
@@ -430,23 +463,115 @@
     if (me) { show("lobby"); }
     else { show("gate"); }
   });
-  $("modeOnline").addEventListener("click", function(){ playMode = "online"; renderLobby(); });
-  $("modeSame").addEventListener("click", function(){ playMode = "same"; renderLobby(); });
   $("lobbyGo").addEventListener("click", function(){ applyMode(); show("list"); });
-  $("lobbySolo").addEventListener("click", function(){ playMode = "same"; applyMode(); show("list"); });
+  /* ---- oylama: ikisi de oy verir, ikisi de aynı oyunu görür ---- */
+  var VOTE_STALE_MS = 20000;      // 20 sn'den eski oy sayılmaz
+  var voteUnsub = null, voteTimer = 0, myVote = null, openedGame = null;
+
+  function voteDoc(){ return db.collection("game").doc("vote"); }
+
+  function vote(d){
+    if (!db || !me){ $("voteNote").textContent = "Oy vermek için şifreyle girmen gerekiyor."; return; }
+    myVote = d;
+    var payload = { round: Date.now(), by: me };
+    payload["v_" + me] = d;
+    payload["t_" + me] = Date.now();
+    try{
+      var pr = voteDoc().set(payload, { merge: true });
+      if (pr && pr.catch) pr.catch(function(){});
+    }catch(e){}
+    renderVotes();
+  }
+
+  function voteFresh(d, who){
+    var t = d["t_" + who];
+    return !!(t && (Date.now() - t) < VOTE_STALE_MS);
+  }
+
+  function renderVotes(d){
+    d = d || {};
+    var fah = voteFresh(d, "fahri") ? d.v_fahri : null;
+    var yag = voteFresh(d, "yagmur") ? d.v_yagmur : null;
+    myVote = (me === "fahri") ? fah : (me === "yagmur") ? yag : myVote;
+
+    Array.prototype.forEach.call(document.querySelectorAll("[data-vote]"), function(c){
+      var g = c.getAttribute("data-vote");
+      var mine = (myVote === g);
+      c.className = "gcard" + (mine ? " voted" : "");
+      var lbl = c.querySelector("[data-votes]");
+      if (lbl){
+        if (mine) lbl.textContent = "Senin oyun: " + (g === "xox" ? "XOX" : "Ping Pong");
+        else lbl.textContent = "Oy ver →";
+      }
+    });
+
+    var note = $("voteNote");
+    var o = other(me);
+    var parts = [];
+    parts.push("Sen: <b>" + (myVote ? (myVote === "xox" ? "XOX" : "Ping Pong") : "—") + "</b>");
+    var ov = (o === "fahri") ? fah : yag;
+    parts.push(NAMES[o] + ": <b>" + (ov ? (ov === "xox" ? "XOX" : "Ping Pong") : "—") + "</b>");
+
+    if (fah && yag && fah === yag){
+      note.innerHTML = parts.join(" · ") + " — ikiniz de aynı oyunu seçtiniz, açılıyor…";
+      if (openedGame !== fah){
+        openedGame = fah;
+        setTimeout(function(){ openVoted(fah); }, 900);
+      }
+    } else if (fah && yag && fah !== yag){
+      note.innerHTML = parts.join(" · ") + " — <b>farklı oylar</b>. Bir oyun üzerinde anlaşın.";
+    } else if (fah || yag){
+      note.innerHTML = parts.join(" · ") + " — diğeri bekleniyor…";
+    } else {
+      note.innerHTML = "İkiniz de oy verin — aynı oyunu seçerseniz kendiliğinden açılır.";
+    }
+  }
+
+  function openVoted(game){
+    applyMode();
+    show(game === "pong" ? "pong" : "xox");
+    if (game === "xox" && XOX.mode === "online"){ xoxOnlineStart(); if (me === "fahri") xoxOnlineWrite(); }
+    if (game === "pong" && pong.mode === "online") pongOnlineStart();
+  }
+
+  function votesStart(){
+    openedGame = null;
+    if (!db || !me) return;
+    try{
+      var un = voteDoc().onSnapshot(function(snap){
+        currentVotes = (snap && snap.exists) ? snap.data() : {};
+        renderVotes(currentVotes);
+      }, function(){});
+      voteUnsub = (typeof un === "function") ? un : function(){ try{ un.unsubscribe(); }catch(e){} };
+      voteTimer = setInterval(function(){
+        // süresi geçen oylar temizlensin
+        var d = {};
+        d["v_" + me] = myVote || null;
+        d["t_" + me] = myVote ? Date.now() : 0;
+        if (myVote) { try{ var pr = voteDoc().set(d, { merge: true }); if (pr && pr.catch) pr.catch(function(){}); }catch(e){} }
+        renderVotes(currentVotes);
+      }, 8000);
+    }catch(e){}
+  }
+
+  var currentVotes = {};
+
+  function votesStop(){
+    if (voteUnsub){ try{ voteUnsub(); }catch(e){} voteUnsub = null; }
+    if (voteTimer){ clearInterval(voteTimer); voteTimer = 0; }
+  }
 
   function updateListWho(){
     var el = $("listWho");
     if (!el) return;
     var who = me ? NAMES[me] : "Misafir";
-    var how = playMode === "same" ? "aynı cihazda" : "online";
-    el.textContent = who + " · " + how + " · bir oyun seç";
+    el.textContent = who + " · Yağmur'la online · oylama ile oyun seçin";
   }
 
   function applyMode(){
-    // Online: Yağmur'la iki telefon. Aynı cihaz: iki kişi tek ekranda.
-    pong.mode = playMode === "same" ? "two" : "online";
-    XOX.mode = playMode === "same" ? "two" : "online";
+    // Her zaman Yağmur'la online (iki telefon).
+    pong.mode = "online";
+    XOX.mode = "online";
     var pm = $("pongMode"), xm = $("xoxMode");
     if (pm) pm.textContent = "Rakip: " + (pong.mode === "two" ? "İki kişi" : pong.mode === "online" ? "Yağmur (online)" : "Bilgisayar");
     if (xm) xm.textContent = "Rakip: " + (XOX.mode === "two" ? "İki kişi" : XOX.mode === "online" ? "Yağmur (online)" : "Bilgisayar");
@@ -458,8 +583,8 @@
     show("gate");
   });
 
-  Array.prototype.forEach.call(document.querySelectorAll(".gcard"), function(c){
-    c.addEventListener("click", function(){ show(c.getAttribute("data-game")); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-vote]"), function(c){
+    c.addEventListener("click", function(){ vote(c.getAttribute("data-vote")); });
   });
 
   /* ================= XOX ================= */
@@ -518,7 +643,7 @@
     if (XOX.over || XOX.state[idx]) return;
     if (XOX.mode === "online"){
       if (xoxMyMark() !== XOX.turn){ xoxSetStatus("Sıra <b>" + XOX.turn + "</b>'de — bekle."); return; }
-      if (Date.now() - (XOX.lastWrite || 0) < 700) return;   // kendi yazmamızın yankısı
+      if (Date.now() - (XOX.lastWrite || 0) < 400) return;   // kendi yazmamızın yankısı
       XOX.state[idx] = XOX.turn;
       xoxAfterMove();
       xoxOnlineWrite();          // hamleyi karşı tarafa gönder
@@ -601,8 +726,11 @@
   function xoxOnlineRender(d){
     if (!d || !d.state) return;
     // kendi son yazdığımız anın yankısını yok say (tahta titremesin)
-    if (d.by === me && (Date.now() - (d.at || 0)) < 2500) return;
-    XOX.state = d.state;
+    // yalnızca sıradaki oyuncu değil, kendi yazdığımız eski tahta da uygulanır;
+    // yankı koruması yalnızca kısa süreli (600 ms) tutulur ki hamle kaybolmasın.
+    if (d.by === me && (Date.now() - (d.at || 0)) < 600) return;
+    if (!Array.isArray(d.state)) return;
+    XOX.state = d.state.slice();
     XOX.turn = d.turn || "X";
     XOX.over = !!d.over;
     xoxRender();
@@ -619,6 +747,16 @@
     xoxSetStatus("Sıra: <b>" + XOX.turn + "</b>" + (XOX.turn === xoxMyMark() ? " · sende" : " · bekle"));
   }
 
+  function xoxOnlineReset(){
+    if (!db || !me) return;
+    try{
+      var p = db.collection("game").doc("xox").set({
+        state: ["","","","","","","","",""], turn: "X", over: false, by: me, at: Date.now()
+      }, { merge: true });
+      if (p && p.catch) p.catch(function(){});
+    }catch(e){}
+  }
+
   function xoxOnlineStart(){
     var line = $("xoxOnline");
     if (!db || !me){
@@ -629,6 +767,8 @@
       line.style.display = "block";
       line.innerHTML = "Sen <b>" + xoxMyMark() + "</b>'sın · Yağmur " + (xoxMyMark() === "X" ? "O" : "X") + " · karşı taraf bekleniyor…";
     }
+    if (XOX.onlineUnsub) return;      // dinleyici zaten açık
+    if (me === "fahri" && !XOX.state.some(function(v){ return !!v; }) && !XOX.lastWrite) xoxOnlineReset();
     try{
       var un2 = db.collection("game").doc("xox").onSnapshot(function(snap){
         if (snap && snap.exists) xoxOnlineRender(snap.data());
@@ -647,8 +787,9 @@
   }
 
   function xoxEnter(){
-    xoxNew();
-    if (XOX.mode === "online") xoxOnlineStart(); else xoxOnlineStop();
+    if (!XOX.state) xoxNew();
+    if (XOX.mode === "online") xoxOnlineStart();
+    else xoxOnlineStop();
   }
 
   $("xoxBack").addEventListener("click", function(){ show("list"); });
@@ -715,8 +856,17 @@
       pong.score.l + " – " + pong.score.r + "</b>";
   }
 
+  function cssVar(name, fallback){
+    try{
+      var v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      return v || fallback;
+    }catch(e){ return fallback; }
+  }
+
   function pongDraw(){
     var c = pong.ctx, W = pong.W, H = pong.H;
+    var colAccent = cssVar("--accent", "#e2835d");
+    var colAccent2 = cssVar("--accent-2", "#8fb3a1");
     c.clearRect(0, 0, W, H);
     c.fillStyle = "#0d0c10";
     c.fillRect(0, 0, W, H);
@@ -729,12 +879,12 @@
     c.setLineDash([]);
 
     // raketler
-    c.fillStyle = "#e2835d";
+    c.fillStyle = colAccent;
     c.beginPath();
     c.roundRect ? c.roundRect(10, pong.left.y - pong.left.h / 2, pong.left.w, pong.left.h, 6)
                 : c.rect(10, pong.left.y - pong.left.h / 2, pong.left.w, pong.left.h);
     c.fill();
-    c.fillStyle = "#8fb3a1";
+    c.fillStyle = colAccent2;
     c.beginPath();
     c.roundRect ? c.roundRect(W - 10 - pong.right.w, pong.right.y - pong.right.h / 2, pong.right.w, pong.right.h, 6)
                 : c.rect(W - 10 - pong.right.w, pong.right.y - pong.right.h / 2, pong.right.w, pong.right.h);

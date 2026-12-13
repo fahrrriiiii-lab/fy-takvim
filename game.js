@@ -29,6 +29,19 @@
   } catch (e) { db = null; }
 
   var $ = function (id) { return document.getElementById(id); };
+
+  // Sayfadaki tüm zamanlayıcılar burada toplanır: sayfadan çıkarken hepsi
+  // tek çağrıyla durur (arkada süre işlemeye devam etmesin).
+  var timers = [];
+  function every(fn, ms) {
+    var id = setInterval(fn, ms);
+    timers.push(id);
+    return id;
+  }
+  function stopAllTimers() {
+    timers.forEach(function (id) { clearInterval(id); clearTimeout(id); });
+    timers = [];
+  }
   var state = {
     role: null,
     restaurant: null,
@@ -108,7 +121,7 @@
     // Karşı taraf gelene kadar belirli aralıklarla çağrı iste (spam değil:
     // CALL_COOLDOWN sınırı var, en fazla 4 kez).
     var tries = 0;
-    var retry = setInterval(function () {
+    var retry = every(function () {
       tries++;
       if (state.otherReady || tries > 4) { clearInterval(retry); return; }
       requestGameCall();
@@ -138,7 +151,7 @@
   var hbTimer = null;
   function startHeartbeat() {
     if (hbTimer) clearInterval(hbTimer);
-    hbTimer = setInterval(function () {
+    hbTimer = every(function () {
       if (!db) return;
       // d.who haritası olduğu gibi yazılır: merge iç içe haritayı
       // birleştirmez, değiştirir — diğer oyuncunun kalbi silinmesin.
@@ -154,7 +167,8 @@
     if (!db) return;
     if (unsubLobby) unsubLobby();
     unsubLobby = db.collection("game").doc("session").onSnapshot(function (snap) {
-      var d = snap.data() || {};
+      // Belge ilk açılışta henüz yok olabilir: boş kabul et, hata değil.
+      var d = (snap.exists && snap.data()) || {};
       var who = d.who || {};
       var me = who[state.role] || 0;
       var other = who[state.otherRole] || 0;
@@ -167,7 +181,7 @@
       };
       renderLobby(now);
       if (state.otherReady && state.myOrientationReady) checkBothReady();
-    });
+    }, function () { /* ağ hatası: bir sonraki kalp atışında yeniden denenir */ });
   }
 
   function renderLobby(now) {
@@ -191,7 +205,7 @@
   }
 
   function startLobbyTimer() {
-    setInterval(function () {
+    every(function () {
       var r = G.computeSession(state.session, serverNow());
       var el = $("lobbyTimerVal");
       el.textContent = G.formatClock(r.remaining);
@@ -922,7 +936,7 @@
     dayEnd = dayStart + G.dayDurationMs(rest);
     state.stats = G.emptyStats();
     customers = [];
-    spawnTimer = setInterval(function () {
+    spawnTimer = every(function () {
       if (!dayRunning) return;
       var total = G.customersForDay(rest);
       if (state.stats.customers >= total) return;
@@ -1192,7 +1206,7 @@
   function startTicker() {
     if (!db) return;
     if (tickTimer) clearInterval(tickTimer);
-    tickTimer = setInterval(function () {
+    tickTimer = every(function () {
       if (state.role !== "yagmur") return;
       var ref = db.collection("game").doc("session");
       ref.get({ source: "server" }).then(function (snap) {
@@ -1215,7 +1229,7 @@
   function listenTime() {
     if (!db) return;
     unsubTime = db.collection("game").doc("session").onSnapshot(function (snap) {
-      var d = snap.data() || {};
+      var d = (snap.exists && snap.data()) || {};
       state.session = { used: d.used || 0, lastTick: d.lastTick || serverNow(), who: d.who || {} };
     });
   }
@@ -1265,6 +1279,22 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { el.classList.remove("on"); }, 2200);
   }
+
+  /* ================= sayfadan çıkış ================= */
+
+  // Sekme kapanır / sayfadan çıkılır: oyuncu "yok" sayılsın ve süre
+  // işlemeye devam etmesin (kalan süre boşa harcanmasın).
+  window.addEventListener("pagehide", function () {
+    stopAllTimers();
+    if (db && state.role) {
+      db.collection("game").doc("session").get().then(function (snap) {
+        var d = snap.data() || {};
+        var who = d.who || {};
+        who[state.role] = 0;
+        db.collection("game").doc("session").set({ who: who, lastTick: serverNow() }, { merge: true });
+      }).catch(function () {});
+    }
+  });
 
   /* ================= açılış ================= */
 

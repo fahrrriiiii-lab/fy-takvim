@@ -112,6 +112,8 @@
     $("gate").hidden = true;
     $("lobby").hidden = false;
     state.otherRole = state.role === "fahri" ? "yagmur" : "fahri";
+    // Süre tükendiyse hiç bekletme.
+    renderSoloButton();
     syncClock();
     joinPresence();
     listenLobby();
@@ -127,6 +129,35 @@
       requestGameCall();
     }, 45000);
     requestGameCall();
+  }
+
+  // Diğer oyuncu bugünkü ortak süreyi tükettiyse (ya da hiç gelmeyecekse)
+  // tek başına oynanabilir. Aksi hâlde onun yerine oynamış oluruz: süre ortak.
+  function renderSoloButton() {
+    var btn = $("soloBtn");
+    if (!btn) return;
+    var r = G.computeSession(state.session, serverNow());
+    btn.hidden = r.remaining <= 0 || state.otherReady;
+    btn.textContent = "Tek başıma oynayayım";
+  }
+
+  $("soloBtn").addEventListener("click", function () {
+    state.solo = true;
+    startSolo();
+  });
+
+  // Tek oyunculu mod: diğer oyuncu gelmeden oyunu açar. Süre yine ortak
+  // havuzdan düşer; ikiniz toplam 90 dakika.
+  function startSolo() {
+    if (state.otherReady) { toast(G.NAMES[state.otherRole] + " geldi — birlikte oynayın."); return; }
+    $("lobby").hidden = true;
+    $("ready").hidden = false;
+    state.myOrientationReady = false;
+    state.solo = true;
+    renderReady();
+    checkOrientation();
+    window.addEventListener("orientationchange", checkOrientation);
+    window.addEventListener("resize", checkOrientation);
   }
 
   function joinPresence() {
@@ -202,6 +233,7 @@
       ? G.NAMES[state.otherRole] + " de burada. Telefonu yatay çevir, başlayalım."
       : G.NAMES[state.otherRole] + " bekleniyor… Ona bildirim gönderdik.";
     if (othersHere) goReady();
+    renderSoloButton();
   }
 
   function startLobbyTimer() {
@@ -210,6 +242,7 @@
       var el = $("lobbyTimerVal");
       el.textContent = G.formatClock(r.remaining);
       $("lobbyTimer").className = "timer-box " + G.timeState(r.remaining);
+      renderSoloButton();
     }, 500);
   }
 
@@ -340,17 +373,20 @@
   }
 
   function checkBothReady() {
-    if (!$("ready").hidden && state.myOrientationReady && state.otherReady) {
-      startGame();
-    }
+    if ($("ready").hidden || !state.myOrientationReady) return;
+    // tek başına modda ikinci oyuncuyu beklemiyoruz
+    if (state.solo || state.otherReady) startGame();
   }
 
   function renderReady() {
     $("phoneIcon").hidden = state.myOrientationReady;
     $("readyTitle").textContent = state.myOrientationReady ? "Hazırsın" : "Telefonu yatay çevir";
     $("readyText").textContent = state.myOrientationReady
-      ? (state.otherReady ? G.NAMES[state.otherRole] + " de hazır olunca restoran açılacak." : G.NAMES[state.otherRole] + " bekleniyor…")
-      : "Oyun yatay ekranda oynanıyor. İkiniz de yatay çevirdiğinizde restoran otomatik açılacak.";
+      ? (state.solo ? "Restoran açılıyor…"
+        : state.otherReady ? G.NAMES[state.otherRole] + " de hazır olunca restoran açılacak."
+        : G.NAMES[state.otherRole] + " bekleniyor…")
+      : (state.solo ? "Oyun yatay ekranda oynanıyor. Yatay çevirdiğinde restoran açılacak."
+        : "Oyun yatay ekranda oynanıyor. İkiniz de yatay çevirdiğinizde restoran otomatik açılacak.");
     var box = $("readyPlayers");
     box.innerHTML = "";
     [{ r: state.role, ok: state.myOrientationReady }, { r: state.otherRole, ok: state.otherReady }].forEach(function (p) {
@@ -364,6 +400,7 @@
 
   $("readyLeave").addEventListener("click", function () {
     state.myOrientationReady = false;
+    state.solo = false;
     if (db) setReadyFlag(state.role, false);
     $("ready").hidden = true;
     $("lobby").hidden = false;

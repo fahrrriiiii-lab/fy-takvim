@@ -89,24 +89,6 @@
   .pong-hint{text-align:center;color:var(--muted);font-size:.78rem;margin-top:10px}
 
   /* ---- şifre kapısı ---- */
-  /* ---- açılış animasyonu ---- */
-  #intro{
-    position:fixed;inset:0;z-index:9999;display:grid;place-items:center;
-    background:var(--bg);transition:opacity .45s ease;
-  }
-  #intro.gone{opacity:0;pointer-events:none}
-  .intro-text{
-    font-family:Georgia,'Fraunces',serif;
-    font-size:clamp(2.6rem,13vw,4.2rem);
-    letter-spacing:.02em;color:var(--fg);
-    display:flex;align-items:center;
-  }
-  .intro-caret{
-    display:inline-block;width:3px;height:1em;margin-left:.06em;
-    background:var(--accent);animation:introBlink .9s steps(1) infinite;
-  }
-  @keyframes introBlink{ 0%,49%{opacity:1} 50%,100%{opacity:0} }
-
   #gate{max-width:380px;margin:8vh auto 0;text-align:center}
   #gate .brandbig{font-family:Georgia,serif;font-size:2rem;letter-spacing:.02em}
   #gate .sub{color:var(--muted);font-size:.85rem;margin:.5rem 0 1.6rem}
@@ -257,11 +239,6 @@
 </script>
 
 <body>
-
-  <!-- ============ AÇILIŞ ANİMASYONU ============ -->
-  <div id="intro" aria-hidden="true">
-    <div class="intro-text"><span id="introText"></span><span class="intro-caret"></span></div>
-  </div>
 
 <div class="wrap">
   <div class="bar">
@@ -1865,66 +1842,6 @@
     p.addEventListener("click", function(){ simonTap(parseInt(p.getAttribute("data-pad"), 10)); });
   });
 
-  /* ============ AÇILIŞ ANİMASYONU ============
-     "fy." harfleri tek tek yazılır -> silinir -> "foryou." yazılır ->
-     ekran söner ve şifre ekranı (ya da hatırlanan oturum) açılır. */
-  function playIntro(done){
-    var box = document.getElementById("intro");
-    var txt = document.getElementById("introText");
-    if (!box || !txt){ done(); return; }
-
-    var WORDS = ["fy.", "foryou."];
-    var TYPE_MS = 90;      // harf başına yazma
-    var ERASE_MS = 60;     // harf başına silme
-    var HOLD_MS = 420;     // kelime bitince bekleme
-    var GAP_MS = 180;      // silme sonrası bekleme
-
-    var w = 0;
-
-    function typeWord(word, cb){
-      var i = 0;
-      (function step(){
-        txt.textContent = word.slice(0, i);
-        if (i >= word.length){ setTimeout(cb, HOLD_MS); return; }
-        i++;
-        setTimeout(step, TYPE_MS);
-      })();
-    }
-
-    function eraseWord(word, cb){
-      var i = word.length;
-      (function step(){
-        txt.textContent = word.slice(0, i);
-        if (i <= 0){ setTimeout(cb, GAP_MS); return; }
-        i--;
-        setTimeout(step, ERASE_MS);
-      })();
-    }
-
-    function next(){
-      if (w >= WORDS.length){
-        box.className = "gone";
-        setTimeout(function(){ if (box.parentNode) box.parentNode.removeChild(box); done(); }, 460);
-        return;
-      }
-      var word = WORDS[w++];
-      typeWord(word, function(){
-        eraseWord(word, function(){ next(); });
-      });
-    }
-
-    // hareket azaltma tercihine saygı: animasyonsuz geç
-    try{
-      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches){
-        box.className = "gone";
-        setTimeout(function(){ if (box.parentNode) box.parentNode.removeChild(box); done(); }, 200);
-        return;
-      }
-    }catch(e){}
-
-    setTimeout(next, 120);
-  }
-
   // --- açılış: her durumda bir ekran göster, asla beyaz sayfa bırakma ---
   (function boot(){
     function toGate(){
@@ -1946,7 +1863,7 @@
         toGate();
       }catch(e){ toGate(); }
     }
-    try{ playIntro(openScreen); }catch(e){ openScreen(); }
+    openScreen();
   })();
 
   window.FY_GAMES = { show: show, xox: XOX, pong: pong, enterLobby: enterLobby,

@@ -430,8 +430,11 @@
   }
   window.addEventListener("resize", checkRotation);
 
+  var ROLE_KEY = "fyGameRole";
+
   function enterLobby(role){
     me = role;
+    try{ localStorage.setItem(ROLE_KEY, role); }catch(e){}
     show("lobby");
     checkRotation();
     renderLobby();
@@ -579,6 +582,7 @@
   $("lobbyLeave").addEventListener("click", function(){
     stopLobby();
     me = null;
+    try{ localStorage.removeItem(ROLE_KEY); }catch(e){}
     $("pwInput").value = "";
     show("gate");
   });
@@ -1207,7 +1211,12 @@
   });
 
   /* ================= başlangıç ================= */
-  show("gate");
+  (function restoreSession(){
+    var saved = null;
+    try{ saved = localStorage.getItem(ROLE_KEY); }catch(e){}
+    if (saved === "fahri" || saved === "yagmur"){ enterLobby(saved); return; }
+    show("gate");
+  })();
   window.FY_GAMES = { show: show, xox: XOX, pong: pong, enterLobby: enterLobby,
     pongWrite: function(){ pongOnlineWrite(); }, xoxWrite: function(){ xoxOnlineWrite(); } };
 })();

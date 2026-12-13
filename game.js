@@ -137,7 +137,9 @@
     var btn = $("soloBtn");
     if (!btn) return;
     var r = G.computeSession(state.session, serverNow());
+    // Diğer oyuncu burada değilse ve günlük ortak süre kaldıysa düğme açık.
     btn.hidden = r.remaining <= 0 || state.otherReady;
+    btn.disabled = false;
     btn.textContent = "Tek başıma oynayayım";
   }
 

@@ -148,26 +148,57 @@
     letter-spacing:.22em;
     text-transform:uppercase;
   }
-  /* ---------- scene: counter reveal ---------- */
+  /* ---------- scene: counter (same quiet page as the password screen) ---------- */
   #counterScreen{
-    flex:1;
+    position:fixed;
+    inset:0;
+    background:var(--bg);
     display:flex;
-    flex-direction:column;
     align-items:center;
     justify-content:center;
-    text-align:center;
-    gap:1.1rem;
-    padding-block:3rem;
+    z-index:2;
+    overflow-y:auto;
+    padding-left:max(22px, env(safe-area-inset-left,0px));
+    padding-right:max(22px, env(safe-area-inset-right,0px));
+    padding-top:max(2rem, env(safe-area-inset-top,0px));
+    padding-bottom:max(2rem, env(safe-area-inset-bottom,0px));
+  }
+  /* the gate layout again, with the number where the form used to be */
+  .counter-gate .gate-line{margin-bottom:2.4rem}
+  .counter-since{
+    margin:0;
+    font-size:.68rem;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:var(--muted);
   }
   .count-number{
-    font-size:clamp(3.6rem,18vw,5.5rem);
-    line-height:1;
+    font-family:'Fraunces',Georgia,serif;
+    font-size:clamp(4.2rem,26vw,7rem);
+    line-height:.95;
+    font-weight:600;
+    letter-spacing:-.03em;
     color:var(--accent);
     font-variant-numeric:tabular-nums;
+    margin:.7rem 0 .2rem;
   }
-  .count-sub{color:var(--muted);font-size:.95rem;max-width:32ch}
-  .heart-row{display:flex;gap:.4rem;color:var(--accent);margin-bottom:.2rem}
-
+  .counter-heading{
+    margin:0 0 2rem;
+    font-family:inherit;
+    font-size:.95rem;
+    font-weight:400;
+    letter-spacing:.02em;
+    color:var(--fg);
+  }
+  .counter-sub{
+    margin:.9rem 0 0;
+    font-size:.74rem;
+    line-height:1.5;
+    color:var(--muted);
+    max-width:30ch;
+    margin-left:auto;
+    margin-right:auto;
+  }
   /* ---------- scene: write ---------- */
   #writeScreen{flex:1;display:flex;flex-direction:column;gap:1rem;padding-block:1.5rem}
   .write-card{
@@ -777,7 +808,6 @@
   /* ---------- mobile-first refinements ---------- */
   @media (max-width:380px){
     .stage{ padding-block:1.6rem 2.4rem; }
-    .count-number{ font-size:clamp(3rem,20vw,4.4rem); }
   }
   @media (min-width:720px){
     .stage{ max-width:620px; }
@@ -977,16 +1007,18 @@
 
   <!-- ================= COUNTER REVEAL ================= -->
   <section id="counterScreen" hidden>
-    <div class="heart-row" aria-hidden="true">
-      <svg width="20" height="18" viewBox="0 0 20 18"><path d="M10 17S1 11 1 5.6C1 2.5 3.4 1 6 1c1.9 0 3.3 1 4 2.3C10.7 2 12.1 1 14 1c2.6 0 4.9 1.5 4.9 4.6 0 5.4-9 11.4-9 11.4Z" fill="currentColor"/></svg>
-    </div>
-    <p class="eyebrow">30 Haziran 2025'ten beri</p>
-    <div class="count-number" id="dayCount">0</div>
-    <h1 style="margin:0;font-size:1.2rem" id="counterHeading">birlikte geçirdiğimiz gün</h1>
-    <p class="count-sub" id="counterSub">Bugünün tarihi yükleniyor…</p>
-    <button class="btn" id="toNext">Devam et</button>
-  </section>
+    <div class="gate counter-gate">
+      <p class="gate-brand">fy.</p>
+      <p class="gate-line">İkimizin günlüğü</p>
 
+      <p class="counter-since">30 Haziran 2025'ten beri</p>
+      <div class="count-number" id="dayCount">0</div>
+      <p class="counter-heading" id="counterHeading">birlikte geçirdiğimiz gün</p>
+
+      <button class="gate-submit" id="toNext" type="button">Devam et</button>
+      <p class="counter-sub" id="counterSub">Bugünün tarihi yükleniyor…</p>
+    </div>
+  </section>
   <!-- ================= WRITE SCREEN ================= -->
   <section id="writeScreen" hidden>
     <p class="eyebrow">Saat 23:00</p>
@@ -1522,7 +1554,6 @@
   /* ---------------- counter reveal ---------------- */
   function revealCounter(){
     decryptText(document.getElementById("dayCount"), String(TODAY_DAYNUM), 750);
-    decryptText(document.getElementById("counterHeading"), "birlikte geçirdiğimiz gün", 650);
     document.getElementById("counterSub").textContent =
       formatHuman(START)+"'ten bugüne, "+formatHuman(TODAY)+" itibarıyla.";
   }

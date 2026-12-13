@@ -574,12 +574,14 @@
       // kendi yazdığımız son hâli geri almayalım
       if (Date.now() - state.lastSavedAt < 1200) return;
       var incoming = normalizeRestaurant(d);
-      // Sunucuda para/popülerlik yok ya da bozuksa yereldeki değeri koru:
-      // oyun asla 0 parada kilitlenmesin.
+      // Sunucuda para/popülerlik yok ya da bozuksa yereldeki değeri koru ve
+      // düzeltilmiş hâli sunucuya yaz: oyun asla 0 parada kilitlenmesin.
       var cur = state.restaurant || {};
-      if (typeof d.money !== "number" || !isFinite(d.money)) incoming.money = cur.money || 1500;
-      if (typeof d.popularity !== "number" || !isFinite(d.popularity)) incoming.popularity = cur.popularity || 50;
+      var needsFix = false;
+      if (typeof d.money !== "number" || !isFinite(d.money)) { incoming.money = cur.money || 1500; needsFix = true; }
+      if (typeof d.popularity !== "number" || !isFinite(d.popularity)) { incoming.popularity = cur.popularity || 50; needsFix = true; }
       state.restaurant = incoming;
+      if (needsFix) saveRestaurant(true);
     });
   }
 
@@ -1786,6 +1788,9 @@
     var rest = state.restaurant;
     if (!rest) return;
     $("hudDay").textContent = rest.day;
+    // Görünen değer her zaman geçerli olsun: eksik/bozuksa onarılır.
+    if (typeof rest.money !== "number" || !isFinite(rest.money)) rest.money = 1500;
+    if (typeof rest.popularity !== "number" || !isFinite(rest.popularity)) rest.popularity = 50;
     $("hudMoney").textContent = Math.round(rest.money);
     $("hudPop").textContent = Math.round(rest.popularity);
     // Kendi kendini onaran kayıt: para/popülerlik boş ya da hatalıysa

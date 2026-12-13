@@ -513,6 +513,8 @@
   }
 
   function closeDay(rest, stats) {
+    // Para hiçbir koşulda NaN/eksik olmasın (oyun kilitlenmesin).
+    if (typeof rest.money !== "number" || !isFinite(rest.money)) rest.money = 1500;
     var grossRevenue = stats.revenue;
     var net = grossRevenue + stats.tips - stats.cost;
     rest.money += net;

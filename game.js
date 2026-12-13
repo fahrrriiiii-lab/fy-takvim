@@ -1364,7 +1364,9 @@
     canvas.style.height = canvas.height + "px";
 
     var b = worldBounds(rest);
-    var s2 = Math.min((vw - 16) / b.w, (vh - 16) / b.h, 1.35);
+    // Telefonda büyüt (küçük ekranda tahta minicik kalmasın), masaüstünde sığdır.
+    var minScale = Math.min(vw, vh) < 520 ? 0.9 : 0.55;
+    var s2 = Math.max(minScale, Math.min((vw - 16) / b.w, (vh - 16) / b.h, 1.35));
     state.scale = s2;
     // Dünya merkezini ekran merkezine getir.
     state.originX = vw / 2 - ((b.minX + b.maxX) / 2) * s2;

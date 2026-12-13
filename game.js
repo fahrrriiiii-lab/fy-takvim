@@ -361,9 +361,21 @@
     window.addEventListener("resize", checkOrientation);
   }
 
+  // Gerçek telefonlarda oyun yatayda oynanır. Ancak bir telefonda değilsek
+  // (bilgisayar/tarayıcı penceresi) döndürmeyi şart koşmak oyunu kilitlemesin:
+  // masaüstünde ekran ne olursa olsun devam edilir.
+  function isPhone() {
+    try {
+      var ua = navigator.userAgent || "";
+      if (/Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(ua)) return true;
+      if (window.matchMedia && window.matchMedia("(pointer:coarse)").matches &&
+          Math.min(window.innerWidth, window.innerHeight) < 900) return true;
+    } catch (e) {}
+    return false;
+  }
+
   function isLandscape() {
-    // Yatay: genişlik yükseklikten fazla. Telefonlarda bazı tarayıcılar
-    // döndürmede ölçüyü geciktirir; eşit genişlik/yükseklikte de geçilir.
+    if (!isPhone()) return true;              // masaüstü: döndürme gerekmez
     return window.innerWidth >= window.innerHeight * 0.98;
   }
 

@@ -494,6 +494,7 @@
     if (name === "kelime") kelEnter();
     if (name === "simon") simonEnter();
     if (name !== "lobby") stopLobby();
+    else if (me) startLobbyLoop();     // döngü yok: yalnızca nabız + dinleyici
     try{ window.scrollTo(0, 0); }catch(e){}
   }
 
@@ -504,7 +505,7 @@
   var db = null, roomRef = null, roomUnsub = null, lobbyTimer = 0;
   var room = { fahri: null, yagmur: null };   // her oyuncunun son görülme zamanı (ms)
   var playMode = "online";                    // yalnızca Yağmur'la online
-  var PRESENCE_MS = 15000;    // 15 sn içinde yazan "odada" sayılır
+  var PRESENCE_MS = 30000;    // 30 sn içinde yazan "odada" sayılır (ağ gecikmesine pay)
 
   try{
     if (window.firebase && FY_FIREBASE_CONFIG){
@@ -534,6 +535,7 @@
 
   function listenRoom(){
     if (!db || !me) return;
+    if (roomUnsub) return;          // zaten dinliyoruz
     try{
       roomUnsub = roomDoc().onSnapshot(function(snap){
         var d = snap && snap.exists ? snap.data() : {};
@@ -593,6 +595,16 @@
 
   var ROLE_KEY = "fyGameRole";
 
+  // Lobinin nabzı ve dinleyicisi: tek yerde, tek kez kurulur.
+  function startLobbyLoop(){
+    if (!db || !me) return;
+    heartbeat();
+    listenRoom();
+    if (!lobbyTimer){
+      lobbyTimer = setInterval(function(){ heartbeat(); renderLobby(); }, 3000);
+    }
+  }
+
   function enterLobby(role){
     me = role;
     try{ localStorage.setItem(ROLE_KEY, role); }catch(e){}
@@ -603,9 +615,7 @@
       $("lobbyMsg").textContent = "Bağlantı kurulamadı — tek başına oynayabilirsin.";
       return;
     }
-    heartbeat();
-    listenRoom();
-    lobbyTimer = setInterval(function(){ heartbeat(); renderLobby(); }, 5000);
+    startLobbyLoop();
   }
 
   function tryPassword(){
@@ -1416,6 +1426,12 @@
       if (e.buttons || pong.mode === "ai" || pong.mode === "two") pongPointer(e);
     });
   }
+  document.addEventListener("visibilitychange", function(){
+    if (!document.hidden && me && screens.lobby && screens.lobby.style.display !== "none"){
+      heartbeat(); renderLobby();
+    }
+  });
+
   window.addEventListener("resize", function(){
     if (screens.pong.style.display === "none" || !pong.cv) return;
     var l = pong.left.y / pong.H, r2 = pong.right.y / pong.H;
@@ -1646,8 +1662,9 @@
   }
 
   /* ==================== KELİME TAHMİNİ ==================== */
-  var KEL_WORDS = ["KİTAP","KALEM","DENİZ","BULUT","ÇİÇEK","GÜNEŞ","YILDIZ","ORMAN","KEDİ","KÖPEK",
-                   "MASKE","TARÇIN","SEVGİ","UMUT","RÜZGAR","PATİKA","KELEBEK","SANDAL","MARTI","ÇAYIR"];
+  var KEL_WORDS = ["KİTAP","KALEM","DENİZ","BULUT","ÇİÇEK","GÜNEŞ","ORMAN","MASKE",
+                   "SEVGİ","MUTLU","KÖPEK","MARTI","ÇAYIR","SİMİT","KAVUN","LİMON",
+                   "BALIK","TAVUK","SABAH","AKŞAM","YEŞİL","SICAK","SOĞUK"];
   var KEL = { secret: "", tries: [], max: 6, done: false, unsub: null, lastSet: 0 };
 
   function kelPick(){ return KEL_WORDS[Math.floor(Math.random() * KEL_WORDS.length)]; }
@@ -1703,6 +1720,11 @@
     word = (word || "").toLocaleUpperCase("tr-TR").trim();
     if (KEL.done) return;
     if (word.length !== 5){ $("kelStatus").textContent = "5 harfli bir kelime yaz."; return; }
+    if (!/^[A-ZÇĞİÖŞÜI]{5}$/.test(word)){
+      $("kelStatus").textContent = "Sadece harf yaz (5 harf).";
+      return;
+    }
+    word = word.replace(/I/g, "İ");   // noktasız I'yi İ kabul et
     var m = kelScore(word, KEL.secret);
     KEL.tries.push({ g: word, m: m });
     if (word === KEL.secret) KEL.done = "win";

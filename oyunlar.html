@@ -968,8 +968,11 @@
     var dt = pong.last ? Math.min(0.033, (t - pong.last) / 1000) : 0;
     pong.last = t;
     if (pong.mode === "online"){
-      if (pong.host) pongStep(dt);      // topu ev sahibi yönetir
-      // misafir: fizik yok, konumlar ağdan gelir
+      if (pong.host){
+        pongStep(dt);                  // topu ev sahibi yönetir
+      } else {
+        pongGuestStep(dt);             // misafir: ağdan gelen konuma yumuşak geçiş
+      }
     } else {
       pongStep(dt);
     }
@@ -980,13 +983,12 @@
 
   function pongStart(){
     if (pong.mode === "online" && !pong.host){
-      // misafir: yalnızca raketini oynatır, top ev sahibinden gelir
+      // misafir: raketini oynatır; topun akması için ev sahibine "başla" der
       pong.running = true;
       pong.last = 0;
-      $("pongStart").textContent = "Duraklat";
-      cancelAnimationFrame(pong.raf);
       pong.raf = requestAnimationFrame(pongLoop);
-      pongOnlineWrite();
+      $("pongStart").textContent = "Duraklat";
+      pongRequestStart();
       return;
     }
     pong.score.l = 0; pong.score.r = 0;
@@ -1012,7 +1014,7 @@
   function pongOnlineWrite(){
     if (!db || !me || !pong.online) return;
     var now = Date.now();
-    if (now - pong.pushAt < 120) return;     // saniyede ~8 yazma: kotayı yakma
+    if (now - pong.pushAt < 150) return;     // saniyede ~6 yazma: kotayı yakma
     pong.pushAt = now;
     if (!pong.host && me) return;   // topu/skoru ev sahibi yönetir
     var doc = {
@@ -1032,17 +1034,33 @@
     }catch(e){}
   }
 
+  // Misafir tarafı: ağdan gelen hedefe yumuşakça yaklaş (top zıplamasın).
+  function pongGuestStep(dt){
+    var b = pong.ball, tgt = pong.netBall;
+    if (!tgt) return;
+    var k = Math.min(1, dt * 14);        // yumuşatma katsayısı
+    b.x += (tgt.x - b.x) * k;
+    b.y += (tgt.y - b.y) * k;
+    if (Math.abs(tgt.x - b.x) > 90) b.x = tgt.x;   // çok geride kaldıysa ışınla
+    if (Math.abs(tgt.y - b.y) > 90) b.y = tgt.y;
+  }
+
   function pongOnlineApply(d){
     if (!d) return;
-    if (d.by === me) return;                 // kendi yankımızı uygulama
+    // Topu yalnızca ev sahibi (fahri) yönetir; kendi verimizi uygulamayız.
+    if (d.by === me) return;
+    if (!d.ball) return;
     pong.lastApply = Date.now();
     if (d.score){ pong.score.l = d.score.l || 0; pong.score.r = d.score.r || 0; }
-    pong.over = !!d.over;
-    // top: ev sahibinden gelen konumu yumuşak takip et
-    if (d.ball){
-      pong.ball.x = d.ball.x; pong.ball.y = d.ball.y;
-      pong.ball.vx = d.ball.vx; pong.ball.vy = d.ball.vy;
+    if (typeof d.running === "boolean"){
+      pong.running = d.running;
+      $("pongStart").textContent = pong.running ? "Duraklat" : "Başlat";
+      if (pong.running && !pong.raf) { pong.last = 0; pong.raf = requestAnimationFrame(pongLoop); }
     }
+    pong.over = !!d.over;
+    // top: hedefe yaz, misafir her karede ona yaklaşır
+    pong.netBall = { x: d.ball.x, y: d.ball.y };
+    if (!pong.host){ pong.ball.vx = d.ball.vx || 0; pong.ball.vy = d.ball.vy || 0; }
     // raketler: sol = fahri, sağ = yagmur
     var myLeft = (me === "fahri");
     if (myLeft){
@@ -1053,6 +1071,38 @@
     pongStatus();
     if (pong.mode === "online") pongOnlineWrite();
     if (!pong.running) pongDraw();
+  }
+
+  // Misafirin "başla" isteğini ev sahibi karşılar.
+  function pongRequestStart(){
+    if (!db || !me) return;
+    try{
+      var p = db.collection("game").doc("pongReq").set({ start: Date.now(), by: me }, { merge: true });
+      if (p && p.catch) p.catch(function(){});
+    }catch(e){}
+  }
+
+  function pongListenReq(){
+    if (!db || !me) return;
+    try{
+      var un = db.collection("game").doc("pongReq").onSnapshot(function(snap){
+        if (!snap || !snap.exists) return;
+        var d = snap.data();
+        if (d.by === me) return;
+        if (pong.mode !== "online" || !pong.host) return;
+        if (Date.now() - (d.start || 0) > 8000) return;
+        if (pong.running) return;
+        // misafir başlatmak istedi: ev sahibi topu açsın
+        pong.score.l = 0; pong.score.r = 0; pong.over = false;
+        pong.running = true; pong.last = 0;
+        pongResetBall(Math.random() < 0.5 ? -1 : 1);
+        $("pongStart").textContent = "Duraklat";
+        cancelAnimationFrame(pong.raf);
+        pong.raf = requestAnimationFrame(pongLoop);
+        pongStatus();
+      }, function(){});
+      pong.reqUnsub = (typeof un === "function") ? un : function(){ try{ un.unsubscribe(); }catch(e){} };
+    }catch(e){}
   }
 
   function pongOnlineStart(){
@@ -1074,10 +1124,13 @@
       }, function(){});
       pong.onlineUnsub = (typeof un1 === "function") ? un1 : function(){ try{ un1.unsubscribe(); }catch(e){} };
     }catch(e){}
+    pongListenReq();
   }
 
   function pongOnlineStop(){
     pong.online = false;
+    if (pong.reqUnsub){ try{ pong.reqUnsub(); }catch(e){} pong.reqUnsub = null; }
+    pong.netBall = null;
     if (pong.onlineUnsub){
       try{ if (typeof pong.onlineUnsub === "function") pong.onlineUnsub(); else if (pong.onlineUnsub.unsubscribe) pong.onlineUnsub.unsubscribe(); }catch(e){}
       pong.onlineUnsub = null;
@@ -1095,6 +1148,7 @@
     pong.running = false;
     pong.left.y = pong.H / 2;
     pong.right.y = pong.H / 2;
+    pong.netBall = { x: pong.W / 2, y: pong.H / 2 };
     pongResetBall(1);
     pongDraw();
     pongStatus();

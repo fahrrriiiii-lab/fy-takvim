@@ -474,6 +474,8 @@
       listenTime();
       startPositions();
       listenPlayers();
+      // Yarım kalmış tabak (eski oturumdan) elinde kalmasın
+      pushMe();
       startTicker();
       resize();          // önce tahtayı ekrana oturt, sonra çizmeye başla
       startLoop();
@@ -490,6 +492,20 @@
     });
   }
 
+  // Eski kayıtlarda para alanı eksik/bozuk olabilir: eksikse başlangıç
+  // sermayesi verilir ki oyun kilitlenmesin (mağaza "Para: 0" demesin).
+  function normalizeRestaurant(rest) {
+    if (!rest || typeof rest !== "object") rest = G.newRestaurant();
+    if (!Array.isArray(rest.items)) rest.items = G.newRestaurant().items;
+    if (typeof rest.money !== "number" || !isFinite(rest.money)) rest.money = 1500;
+    if (typeof rest.day !== "number" || rest.day < 1) rest.day = 1;
+    if (typeof rest.popularity !== "number") rest.popularity = 50;
+    if (!Array.isArray(rest.unlockedFoods) || !rest.unlockedFoods.length) rest.unlockedFoods = ["hamburger", "patates", "kahve"];
+    if (!rest.menu || typeof rest.menu !== "object") rest.menu = G.defaultMenu();
+    if (!rest.w || !rest.h) { rest.w = 18; rest.h = 12; }
+    return rest;
+  }
+
   function loadRestaurant() {
     if (!db) {
       state.restaurant = G.newRestaurant();
@@ -498,7 +514,7 @@
     return db.collection("game").doc(G.RESTAURANT_ID).get().then(function (snap) {
       var d = snap.exists ? snap.data() : null;
       if (d && Array.isArray(d.items) && d.w && d.h) {
-        state.restaurant = d;
+        state.restaurant = normalizeRestaurant(d);
       } else {
         state.restaurant = G.newRestaurant();
         return saveRestaurant();
@@ -617,6 +633,23 @@
     return (lv && lv.speed) || 1;
   }
 
+  // En yakın eşya (masa/sandalye dahil): dokununca bilgi verir.
+  function nearestAny(maxTiles) {
+    var p = players[state.role];
+    var px = p.x * TILE, py = p.y * TILE;
+    var best = null, bestD = (maxTiles || 1.5) * TILE;
+    state.restaurant.items.forEach(function (it) {
+      var f = G.footprint(it);
+      var x0 = f.x * TILE, y0 = f.y * TILE;
+      var x1 = (f.x + f.w) * TILE, y1 = (f.y + f.h) * TILE;
+      var dx = Math.max(x0 - px, 0, px - x1);
+      var dy = Math.max(y0 - py, 0, py - y1);
+      var dist = Math.hypot(dx, dy);
+      if (dist < bestD) { bestD = dist; best = it; }
+    });
+    return best;
+  }
+
   // En yakın istasyon: eşyanın kapladığı dikdörtgenin KENARINA olan uzaklık
   // ölçülür (merkeze değil), böylece 2×1'lik fırının yanında durmak yeter.
   function nearestStation() {
@@ -678,9 +711,15 @@
     var st = nearestStation();
     if (!st) {
       if (near && near.state === "waitingFood") { toast("Yemeği mutfakta hazırla, sonra buraya getir."); return; }
-      // İstasyona yakın değilse yine de yemek seçtir: hazırlık menüsü açılır,
-      // oyuncu sonra doğru istasyona gider.
-      if (!p.hand) { openQuickCook(); return; }
+      if (!p.hand) {
+        var any = nearestAny(1.5);
+        if (any) {
+          var ad = G.EQUIPMENT[any.kind];
+          toast(ad ? (ad.name + " — burada bir işlem yok. Yemek için hazırlık menüsü açılıyor.") : "Hazırlık menüsü açılıyor.");
+        }
+        openQuickCook();
+        return;
+      }
       toast("Yakında kullanılabilir bir istasyon yok.");
       return;
     }
@@ -918,7 +957,7 @@
   function openShop() {
     var rest = state.restaurant;
     var box = $("shopBox");
-    box.innerHTML = "<h3>Mağaza</h3><p class='muted'>Para: " + rest.money + " ₺</p>";
+    box.innerHTML = "<h3>Mağaza</h3><p class='muted'>Para: " + Math.round(rest.money) + " ₺</p>";
     var grid = document.createElement("div");
     grid.className = "shop-grid";
     G.EQUIP_IDS.forEach(function (kind) {
@@ -1044,6 +1083,9 @@
     state.dayRunning = true;
     state.dayEndsAt = Date.now() + G.dayDurationMs(rest);
     state.stats = G.emptyStats();
+    state.myHand = null;
+    state.busyUntil = 0;
+    state.busyLabel = "";
     customers = [];
     state.dayTotal = G.customersForDay(rest);
     if (spawnTimer) clearInterval(spawnTimer);
@@ -1261,6 +1303,8 @@
     });
   }
 
+  function len0(a, b) { return Math.hypot(a, b); }
+
   function step(dt) {
     if (state.gameOver) return;
     var speed = 3.2;
@@ -1271,6 +1315,11 @@
     if (keys["arrowup"] || keys["w"]) my -= 1;
     if (keys["arrowdown"] || keys["s"]) my += 1;
     mx += joyVec.x; my += joyVec.y;
+    if (len0(mx, my) < 0.15 && walkTarget) {
+      var tx = walkTarget.x - p.x, ty = walkTarget.y - p.y;
+      var td = Math.hypot(tx, ty);
+      if (td > 0.25) { mx = tx / td; my = ty / td; }
+    }
     var len = Math.hypot(mx, my);
     if (len > 0.15) {
       mx /= len; my /= len;
@@ -1285,6 +1334,29 @@
     }
   }
 
+  /* ================= dokunarak yürü ================= */
+
+  // Canvas'a dokunulan yer oyuncunun gitmek istediği nokta olur; oyuncu
+  // oraya doğru yürür. Telefonda joystick'e ek ikinci bir yol.
+  var walkTarget = null;
+  (function setupTapWalk() {
+    var cv = $("board");
+    function toWorld(e) {
+      var t = e.changedTouches ? e.changedTouches[0] : e;
+      var r = cv.getBoundingClientRect();
+      var x = (t.clientX - r.left) / state.scale;
+      var y = (t.clientY - r.top) / state.scale;
+      return { x: x / TILE, y: y / TILE };
+    }
+    cv.addEventListener("pointerdown", function (e) {
+      if (!state.restaurant) return;
+      walkTarget = toWorld(e);
+      cv.setPointerCapture && cv.setPointerCapture(e.pointerId);
+    });
+    cv.addEventListener("pointerup", function () { walkTarget = null; });
+    cv.addEventListener("pointercancel", function () { walkTarget = null; });
+  })();
+
   /* ================= joystick ================= */
 
   var joyVec = { x: 0, y: 0 };
@@ -1297,6 +1369,7 @@
       id = t.identifier;
       var r = joy.getBoundingClientRect();
       cx = r.left + r.width / 2; cy = r.top + r.height / 2;
+      R = Math.max(28, r.width / 2);
       move(e);
     }
     function move(e) {
@@ -1364,8 +1437,8 @@
     var rest = state.restaurant;
     if (!rest) return;
     $("hudDay").textContent = rest.day;
-    $("hudMoney").textContent = (typeof rest.money === "number" ? rest.money : "—");
-    $("hudPop").textContent = (typeof rest.popularity === "number" ? rest.popularity : "—");
+    $("hudMoney").textContent = Math.round(rest.money);
+    $("hudPop").textContent = Math.round(rest.popularity);
 
     var r = G.computeSession(state.session, serverNow());
     state.remaining = r.remaining;

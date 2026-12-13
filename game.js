@@ -465,8 +465,15 @@
     gameStarted = true;
     $("ready").hidden = true;
     $("game").hidden = false;
-    syncClock().then(function () {
-      return loadRestaurant();
+    // Ekran her durumda açılsın: veri/saat istekleri yavaş kalsa ya da hata
+    // verse bile oyun boş ekranda kilitli kalmasın.
+    var boot = Promise.race([
+      syncClock().then(function () { return loadRestaurant(); }),
+      new Promise(function (res) { setTimeout(res, 6000); }),
+    ]);
+    boot.then(function () {
+      if (!state.restaurant) state.restaurant = G.newRestaurant();
+      return null;
     }).then(function () {
       listenRestaurant();
       listenTime();
@@ -480,6 +487,10 @@
       updateHud();
       updateHand();
       toast("Restoran açıldı. İyi mesailer!");
+    }).catch(function () {
+      // bir şey ters gittiyse en azından oyun açılsın
+      if (!state.restaurant) state.restaurant = G.newRestaurant();
+      try { resize(); startLoop(); startDay(); } catch (e) {}
     });
   }
 
@@ -489,8 +500,9 @@
       return Promise.resolve();
     }
     return db.collection("game").doc(G.RESTAURANT_ID).get().then(function (snap) {
-      if (snap.exists && snap.data() && snap.data().items) {
-        state.restaurant = snap.data();
+      var d = snap.exists ? snap.data() : null;
+      if (d && Array.isArray(d.items) && d.w && d.h) {
+        state.restaurant = d;
       } else {
         state.restaurant = G.newRestaurant();
         return saveRestaurant();

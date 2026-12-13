@@ -170,6 +170,7 @@
     state.solo = true;
     renderReady();
     checkOrientation();
+    startOrientationFallback();
     window.addEventListener("orientationchange", checkOrientation);
     window.addEventListener("resize", checkOrientation);
   }
@@ -357,8 +358,21 @@
     renderReady();
     // iki oyuncu da burada: yatay olan hazır
     checkOrientation();
+    startOrientationFallback();
     window.addEventListener("orientationchange", checkOrientation);
     window.addEventListener("resize", checkOrientation);
+  }
+
+  // Telefon dikey kaldıysa 12 saniye sonra yine de devam et: oyunda kilitli
+  // kalmak, yatay uyarısını kaçırmaktan daha kötü.
+  function startOrientationFallback() {
+    if (state.orientationFallback) return;
+    every(function () {
+      if (state.myOrientationReady) return;
+      state.orientationFallback = true;
+      checkOrientation();
+      toast("Ekran yatay değil — yine de başlıyoruz. En iyi görüntü için telefonu yatay çevir.");
+    }, 12000);
   }
 
   // Gerçek telefonlarda oyun yatayda oynanır. Ancak bir telefonda değilsek
@@ -376,7 +390,10 @@
 
   function isLandscape() {
     if (!isPhone()) return true;              // masaüstü: döndürme gerekmez
-    return window.innerWidth >= window.innerHeight * 0.98;
+    // Telefonda: yatay (veya neredeyse kare) ekran. Ekranı çeviremiyorsa
+    // (tarayıcı kilitli) 12 saniye sonra yine de başlarız — kilitli kalmasın.
+    if (window.innerWidth >= window.innerHeight * 0.98) return true;
+    return !!state.orientationFallback;
   }
 
   function checkOrientation() {
@@ -454,8 +471,10 @@
       listenRestaurant();
       listenPlayers();
       listenTime();
+      listenPlayers();
       startPositions();
       startTicker();
+      resize();          // önce tahtayı ekrana oturt, sonra çizmeye başla
       startLoop();
       startDay();
       every(updateHud, 500);

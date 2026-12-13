@@ -105,6 +105,14 @@
     startLobbyTimer();
     ensureNotificationToken();
     // Karşı taraf yoksa çağrıyı tetikle (gerçek cihaz bildirimi Actions ile gider)
+    // Karşı taraf gelene kadar belirli aralıklarla çağrı iste (spam değil:
+    // CALL_COOLDOWN sınırı var, en fazla 4 kez).
+    var tries = 0;
+    var retry = setInterval(function () {
+      tries++;
+      if (state.otherReady || tries > 4) { clearInterval(retry); return; }
+      requestGameCall();
+    }, 45000);
     requestGameCall();
   }
 

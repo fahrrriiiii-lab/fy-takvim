@@ -263,17 +263,19 @@
   /* ================= bildirim ================= */
 
   function ensureNotificationToken() {
-    if (!db || !("Notification" in window)) return;
-    if (Notification.permission === "default") return; // kullanıcı düğmeye basınca istenir
-    if (Notification.permission !== "granted") return;
-    registerToken();
+    try {
+      if (!db || typeof Notification === "undefined") return;
+      if (Notification.permission === "default") return; // düğmeye basınca istenir
+      if (Notification.permission !== "granted") return;
+      registerToken();
+    } catch (e) { /* bildirim desteklenmiyorsa oyunu engelleme */ }
   }
 
   // Cihaz belirteci günlükteki tokens/{rol} belgesinin İÇİNDEKİ gameToken
   // alanına yazılır. Böylece günlüğün kendi bildirim belirteci ezilmez;
   // oyun çağrısı bu alanı kullanır (scripts/game-push.js).
   function registerToken() {
-    if (!db || !("serviceWorker" in navigator) || !("Notification" in window)) return;
+    if (!db || typeof Notification === "undefined" || !navigator.serviceWorker) return;
     navigator.serviceWorker.register("firebase-messaging-sw.js").then(function (reg) {
       return navigator.serviceWorker.ready.then(function () {
         messaging = firebase.messaging();
@@ -290,7 +292,7 @@
   }
 
   $("notifyBtn").addEventListener("click", function () {
-    if (!("Notification" in window)) { toast("Bu tarayıcı bildirim desteklemiyor."); return; }
+    if (typeof Notification === "undefined") { toast("Bu tarayıcı bildirim desteklemiyor."); return; }
     Notification.requestPermission().then(function (p) {
       if (p === "granted") { registerToken(); toast("Bildirimler açıldı."); }
       else toast("Bildirim izni verilmedi — yalnızca site içinde haber verebiliriz.");
@@ -442,7 +444,7 @@
       startTicker();
       startLoop();
       startDay();
-      setInterval(updateHud, 500);
+      every(updateHud, 500);
       updateHud();
       updateHand();
       toast("Restoran açıldı. İyi mesailer!");
@@ -982,6 +984,8 @@
 
   function startDay() {
     var rest = state.restaurant;
+    // zaten açık bir gün varsa ikinci kez başlatma (çift müşteri üretmesin)
+    if (dayRunning) return;
     dayRunning = true;
     dayStart = Date.now();
     dayEnd = dayStart + G.dayDurationMs(rest);

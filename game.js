@@ -1376,8 +1376,8 @@
       canvas.height = Math.ceil(vh);
       canvas.style.height = canvas.height + "px";
     }
-    // Ölçek: küçült ama 1.4'ten fazla büyütme (pikseller dağılmasın).
-    camScale = Math.min(vw / canvas.width, vh / canvas.height, 1.4);
+    // Ölçek: tuval zaten ekran boyutunda olduğu için 1 (gerekirse küçült).
+    camScale = Math.min(1, vw / canvas.width, vh / canvas.height);
     var tx = Math.max(0, (vw - canvas.width * camScale) / 2);
     var ty = Math.max(0, (vh - canvas.height * camScale) / 2);
     world.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + camScale + ")";

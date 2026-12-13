@@ -771,6 +771,12 @@
       return;
     }
 
+    // Tabak hazırsa: müşteriye götür (istasyon arama).
+    if (p.hand && p.hand.plated) {
+      toast("Tabak hazır — bir masadaki müşteriye götür (Etkileşim).");
+      return;
+    }
+
     // Elinde tabak varsa: sıradaki adımın istasyonu (yakında olmasa bile).
     if (p.hand && G.RECIPES[p.hand.food]) {
       var rcp = G.RECIPES[p.hand.food];
@@ -788,7 +794,7 @@
             toast(stp + " için " + stationLabel(needKind) + " — oraya geçtin, tekrar Etkileşim.");
             return;
           }
-          toast(stp + " için " + stationLabel(needKind) + " gerekiyor (mağazadan alabilirsin).");
+          toast("Bu adım için gereken istasyon yok — mağazadan alabilirsin.");
           return;
         }
       }
@@ -852,7 +858,7 @@
           pushMe();
           toast(step + " için " + stationLabel(need) + " — oraya geçtin, tekrar Etkileşim.");
         } else {
-          toast(step + " için " + stationLabel(need) + " gerekiyor (mağazadan alabilirsin).");
+          toast("Bu adım için gereken istasyon yok — mağazadan alabilirsin.");
         }
         return;
       }
@@ -1709,13 +1715,28 @@
       var dt = lastT ? Math.min(0.1, (t - lastT) / 1000) : 0;
       lastT = t;
       try { step(dt); } catch (e) {}
-      try { draw(); } catch (e) { if (!drawErrorLogged) { drawErrorLogged = true; console.error("çizim hatası", e); } }
+      try { draw(); } catch (e) {
+        if (!drawErrorLogged) {
+          drawErrorLogged = true;
+          console.error("çizim hatası", e);
+          // Hata görünür olsun: sessizce boş tahta kalmasın.
+          if (window.__drawError) window.__drawError(e && e.message);
+        }
+      }
     }
     requestAnimationFrame(frame);
     // Emniyet: kare döngüsü bir sebeple durursa saniyede bir yeniden çiz.
     every(function () { try { draw(); } catch (e) {} }, 1000);
   }
   var drawErrorLogged = false;
+  window.__drawError = function (msg) {
+    try {
+      var d = document.createElement("div");
+      d.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:99;background:#7a1f1f;color:#fff;font:12px monospace;padding:6px 8px;border-radius:6px;max-width:60vw";
+      d.textContent = "Çizim hatası: " + msg;
+      document.body.appendChild(d);
+    } catch (e) {}
+  };
 
   function len0(a, b) { return Math.hypot(a, b); }
 

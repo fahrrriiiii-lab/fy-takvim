@@ -164,15 +164,10 @@
   // havuzdan düşer; ikiniz toplam 90 dakika.
   function startSolo() {
     if (state.otherReady) { toast(G.NAMES[state.otherRole] + " geldi — birlikte oynayın."); return; }
-    $("lobby").hidden = true;
-    $("ready").hidden = false;
-    state.myOrientationReady = false;
     state.solo = true;
-    renderReady();
-    checkOrientation();
-    startOrientationFallback();
-    window.addEventListener("orientationchange", checkOrientation);
-    window.addEventListener("resize", checkOrientation);
+    state.myOrientationReady = true;
+    // Tek başına oynarken kimseyi beklemiyoruz: doğrudan başla.
+    startGame();
   }
 
   function joinPresence() {
@@ -356,29 +351,18 @@
     $("lobby").hidden = true;
     $("ready").hidden = false;
     renderReady();
-    // iki oyuncu da burada: yatay olan hazır
+    // İki oyuncu da burada: ikisi de hazır olduğunda (ya da "Yine de başla"
+    // ile) restoran açılır.
     checkOrientation();
-    startOrientationFallback();
-    window.addEventListener("orientationchange", checkOrientation);
-    window.addEventListener("resize", checkOrientation);
+    window.addEventListener("orientationchange", renderReady);
+    window.addEventListener("resize", renderReady);
   }
 
-  // Telefon dikey kaldıysa 12 saniye sonra yine de devam et: oyunda kilitli
-  // kalmak, yatay uyarısını kaçırmaktan daha kötü.
-  function startOrientationFallback() {
-    if (state.orientationFallback) return;
-    state.orientationFallback = true;
-    setTimeout(function () {
-      if (state.myOrientationReady) return;
-      state.orientationReadyByFallback = true;
-      checkOrientation();
-      toast("Ekran yatay değil — yine de başlıyoruz. En iyi görüntü için telefonu yatay çevir.");
-    }, 6000);
-  }
 
-  // Gerçek telefonlarda oyun yatayda oynanır. Ancak bir telefonda değilsek
-  // (bilgisayar/tarayıcı penceresi) döndürmeyi şart koşmak oyunu kilitlemesin:
-  // masaüstünde ekran ne olursa olsun devam edilir.
+
+  // Oyun yatayda en iyi görünür ve hazırlık ekranında yatay çevirme
+  // istenir; ama ekran yönü oyunu ASLA kilitlemez: dikey ekranda da başlar,
+  // sadece "yatay çevir" uyarısı gösterilir.
   function isPhone() {
     try {
       var ua = navigator.userAgent || "";
@@ -390,25 +374,18 @@
   }
 
   function isLandscape() {
-    if (!isPhone()) return true;              // masaüstü: döndürme gerekmez
-    // Telefonda: yatay (veya neredeyse kare) ekran. Ekranı çeviremiyorsa
-    // (tarayıcı kilitli) 12 saniye sonra yine de başlarız — kilitli kalmasın.
-    if (window.innerWidth >= window.innerHeight * 0.98) return true;
-    return !!state.orientationReadyByFallback;
+    return true;
   }
 
   function checkOrientation() {
-    var land = isLandscape();
-    if (land && !state.myOrientationReady) {
+    // Ekran yönü oyunu kilitlemez; hazır olma yalnızca "sayfa açık ve oyunda"
+    // demektir. Hazırlık ekranı yatay çevirmeyi önerir.
+    if (!state.myOrientationReady) {
       state.myOrientationReady = true;
       if (db) setReadyFlag(state.role, true);
       renderReady();
-      checkBothReady();
-    } else if (!land && state.myOrientationReady) {
-      state.myOrientationReady = false;
-      if (db) setReadyFlag(state.role, false);
-      renderReady();
     }
+    checkBothReady();
   }
 
   function setReadyFlag(role, val) {
@@ -422,29 +399,29 @@
 
   function checkBothReady() {
     if ($("ready").hidden || !state.myOrientationReady) return;
-    // tek başına modda ikinci oyuncuyu beklemiyoruz
     if (state.solo || state.otherReady) startGame();
   }
 
   // Hazırlık ekranındaki "yine de başla": dikey ekranda bile oyuna girilir.
   var forceBtn = document.getElementById("forceStart");
   if (forceBtn) forceBtn.addEventListener("click", function () {
-    state.orientationReadyByFallback = true;
-    checkOrientation();
+    // Ekran yönü ne olursa olsun oyunu aç.
+    state.myOrientationReady = true;
+    startGame();
   });
 
   function renderReady() {
-    $("phoneIcon").hidden = state.myOrientationReady;
-    $("readyTitle").textContent = state.myOrientationReady ? "Hazırsın" : "Telefonu yatay çevir";
-    $("readyText").textContent = state.myOrientationReady
+    var land = isPhone() && window.innerWidth >= window.innerHeight * 0.98;
+    $("phoneIcon").hidden = land;
+    $("readyTitle").textContent = land ? "Hazırsın" : "Telefonu yatay çevir";
+    $("readyText").textContent = land
       ? (state.solo ? "Restoran açılıyor…"
         : state.otherReady ? G.NAMES[state.otherRole] + " de hazır olunca restoran açılacak."
         : G.NAMES[state.otherRole] + " bekleniyor…")
-      : (state.solo ? "Oyun yatay ekranda oynanıyor. Yatay çevirdiğinde restoran açılacak."
-        : "Oyun yatay ekranda oynanıyor. İkiniz de yatay çevirdiğinizde restoran otomatik açılacak.");
+      : "Oyun yatay ekranda en iyi görünüyor. Yatay çevirince otomatik devam eder — ya da \"Yine de başla\" ile şimdi gir.";
     var box = $("readyPlayers");
     box.innerHTML = "";
-    [{ r: state.role, ok: state.myOrientationReady }, { r: state.otherRole, ok: state.otherReady }].forEach(function (p) {
+    [{ r: state.role, ok: true }, { r: state.otherRole, ok: state.otherReady }].forEach(function (p) {
       var el = document.createElement("div");
       el.className = "player " + (p.ok ? "here" : "waiting");
       el.innerHTML = '<span class="dot"></span><span class="nm">' + G.NAMES[p.r] + "</span>" +

@@ -1178,6 +1178,7 @@
       ["Ayrılan müşteri", report.left],
       ["Popülerlik", report.popularity + " (" + (report.popDelta >= 0 ? "+" : "") + report.popDelta + ")"],
     ];
+    if (report.support) rows.push(["Destek sermayesi", "+" + report.support + " ₺"]);
     box.innerHTML = "<h3>Gün sonu raporu</h3><p class='muted'>Gün " + report.day + " tamamlandı.</p>";
     var wrap = document.createElement("div");
     wrap.className = "report-rows";
@@ -1241,10 +1242,19 @@
     return Date.now() >= state.dayEndsAt;
   }
 
+  // Para bittiyse oyun kilitlenmesin: yeni güne küçük bir destek sermayesi.
+  var SUPPORT_MONEY = 400;
+
   function endDay() {
     state.dayRunning = false;
     if (spawnTimer) { clearInterval(spawnTimer); spawnTimer = null; }
     var report = G.closeDay(state.restaurant, state.stats);
+    // İflas koruması: kasada 100 ₺'den az kaldıysa yeni güne destek.
+    if (state.restaurant.money < 100) {
+      state.restaurant.money += SUPPORT_MONEY;
+      report.support = SUPPORT_MONEY;
+      toast("Kasa boştu — yeni güne " + SUPPORT_MONEY + " ₺ destek sermayesi eklendi.");
+    }
     saveRestaurant(true);
     updateHud();
     showReport(report);

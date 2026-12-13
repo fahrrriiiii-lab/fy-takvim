@@ -1166,32 +1166,16 @@
     });
   }
 
-  /* ---------------- decrypted-text heading reveal ---------------- */
-  var DECRYPT_CHARS = "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ0123456789";
-  var reducedMotionMQ = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  /* ---------------- text headings: no reveal animation ---------------- */
 
+  // No "glitch" reveal: this used to scramble each letter into a random one
+  // and settle on the text, which made the day counter unreadable for the
+  // first second. The text now appears at once; the function stays so every
+  // existing call keeps working.
   function decryptText(el, finalText, duration){
     if (!el) return;
-    if (reducedMotionMQ && reducedMotionMQ.matches){ el.textContent = finalText; return; }
-    duration = duration || 600;
-    var len = finalText.length;
-    var start = null;
-    if (el._decryptRaf){ cancelAnimationFrame(el._decryptRaf); }
-    function frame(ts){
-      if (start === null) start = ts;
-      var progress = Math.min(1, (ts - start) / duration);
-      var revealCount = Math.floor(progress * len);
-      var out = "";
-      for (var i=0;i<len;i++){
-        var ch = finalText[i];
-        if (ch === " " || ch === "'" || ch === "’" || i < revealCount){ out += ch; }
-        else { out += DECRYPT_CHARS[Math.floor(Math.random()*DECRYPT_CHARS.length)]; }
-      }
-      el.textContent = out;
-      if (progress < 1){ el._decryptRaf = requestAnimationFrame(frame); }
-      else { el.textContent = finalText; el._decryptRaf = null; }
-    }
-    el._decryptRaf = requestAnimationFrame(frame);
+    if (el._decryptRaf){ cancelAnimationFrame(el._decryptRaf); el._decryptRaf = null; }
+    el.textContent = finalText;
   }
 
   /* ---------------- specular buttons: pointer-following highlight ---------------- */

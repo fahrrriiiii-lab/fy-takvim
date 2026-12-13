@@ -1298,10 +1298,10 @@
   // Izgara düz değil, izometrik (2:1) yansıtılır; eşyaların yüksekliği var,
   // duvarlar ve gölgeler hacim verir. Mantık katmanı hâlâ kare ızgarada.
 
-  var ISO_X = 1, ISO_Y = 0.5;       // izometrik oran
-  var WALL_H = 26;                  // duvar yüksekliği (px)
-  var H_ITEM = 16;                  // eşya yüksekliği (px)
-  var H_TABLE = 11, H_CHAIR = 8, H_DECOR = 6;
+  var ISO_X = 1.15, ISO_Y = 0.58;   // izometrik oran (2:1'e yakın)
+  var WALL_H = 34;                  // duvar yüksekliği (px)
+  var H_ITEM = 22;                  // eşya yüksekliği (px)
+  var H_TABLE = 15, H_CHAIR = 11, H_DECOR = 8;
 
   function isoPoint(tx, ty) {
     return { x: (tx - ty) * ISO_X * TILE, y: (tx + ty) * ISO_Y * TILE };
@@ -1428,7 +1428,7 @@
       for (var x = 0; x < rest.w; x++) {
         tilePath(x, y, 0);
         var inner = !(x === 0 || y === 0 || x === rest.w - 1 || y === rest.h - 1);
-        ctx.fillStyle = inner ? ((x + y) % 2 ? "#2c2632" : "#342d3a") : "#221d26";
+        ctx.fillStyle = inner ? ((x + y) % 2 ? "#3a3340" : "#463d4b") : "#2a2430";
         ctx.fill();
         ctx.strokeStyle = "rgba(0,0,0,.14)";
         ctx.lineWidth = 1;
@@ -1437,8 +1437,8 @@
     }
 
     // duvarlar: arkadaki iki kenar
-    for (var i = 0; i < rest.w; i++) isoBox(i, 0, 1, 1, WALL_H, "#3b3444", "#2b2532", "#251f2c");
-    for (var j = 0; j < rest.h; j++) isoBox(rest.w - 1, j, 1, 1, WALL_H, "#3b3444", "#2b2532", "#251f2c");
+    for (var i = 0; i < rest.w; i++) isoBox(i, 0, 1, 1, WALL_H, "#544a5f", "#3b3444", "#312b39");
+    for (var j = 0; j < rest.h; j++) isoBox(rest.w - 1, j, 1, 1, WALL_H, "#544a5f", "#3b3444", "#312b39");
 
     // çizim sırası: uzaktan yakına
     var drawn = [];
@@ -1726,9 +1726,9 @@
       var r = cv.getBoundingClientRect();
       var sx = (t.clientX - r.left) / state.scale - state.originX;
       var sy = (t.clientY - r.top) / state.scale - state.originY;
-      // x = (tx - ty) * TILE  ,  y = (tx + ty) * 0.5 * TILE
-      var a = sx / TILE;              // tx - ty
-      var b = sy / (0.5 * TILE);      // tx + ty
+      // x = (tx - ty) * ISO_X * TILE ,  y = (tx + ty) * ISO_Y * TILE
+      var a = sx / (ISO_X * TILE);    // tx - ty
+      var b = sy / (ISO_Y * TILE);    // tx + ty
       var tx = (a + b) / 2;
       var ty = (b - a) / 2;
       return { x: tx, y: ty };

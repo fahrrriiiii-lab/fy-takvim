@@ -87,6 +87,49 @@
   #pongCanvas{display:block;width:100%;height:auto;touch-action:none}
   .pong-hint{text-align:center;color:var(--muted);font-size:.78rem;margin-top:10px}
 
+  /* ---- şifre kapısı ---- */
+  #gate{max-width:380px;margin:8vh auto 0;text-align:center}
+  #gate .brandbig{font-family:Georgia,serif;font-size:2rem;letter-spacing:.02em}
+  #gate .sub{color:var(--muted);font-size:.85rem;margin:.5rem 0 1.6rem}
+  .pw{
+    width:100%;padding:.8rem .9rem;border:1px solid var(--line);border-radius:12px;
+    background:#101014;color:var(--fg);font:inherit;font-size:.95rem;outline:none;
+  }
+  .pw:focus{border-color:var(--accent)}
+  .err{color:#e0776b;font-size:.8rem;min-height:1.1rem;margin:.55rem 0 0}
+  .gate-btn{
+    width:100%;margin-top:.8rem;padding:.8rem 1rem;border:none;border-radius:12px;
+    background:var(--accent);color:#1a1210;font:inherit;font-weight:600;font-size:.92rem;cursor:pointer;
+  }
+  .gate-btn:hover{opacity:.93}
+
+  /* ---- bekleme odası ---- */
+  .lobby-card{
+    border:1px solid var(--line);border-radius:16px;background:var(--card);
+    padding:18px;margin-top:18px;
+  }
+  .lobby-card h2{font-size:1.15rem;margin-bottom:.35rem}
+  .lobby-card .muted{color:var(--muted);font-size:.83rem;line-height:1.5}
+  .plist{display:grid;gap:10px;margin-top:16px}
+  .prow{
+    display:flex;align-items:center;gap:12px;border:1px solid var(--line);
+    border-radius:12px;padding:.7rem .85rem;font-size:.9rem;
+  }
+  .dot{width:9px;height:9px;border-radius:50%;background:#4a4750;flex:none}
+  .dot.on{background:#63cb86;box-shadow:0 0 0 4px rgba(99,203,134,.14)}
+  .prow .nm{flex:1}
+  .prow .st{color:var(--muted);font-size:.78rem}
+  .spin{
+    width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.12);
+    border-top-color:var(--accent);animation:sp .9s linear infinite;margin:18px auto 0;
+  }
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .rot-warn{
+    margin-top:14px;border:1px solid rgba(242,194,95,.35);background:rgba(242,194,95,.08);
+    color:#f2c25f;border-radius:12px;padding:.7rem .85rem;font-size:.82rem;line-height:1.45;
+  }
+  .rot-warn.hide{display:none}
+
   .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
   .btn{
     border:1px solid var(--line);border-radius:12px;padding:.62rem 1rem;background:transparent;
@@ -97,6 +140,20 @@
   .btn.primary:hover{opacity:.92;color:#1a1210}
 </style>
 </head>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+  // Günlük sitesiyle aynı Firebase projesi (canlı eşleşme için).
+  var FY_FIREBASE_CONFIG = {
+    apiKey: "AIzaSyCHDipDpMkfP85h-PsKudDFeEd3EjeXud4",
+    authDomain: "fy-takvim.firebaseapp.com",
+    projectId: "fy-takvim",
+    storageBucket: "fy-takvim.firebasestorage.app",
+    messagingSenderId: "705191354081",
+    appId: "1:705191354081:web:7b1d61dc32f66fd48161a0"
+  };
+</script>
+
 <body>
 <div class="wrap">
   <div class="bar">
@@ -104,11 +161,49 @@
     <a class="back" href="index.html">← Günlüğe dön</a>
   </div>
 
+  <!-- ============ ŞİFRE KAPISI ============ -->
+  <div id="gate">
+    <div class="brandbig">fy.</div>
+    <p class="sub">Oyunlar için şifreni gir</p>
+    <input class="pw" id="pwInput" type="password" inputmode="text" autocomplete="current-password"
+           autocapitalize="off" spellcheck="false" placeholder="Şifre">
+    <p class="err" id="pwErr" role="status" aria-live="polite"></p>
+    <button class="gate-btn" id="pwGo" type="button">Gir</button>
+  </div>
+
+  <!-- ============ BEKLEME ODASI ============ -->
+  <div id="lobby" style="display:none">
+    <div class="head">
+      <h1>Oyun odası</h1>
+      <p>İkiniz de hazır olduğunuzda oyunlar açılacak.</p>
+    </div>
+
+    <div class="lobby-card">
+      <h2 id="lobbyWho">Hoş geldin</h2>
+      <p class="muted" id="lobbyMsg">Diğer oyuncu bekleniyor…</p>
+      <div class="plist" id="lobbyPlayers"></div>
+      <div class="spin" id="lobbySpin"></div>
+      <div class="rot-warn hide" id="rotWarn">Telefonunu yatay çevir — oyunlar yatay ekranda daha rahat oynanıyor.</div>
+      <div class="btns" style="margin-top:18px">
+        <button class="btn primary" id="modeOnline" type="button">Online · Yağmur'la</button>
+        <button class="btn" id="modeSame" type="button">Aynı cihazda</button>
+      </div>
+      <div class="btns">
+        <button class="btn primary" id="lobbyGo" type="button">Oyunlara geç</button>
+        <button class="btn" id="lobbySolo" type="button">Tek başıma oynayayım</button>
+        <button class="btn" id="lobbyLeave" type="button">Çık</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ============ OYUN LİSTESİ ============ -->
-  <div id="list">
+  <div id="list" style="display:none">
     <div class="head">
       <h1>Oyunlar</h1>
-      <p>İkimiz için iki küçük oyun. Birini seç.</p>
+      <p id="listWho">İkimiz için iki küçük oyun. Birini seç.</p>
+      <div class="btns" style="margin-top:12px">
+        <button class="btn" id="backLobby" type="button">← Odaya dön</button>
+      </div>
     </div>
 
     <div class="games">
@@ -182,20 +277,185 @@
   var $ = function(id){ return document.getElementById(id); };
 
   /* ================= ekran değiştirme ================= */
-  var screens = { list: $("list"), xox: document.querySelector('[data-screen="xox"]'), pong: document.querySelector('[data-screen="pong"]') };
+  var screens = {
+    gate: $("gate"),
+    lobby: $("lobby"),
+    list: $("list"),
+    xox: document.querySelector('[data-screen="xox"]'),
+    pong: document.querySelector('[data-screen="pong"]')
+  };
 
   function show(name){
     Object.keys(screens).forEach(function(k){
       var el = screens[k];
       if (!el) return;
-      var on = (k === name);
-      el.style.display = on ? (k === "list" ? "block" : "block") : "none";
+      el.style.display = (k === name) ? "block" : "none";
     });
+    if (name === "list") updateListWho();
     if (name === "xox") xoxEnter();
     if (name === "pong") pongEnter();
-    if (name === "list") pongLeave();
+    if (name !== "pong") pongLeave();
+    if (name !== "lobby") stopLobby();
     try{ window.scrollTo(0, 0); }catch(e){}
   }
+
+  /* ================= giriş + canlı eşleşme ================= */
+  var PASSWORDS = { "fahri728": "fahri", "yagmur728": "yagmur", "yağmur728": "yagmur" };
+  var NAMES = { fahri: "Fahri", yagmur: "Yağmur" };
+  var me = null;              // "fahri" | "yagmur"
+  var db = null, roomRef = null, roomUnsub = null, lobbyTimer = 0;
+  var room = { fahri: null, yagmur: null };   // her oyuncunun son görülme zamanı (ms)
+  var playMode = "online";                    // "online" | "same"
+  var PRESENCE_MS = 15000;    // 15 sn içinde yazan "odada" sayılır
+
+  try{
+    if (window.firebase && FY_FIREBASE_CONFIG){
+      if (!firebase.apps || !firebase.apps.length) firebase.initializeApp(FY_FIREBASE_CONFIG);
+      db = firebase.firestore();
+    }
+  }catch(e){ db = null; }
+
+  function other(role){ return role === "fahri" ? "yagmur" : "fahri"; }
+
+  function roomDoc(){
+    return db.collection("game").doc("room");
+  }
+
+  function heartbeat(){
+    if (!db || !me) return;
+    var data = {};
+    data[me] = Date.now();
+    try{
+      var p = roomDoc().set(data, { merge: true });
+      if (p && p.catch) p.catch(function(){});
+    }catch(e){}
+  }
+
+  function listenRoom(){
+    if (!db || !me) return;
+    try{
+      roomUnsub = roomDoc().onSnapshot(function(snap){
+        var d = snap && snap.exists ? snap.data() : {};
+        room.fahri = d.fahri || null;
+        room.yagmur = d.yagmur || null;
+        renderLobby();
+      }, function(){ renderLobby(); });
+    }catch(e){}
+  }
+
+  function stopLobby(){
+    if (lobbyTimer){ clearInterval(lobbyTimer); lobbyTimer = 0; }
+    if (roomUnsub){ try{ roomUnsub(); }catch(e){} roomUnsub = null; }
+  }
+
+  function isHere(role){
+    return !!(room[role] && (Date.now() - room[role]) < PRESENCE_MS);
+  }
+
+  function renderLobby(){
+    var box = $("lobbyPlayers");
+    if (!box) return;
+    if (box.replaceChildren) box.replaceChildren(); else { box.innerHTML = ""; }
+    ["fahri", "yagmur"].forEach(function(r){
+      var row = document.createElement("div");
+      row.className = "prow";
+      var dot = document.createElement("span");
+      dot.className = "dot" + (isHere(r) ? " on" : "");
+      var nm = document.createElement("span");
+      nm.className = "nm";
+      nm.textContent = NAMES[r] + (r === me ? " (sen)" : "");
+      var st = document.createElement("span");
+      st.className = "st";
+      st.textContent = isHere(r) ? (r === me ? "odada" : "odada · hazır") : "bekleniyor…";
+      row.appendChild(dot); row.appendChild(nm); row.appendChild(st);
+      box.appendChild(row);
+    });
+
+    var o = other(me);
+    var both = isHere(me) && isHere(o);
+    var msg = $("lobbyMsg");
+    if (playMode === "same"){
+      msg.textContent = "Aynı cihazda oynayacaksınız — sırayla ya da iki parmakla. Yağmur'un girmesi gerekmiyor.";
+      both = true;
+    } else if (both){
+      msg.innerHTML = "<b>" + NAMES[o] + "</b> da odada! Hazırsınız.";
+    } else {
+      msg.textContent = NAMES[o] + " bekleniyor… O da şifresiyle girince burada görünecek.";
+    }
+    $("modeOnline").className = "btn" + (playMode === "online" ? " primary" : "");
+    $("modeSame").className = "btn" + (playMode === "same" ? " primary" : "");
+    $("lobbySpin").style.display = both ? "none" : "block";
+    $("lobbyWho").textContent = NAMES[me] + " olarak girdin";
+  }
+
+  function checkRotation(){
+    var portrait = window.innerHeight > window.innerWidth;
+    var w = $("rotWarn");
+    if (w) w.className = "rot-warn" + (portrait ? "" : " hide");
+  }
+  window.addEventListener("resize", checkRotation);
+
+  function enterLobby(role){
+    me = role;
+    show("lobby");
+    checkRotation();
+    renderLobby();
+    if (!db){
+      $("lobbyMsg").textContent = "Bağlantı kurulamadı — tek başına oynayabilirsin.";
+      return;
+    }
+    heartbeat();
+    listenRoom();
+    lobbyTimer = setInterval(function(){ heartbeat(); renderLobby(); }, 5000);
+  }
+
+  function tryPassword(){
+    var val = ($("pwInput").value || "").trim();
+    var role = PASSWORDS[val];
+    if (role){
+      $("pwErr").textContent = "";
+      enterLobby(role);
+    } else {
+      $("pwErr").textContent = "Şifre yanlış, tekrar dene.";
+      $("pwInput").value = "";
+      $("pwInput").focus();
+    }
+  }
+
+  $("pwGo").addEventListener("click", tryPassword);
+  $("pwInput").addEventListener("keydown", function(e){ if (e.key === "Enter") tryPassword(); });
+  $("backLobby").addEventListener("click", function(){
+    if (me) { show("lobby"); }
+    else { show("gate"); }
+  });
+  $("modeOnline").addEventListener("click", function(){ playMode = "online"; renderLobby(); });
+  $("modeSame").addEventListener("click", function(){ playMode = "same"; renderLobby(); });
+  $("lobbyGo").addEventListener("click", function(){ applyMode(); show("list"); });
+  $("lobbySolo").addEventListener("click", function(){ playMode = "same"; applyMode(); show("list"); });
+
+  function updateListWho(){
+    var el = $("listWho");
+    if (!el) return;
+    var who = me ? NAMES[me] : "Misafir";
+    var how = playMode === "same" ? "aynı cihazda" : "online";
+    el.textContent = who + " · " + how + " · bir oyun seç";
+  }
+
+  function applyMode(){
+    // Aynı cihazda: iki raket de parmakla. Online: sağ raket bilgisayarda (şimdilik).
+    pong.mode = playMode === "same" ? "two" : "ai";
+    var pm = $("pongMode");
+    if (pm) pm.textContent = "Rakip: " + (pong.mode === "ai" ? "Bilgisayar" : "İki kişi");
+    XOX.mode = playMode === "same" ? "two" : "ai";
+    var xm = $("xoxMode");
+    if (xm) xm.textContent = "Rakip: " + (XOX.mode === "ai" ? "Bilgisayar" : "İki kişi");
+  }
+  $("lobbyLeave").addEventListener("click", function(){
+    stopLobby();
+    me = null;
+    $("pwInput").value = "";
+    show("gate");
+  });
 
   Array.prototype.forEach.call(document.querySelectorAll(".gcard"), function(c){
     c.addEventListener("click", function(){ show(c.getAttribute("data-game")); });
@@ -544,8 +804,8 @@
   });
 
   /* ================= başlangıç ================= */
-  show("list");
-  window.FY_GAMES = { show: show, xox: XOX, pong: pong };
+  show("gate");
+  window.FY_GAMES = { show: show, xox: XOX, pong: pong, enterLobby: enterLobby };
 })();
 </script>
 </body>

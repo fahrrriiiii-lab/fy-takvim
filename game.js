@@ -355,6 +355,8 @@
 
   function goReady() {
     $("lobby").hidden = true;
+    $("lobby").style.display = "none";
+    document.body.classList.add("in-game");
     $("ready").hidden = false;
     renderReady();
     // İki oyuncu da burada: ikisi de hazır olduğunda (ya da "Yine de başla"
@@ -450,6 +452,14 @@
   var gameStarted = false;
 
   function startGame() {
+    // Katmanlar: yalnızca oyun görünsün (bekleme odası arkada kalmasın).
+    $("lobby").hidden = true;
+    $("lobby").style.display = "none";
+    $("ready").hidden = true;
+    $("ready").style.display = "none";
+    $("game").hidden = false;
+    $("game").style.display = "";
+    document.body.classList.add("in-game");
     // Yeni oturum: yarım kalmış tabak ve iş yok sayılır.
     state.myHand = null;
     state.busyUntil = 0;
@@ -529,9 +539,21 @@
     if (!db || !state.restaurant) return Promise.resolve();
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
     var doSave = function () {
-      state.restaurant.savedAt = serverNow();
+      var rest = normalizeRestaurant(state.restaurant);
+      rest.savedAt = serverNow();
       state.lastSavedAt = Date.now();
-      return db.collection("game").doc(G.RESTAURANT_ID).set(state.restaurant, { merge: false });
+      // Yalnızca dolu alanlar yazılır: eksik bir belge kaydı ezmesin.
+      var doc = {
+        w: rest.w, h: rest.h,
+        items: rest.items,
+        money: rest.money,
+        day: rest.day,
+        popularity: rest.popularity,
+        unlockedFoods: rest.unlockedFoods,
+        menu: rest.menu,
+        savedAt: rest.savedAt,
+      };
+      return db.collection("game").doc(G.RESTAURANT_ID).set(doc, { merge: true });
     };
     if (immediate) return doSave();
     saveTimer = setTimeout(doSave, 800);
@@ -724,6 +746,19 @@
       return;
     }
 
+    // eli boş: bu istasyonda bitmiş tabak varsa onu al
+    if (!p.hand) {
+      var donePlate = stationState(st).slots.filter(function (sl) { return sl.done; })[0];
+      if (donePlate) {
+        stationState(st).slots = stationState(st).slots.filter(function (sl) { return sl !== donePlate; });
+        state.myHand = donePlate.hand;
+        p.hand = state.myHand;
+        pushMe(); updateHand();
+        toast(G.RECIPES[state.myHand.food].name + " elinde.");
+        return;
+      }
+    }
+
     if (p.hand) {
       // elinde tabak var: bu istasyonda sıradaki adımı yap
       var recipe = G.RECIPES[p.hand.food];
@@ -734,7 +769,7 @@
         return;
       }
       if (slotCount(st) <= stationState(st).slots.length) {
-        toast("Bu istasyon dolu — biraz bekle.");
+        toast("İstasyon dolu — bitmesini bekle, sonra Etkileşim ile tabağı al.");
         return;
       }
       startStep(p, st, recipe, step);
@@ -765,7 +800,8 @@
     state.busyLabel = step + "…";
     p.busyUntil = state.busyUntil;
     p.busyLabel = state.busyLabel;
-    // tabak istasyonda: oyuncunun elinden çık
+    // tabak istasyonda: oyuncunun elinden çık (tek kaynak state.myHand)
+    state.myHand = null;
     p.hand = null;
     pushMe(); updateHand();
     toast(step + "…");

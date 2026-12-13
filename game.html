@@ -113,7 +113,8 @@
 
   /* ---------------- oyun sahnesi ---------------- */
   #game{position:fixed;inset:0;overflow:hidden;background:#0b0a0c}
-  #world{position:absolute;left:0;top:0;transform-origin:0 0}
+  #world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+  #game{z-index:50}
   canvas#board{display:block;image-rendering:auto}
   /* Düğme şeridi: telefonda da yer kaplamasın, tahtanın üstünü kapatmasın */
   .hud-buttons{gap:6px;flex-wrap:wrap;max-width:60vw}

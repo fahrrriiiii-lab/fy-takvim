@@ -1365,12 +1365,29 @@
     state.originX = pad - b.minX;
     state.originY = pad - b.minY;
     var vw = window.innerWidth, vh = window.innerHeight;
-    camScale = Math.min(vw / canvas.width, vh / canvas.height);
-    world.style.transform = "translate(" + Math.max(0, (vw - canvas.width * camScale) / 2) + "px," +
-      Math.max(0, (vh - canvas.height * camScale) / 2) + "px) scale(" + camScale + ")";
+    // Tuval en az ekran kadar olsun: aksi hâlde tarayıcı tuvali kırpar.
+    if (canvas.width < vw) {
+      state.originX += (vw - canvas.width) / 2;
+      canvas.width = Math.ceil(vw);
+      canvas.style.width = canvas.width + "px";
+    }
+    if (canvas.height < vh) {
+      state.originY += (vh - canvas.height) / 2;
+      canvas.height = Math.ceil(vh);
+      canvas.style.height = canvas.height + "px";
+    }
+    // Ölçek: küçült ama 1.4'ten fazla büyütme (pikseller dağılmasın).
+    camScale = Math.min(vw / canvas.width, vh / canvas.height, 1.4);
+    var tx = Math.max(0, (vw - canvas.width * camScale) / 2);
+    var ty = Math.max(0, (vh - canvas.height * camScale) / 2);
+    world.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + camScale + ")";
     state.scale = camScale;
   }
-  window.addEventListener("resize", function () { if (state.restaurant) resize(); });
+  window.addEventListener("resize", function () {
+    if (!state.restaurant) return;
+    resize();
+    try { draw(); } catch (e) {}
+  });
 
   function isoXY(tx, ty) {
     var p = isoPoint(tx, ty);

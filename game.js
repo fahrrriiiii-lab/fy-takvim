@@ -1,0 +1,1272 @@
+/* =====================================================================
+   İKİMİZİN RESTORANI — oyun motoru, arayüz ve çizim
+   game-core.js'teki veri/mantık katmanının üzerine kurulur.
+   ===================================================================== */
+(function () {
+  "use strict";
+
+  var G = window.FY_GAME;
+  var TILE = G.TILE;
+
+  /* ================= Firebase ================= */
+
+  var firebaseConfig = {
+    apiKey: "AIzaSyCHDipDpMkfP85h-PsKudDFeEd3EjeXud4",
+    authDomain: "fy-takvim.firebaseapp.com",
+    projectId: "fy-takvim",
+    storageBucket: "fy-takvim.firebasestorage.app",
+    messagingSenderId: "705191354081",
+    appId: "1:705191354081:web:7b1d61dc32f66fd48161a0"
+  };
+  var VAPID_KEY = "BGpf-1K3vQilsl_HcMfor2yqC2aC7KLOgI9R8xI1fyLmhJ7zScxupuLeAXcWKWVVb4B1EsfwBc6d365OJv1Lb64";
+  var db = null, messaging = null;
+  try {
+    firebase.initializeApp(firebaseConfig);
+    db = firebase.firestore();
+    // İki oyuncu farklı cihazlardan aynı anda yazıyor; uzun yoklama
+    // (long polling) bazı mobil ağlarda websocket'ten daha güvenilir.
+    try { db.settings({ experimentalForceLongPolling: true }); } catch (e) {}
+  } catch (e) { db = null; }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var state = {
+    role: null,
+    restaurant: null,
+    stats: G.emptyStats(),
+    session: null,
+    remaining: G.DAILY_MS,
+    serverOffset: 0,        // sunucu saati - yerel saat (yerel saatle oynanmasın)
+    myOrientationReady: false,
+    otherRole: null,
+    otherReady: false,
+    gameOver: false,
+    lastSavedAt: 0,
+  };
+
+  /* ================= saat ================= */
+
+  function serverNow() { return Date.now() + state.serverOffset; }
+
+  // Sunucu saatini öğrenmek için var olan bir belgeyi okumak yeterli:
+  // belgenin writeTime'ı sunucunun saati. Böylece yeni bir yazma kuralı
+  // gerekmiyor ve cihaz saati değiştirilerek süre uzatılamıyor.
+  function syncClock() {
+    if (!db) return Promise.resolve();
+    var t0 = Date.now();
+    return db.collection("game").doc("session").get({ source: "server" })
+      .then(function (snap) {
+        var t = snap._document && snap._document.version && snap._document.version.timestamp;
+        if (t && t.seconds) {
+          var serverMs = t.seconds * 1000 + Math.round((t.nanoseconds || 0) / 1e6);
+          state.serverOffset = serverMs - Math.round((t0 + Date.now()) / 2);
+        }
+      })
+      .catch(function () { /* çevrimdışı: yerel saatle devam */ });
+  }
+  /* ================= giriş ================= */
+
+  var pwInput = $("pwInput"), pwError = $("pwError");
+
+  function tryLogin() {
+    var val = (pwInput.value || "").trim();
+    var role = G.PASSWORDS[val];
+    if (!role) { pwError.textContent = "Şifre yanlış, tekrar dene."; return; }
+    pwError.textContent = "";
+    state.role = role;
+    try { localStorage.setItem("fyGameRole", role); } catch (e) {}
+    enterLobby();
+  }
+
+  $("pwGo").addEventListener("click", tryLogin);
+  pwInput.addEventListener("keydown", function (e) { if (e.key === "Enter") tryLogin(); });
+  $("pwEye").addEventListener("click", function () {
+    var shown = pwInput.type === "text";
+    var v = pwInput.value, s = pwInput.selectionStart, e2 = pwInput.selectionEnd;
+    pwInput.type = shown ? "password" : "text";
+    pwInput.value = v;
+    try { pwInput.setSelectionRange(s, e2); } catch (e) {}
+    this.classList.toggle("on", !shown);
+    this.setAttribute("aria-label", shown ? "Şifreyi göster" : "Şifreyi gizle");
+    pwInput.focus();
+  });
+
+  /* ================= bekleme odası ================= */
+
+  var unsubLobby = null, unsubRestaurant = null;
+  var unsubPlayers = null, unsubTime = null;
+
+  function enterLobby() {
+    $("gate").hidden = true;
+    $("lobby").hidden = false;
+    state.otherRole = state.role === "fahri" ? "yagmur" : "fahri";
+    syncClock();
+    joinPresence();
+    listenLobby();
+    startLobbyTimer();
+    ensureNotificationToken();
+    // Karşı taraf yoksa çağrıyı tetikle (gerçek cihaz bildirimi Actions ile gider)
+    requestGameCall();
+  }
+
+  function joinPresence() {
+    if (!db) return;
+    var ref = db.collection("game").doc("session");
+    ref.get().then(function (snap) {
+      var d = snap.data() || {};
+      var who = d.who || {};
+      who[state.role] = serverNow();
+      var base = d.used;
+      var update = {
+        who: who,
+        lastTick: d.lastTick || serverNow(),
+        used: typeof base === "number" ? base : 0,
+        day: G.isoDay(),
+      };
+      ref.set(update, { merge: true });
+      state.session = update;
+      startHeartbeat();
+    });
+  }
+  var hbTimer = null;
+  function startHeartbeat() {
+    if (hbTimer) clearInterval(hbTimer);
+    hbTimer = setInterval(function () {
+      if (!db) return;
+      // d.who haritası olduğu gibi yazılır: merge iç içe haritayı
+      // birleştirmez, değiştirir — diğer oyuncunun kalbi silinmesin.
+      db.collection("game").doc("session").get().then(function (snap) {
+        var d = snap.data() || {};
+        var who = d.who || {};
+        who[state.role] = serverNow();
+        db.collection("game").doc("session").set({ who: who, lastTick: serverNow() }, { merge: true });
+      });
+    }, G.HEARTBEAT_MS);
+  }
+  function listenLobby() {
+    if (!db) return;
+    if (unsubLobby) unsubLobby();
+    unsubLobby = db.collection("game").doc("session").onSnapshot(function (snap) {
+      var d = snap.data() || {};
+      var who = d.who || {};
+      var me = who[state.role] || 0;
+      var other = who[state.otherRole] || 0;
+      var now = serverNow();
+      state.otherReady = now - other < G.STALE_MS;
+      state.session = {
+        used: d.day && d.day !== G.isoDay() ? 0 : (d.used || 0),
+        lastTick: d.lastTick || now,
+        who: who,
+      };
+      renderLobby(now);
+      if (state.otherReady && state.myOrientationReady) checkBothReady();
+    });
+  }
+
+  function renderLobby(now) {
+    var othersHere = state.otherReady;
+    var box = $("lobbyPlayers");
+    box.innerHTML = "";
+    [state.role, state.otherRole].forEach(function (r) {
+      var here = r === state.role ? true : othersHere;
+      var el = document.createElement("div");
+      el.className = "player " + (here ? "here" : "waiting");
+      el.innerHTML =
+        '<span class="dot"></span><span class="nm">' + G.NAMES[r] + (r === state.role ? " (sen)" : "") + "</span>" +
+        '<span class="st">' + (here ? "burada" : "bekleniyor…") + "</span>";
+      box.appendChild(el);
+    });
+    $("waitingAnim").hidden = othersHere;
+    $("lobbyMsg").textContent = othersHere
+      ? G.NAMES[state.otherRole] + " de burada. Telefonu yatay çevir, başlayalım."
+      : G.NAMES[state.otherRole] + " bekleniyor… Ona bildirim gönderdik.";
+    if (othersHere) goReady();
+  }
+
+  function startLobbyTimer() {
+    setInterval(function () {
+      var r = G.computeSession(state.session, serverNow());
+      var el = $("lobbyTimerVal");
+      el.textContent = G.formatClock(r.remaining);
+      $("lobbyTimer").className = "timer-box " + G.timeState(r.remaining);
+    }, 500);
+  }
+
+  /* ================= bildirim ================= */
+
+  function ensureNotificationToken() {
+    if (!db || !("Notification" in window)) return;
+    if (Notification.permission === "default") return; // kullanıcı düğmeye basınca istenir
+    if (Notification.permission !== "granted") return;
+    registerToken();
+  }
+
+  // Cihaz belirteci günlükteki tokens/{rol} belgesinin İÇİNDEKİ gameToken
+  // alanına yazılır. Böylece günlüğün kendi bildirim belirteci ezilmez;
+  // oyun çağrısı bu alanı kullanır (scripts/game-push.js).
+  function registerToken() {
+    if (!db || !("serviceWorker" in navigator) || !("Notification" in window)) return;
+    navigator.serviceWorker.register("firebase-messaging-sw.js").then(function (reg) {
+      return navigator.serviceWorker.ready.then(function () {
+        messaging = firebase.messaging();
+        try { messaging.onMessage(function () { /* sayfa açıkken sessiz */ }); } catch (e) {}
+        return messaging.getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+      });
+    }).then(function (token) {
+      if (!token) return;
+      db.collection("tokens").doc(state.role).set(
+        { gameToken: token, gameTokenAt: new Date().toISOString() }, { merge: true }
+      );
+      try { localStorage.setItem("fyGameToken", token); } catch (e) {}
+    }).catch(function () {});
+  }
+
+  $("notifyBtn").addEventListener("click", function () {
+    if (!("Notification" in window)) { toast("Bu tarayıcı bildirim desteklemiyor."); return; }
+    Notification.requestPermission().then(function (p) {
+      if (p === "granted") { registerToken(); toast("Bildirimler açıldı."); }
+      else toast("Bildirim izni verilmedi — yalnızca site içinde haber verebiliriz.");
+    });
+  });
+
+  $("callBtn").addEventListener("click", function () { requestGameCall(true); });
+
+  // Çağrı isteği Firestore'daki game/call belgesine yazılır:
+  //   { caller, target, at, handled:false }
+  // Depodaki GitHub Actions iş akışı (game-call.yml) bu belgeyi görüp
+  // gerçek cihaz bildirimini gönderir ve handled:true yapar. Servis hesabı
+  // tarayıcıda hiç tutulmaz. Belge yazılamazsa "gönderdim" denmez.
+  var CALL_COOLDOWN = 60000;
+  var lastCallAt = 0;
+
+  function requestGameCall(manual) {
+    if (!db || !state.otherRole) return;
+    if (state.otherReady) { if (manual) toast(G.NAMES[state.otherRole] + " zaten burada."); return; }
+    var now = Date.now();
+    if (now - lastCallAt < CALL_COOLDOWN) {
+      if (manual) toast("Bildirimi biraz önce gönderdik — birkaç dakika bekle.");
+      return;
+    }
+    lastCallAt = now;
+    db.collection("game").doc("call").set({
+      caller: state.role,
+      target: state.otherRole,
+      at: now,
+      handled: false,
+      day: G.isoDay(),
+    }).then(function () {
+      if (manual) toast(G.NAMES[state.otherRole] + "'a çağrı gönderildi.");
+    }).catch(function () {
+      if (manual) toast("Çağrı gönderilemedi — bağlantını kontrol et.");
+    });
+  }
+
+  $("leaveBtn").addEventListener("click", leaveLobby);
+
+  function leaveLobby() {
+    if (db) {
+      db.collection("game").doc("session").get().then(function (snap) {
+        var d = snap.data() || {};
+        var who = d.who || {};
+        who[state.role] = 0;
+        db.collection("game").doc("session").set({ who: who }, { merge: true });
+      });
+    }
+    if (hbTimer) clearInterval(hbTimer);
+    if (unsubLobby) unsubLobby();
+    $("lobby").hidden = true;
+    $("gate").hidden = false;
+    pwInput.value = "";
+  }
+
+  /* ================= hazırlık (yatay) ================= */
+
+  function goReady() {
+    $("lobby").hidden = true;
+    $("ready").hidden = false;
+    renderReady();
+    // iki oyuncu da burada: yatay olan hazır
+    checkOrientation();
+    window.addEventListener("orientationchange", checkOrientation);
+    window.addEventListener("resize", checkOrientation);
+  }
+
+  function isLandscape() {
+    return window.innerWidth > window.innerHeight * 1.05;
+  }
+
+  function checkOrientation() {
+    var land = isLandscape();
+    if (land && !state.myOrientationReady) {
+      state.myOrientationReady = true;
+      if (db) setReadyFlag(state.role, true);
+      renderReady();
+      checkBothReady();
+    } else if (!land && state.myOrientationReady) {
+      state.myOrientationReady = false;
+      if (db) setReadyFlag(state.role, false);
+      renderReady();
+    }
+  }
+
+  function setReadyFlag(role, val) {
+    db.collection("game").doc("session").get().then(function (snap) {
+      var d = snap.data() || {};
+      var ready = d.ready || {};
+      ready[role] = val;
+      db.collection("game").doc("session").set({ ready: ready }, { merge: true });
+    });
+  }
+
+  function checkBothReady() {
+    if (!$("ready").hidden && state.myOrientationReady && state.otherReady) {
+      startGame();
+    }
+  }
+
+  function renderReady() {
+    $("phoneIcon").hidden = state.myOrientationReady;
+    $("readyTitle").textContent = state.myOrientationReady ? "Hazırsın" : "Telefonu yatay çevir";
+    $("readyText").textContent = state.myOrientationReady
+      ? (state.otherReady ? G.NAMES[state.otherRole] + " de hazır olunca restoran açılacak." : G.NAMES[state.otherRole] + " bekleniyor…")
+      : "Oyun yatay ekranda oynanıyor. İkiniz de yatay çevirdiğinizde restoran otomatik açılacak.";
+    var box = $("readyPlayers");
+    box.innerHTML = "";
+    [{ r: state.role, ok: state.myOrientationReady }, { r: state.otherRole, ok: state.otherReady }].forEach(function (p) {
+      var el = document.createElement("div");
+      el.className = "player " + (p.ok ? "here" : "waiting");
+      el.innerHTML = '<span class="dot"></span><span class="nm">' + G.NAMES[p.r] + "</span>" +
+        '<span class="st">' + (p.ok ? '<span class="ok">hazır</span>' : "bekleniyor…") + "</span>";
+      box.appendChild(el);
+    });
+  }
+
+  $("readyLeave").addEventListener("click", function () {
+    state.myOrientationReady = false;
+    if (db) setReadyFlag(state.role, false);
+    $("ready").hidden = true;
+    $("lobby").hidden = false;
+    renderLobby(serverNow());
+  });
+
+  /* ================= oyun başlangıcı ================= */
+
+  var gameStarted = false;
+
+  function startGame() {
+    // Aynı sayfada bir kez çalıştırılır: anlık görüntü dinleyicileri
+    // yeniden kurulup çift müşteri üretmesin.
+    if (gameStarted) return;
+    gameStarted = true;
+    $("ready").hidden = true;
+    $("game").hidden = false;
+    syncClock().then(function () {
+      return loadRestaurant();
+    }).then(function () {
+      listenRestaurant();
+      listenPlayers();
+      listenTime();
+      startPositions();
+      startTicker();
+      startLoop();
+      startDay();
+      setInterval(updateHud, 500);
+      updateHud();
+      updateHand();
+      toast("Restoran açıldı. İyi mesailer!");
+    });
+  }
+
+  function loadRestaurant() {
+    if (!db) {
+      state.restaurant = G.newRestaurant();
+      return Promise.resolve();
+    }
+    return db.collection("game").doc(G.RESTAURANT_ID).get().then(function (snap) {
+      if (snap.exists && snap.data() && snap.data().items) {
+        state.restaurant = snap.data();
+      } else {
+        state.restaurant = G.newRestaurant();
+        return saveRestaurant();
+      }
+    }).catch(function () {
+      state.restaurant = G.newRestaurant();
+    });
+  }
+
+  var saveTimer = null;
+  function saveRestaurant(immediate) {
+    if (!db || !state.restaurant) return Promise.resolve();
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+    var doSave = function () {
+      state.restaurant.savedAt = serverNow();
+      state.lastSavedAt = Date.now();
+      return db.collection("game").doc(G.RESTAURANT_ID).set(state.restaurant, { merge: false });
+    };
+    if (immediate) return doSave();
+    saveTimer = setTimeout(doSave, 800);
+    return Promise.resolve();
+  }
+
+  function listenRestaurant() {
+    if (!db) return;
+    if (unsubRestaurant) unsubRestaurant();
+    unsubRestaurant = db.collection("game").doc(G.RESTAURANT_ID).onSnapshot(function (snap) {
+      if (!snap.exists) return;
+      var d = snap.data();
+      if (!d || !d.items) return;
+      // kendi yazdığımız son hâli geri almayalım
+      if (Date.now() - state.lastSavedAt < 1200) return;
+      state.restaurant = d;
+    });
+  }
+
+  $("saveBtn").addEventListener("click", function () {
+    saveRestaurant(true).then(function () { toast("Kaydedildi."); });
+  });
+
+  /* ================= oyuncular ve hareket ================= */
+
+  // Konum ve el kalıcıdır (Firestore game/players). İş istasyonu ve müşteri
+  // durumu oyunu açık olan tarayıcıda tutulur: her kare yazmak gerekmiyor,
+  // oyun da yeniden başlatıldığında yarım kalmış bir tabak sorun olmuyor.
+  var players = {
+    fahri: { x: 4, y: 5, hand: null, face: 1, busyUntil: 0, busyLabel: "" },
+    yagmur: { x: 8, y: 5, hand: null, face: 1, busyUntil: 0, busyLabel: "" },
+  };
+  var me = null;
+
+  function startPositions() {
+    // başlangıç: mutfağın önünde yan yana
+    players[state.role].x = 4.5; players[state.role].y = 5;
+    players[state.otherRole].x = 7.5; players[state.otherRole].y = 5;
+  }
+
+  function listenPlayers() {
+    if (!db) return;
+    if (unsubPlayers) unsubPlayers();
+    unsubPlayers = db.collection("game").doc("players").onSnapshot(function (snap) {
+      var d = snap.data() || {};
+      Object.keys(players).forEach(function (r) {
+        var p = d[r];
+        if (!p) return;
+        if (typeof p.x === "number") players[r].x = p.x;
+        if (typeof p.y === "number") players[r].y = p.y;
+        players[r].hand = p.hand || null;
+      });
+      updateHand();
+    });
+  }
+
+  var lastPush = 0, pushQueued = false;
+  function pushMe() {
+    if (!db) return;
+    var now = Date.now();
+    if (now - lastPush < 200) {
+      if (!pushQueued) {
+        pushQueued = true;
+        setTimeout(function () { pushQueued = false; pushMe(); }, 220);
+      }
+      return;
+    }
+    lastPush = now;
+    var upd = {};
+    var p = players[state.role];
+    upd[state.role] = { x: Math.round(p.x * 100) / 100, y: Math.round(p.y * 100) / 100, hand: p.hand };
+    db.collection("game").doc("players").set(upd, { merge: true });
+  }
+
+  /* ================= iş istasyonları ================= */
+
+  // İstasyon durumu: aynı anda kaç tabak işlenebilir + süre. Ocak/fırın
+  // seviyesi "slots" verirse birden çok tabak paralel pişer.
+  var stations = {};
+
+  function stationKey(item) { return item.id; }
+
+  function stationState(item) {
+    var k = stationKey(item);
+    if (!stations[k]) stations[k] = { slots: [], used: 0 };
+    return stations[k];
+  }
+
+  function slotCount(item) {
+    var d = G.EQUIPMENT[item.kind];
+    var lv = d && d.levels[item.level || 0];
+    return (lv && lv.slots) || 1;
+  }
+
+  function stationSpeed(item) {
+    var d = G.EQUIPMENT[item.kind];
+    var lv = d && d.levels[item.level || 0];
+    return (lv && lv.speed) || 1;
+  }
+
+  function nearestStation() {
+    var p = players[state.role];
+    var px = p.x * TILE, py = p.y * TILE;
+    var best = null, bestD = 1.6 * TILE;
+    state.restaurant.items.forEach(function (it) {
+      var d = G.EQUIPMENT[it.kind];
+      if (!d || it.kind === "table" || it.kind === "chair" || it.kind === "decor") return;
+      var cx = (it.x + d.w / 2) * TILE, cy = (it.y + d.h / 2) * TILE;
+      var dist = Math.hypot(cx - px, cy - py);
+      if (dist < bestD) { bestD = dist; best = it; }
+    });
+    return best;
+  }
+
+  function nearestCustomer(maxTiles) {
+    var p = players[state.role];
+    var px = p.x * TILE, py = p.y * TILE;
+    var best = null, bestD = (maxTiles || 2) * TILE;
+    customers.forEach(function (c) {
+      var dist = Math.hypot(c.x + TILE - px, c.y + TILE - py);
+      if (dist < bestD) { bestD = dist; best = c; }
+    });
+    return best;
+  }
+
+  function stationLabel(kind) {
+    var d = G.EQUIPMENT[kind];
+    return d ? d.name.toLowerCase() : kind;
+  }
+
+  /* ================= etkileşim ================= */
+
+  function interact() {
+    var p = players[state.role];
+    if (p.busyUntil > Date.now()) { toast(p.busyLabel || "Biraz bekle…"); return; }
+
+    // 1) elinde tabak varsa ve müşteri yakındaysa: servis
+    var near = nearestCustomer(2.2);
+    if (p.hand && p.hand.plated && near && near.state === "waitingFood") {
+      serveCustomer(near, p);
+      return;
+    }
+
+    // 2) sipariş al: yakındaki müşteri bekliyorsa
+    if (near && near.state === "ordering" && !p.hand) {
+      near.state = "waitingFood";
+      near.waited = 0;
+      toast(G.NAMES[state.role] + " siparişi aldı: " + G.RECIPES[near.food].name);
+      return;
+    }
+
+    var st = nearestStation();
+    if (!st) {
+      if (near && near.state === "waitingFood") { toast("Yemeği mutfakta hazırla, sonra buraya getir."); return; }
+      toast("Yakında kullanılabilir bir istasyon yok.");
+      return;
+    }
+
+    if (p.hand) {
+      // elinde tabak var: bu istasyonda sıradaki adımı yap
+      var recipe = G.RECIPES[p.hand.food];
+      var step = recipe.steps[p.hand.step];
+      var need = recipe.stations[step];
+      if (need !== st.kind) {
+        toast(step + " için " + stationLabel(need) + " gerekiyor.");
+        return;
+      }
+      if (slotCount(st) <= stationState(st).slots.length) {
+        toast("Bu istasyon dolu — biraz bekle.");
+        return;
+      }
+      startStep(p, st, recipe, step);
+      return;
+    }
+
+    // eli boş: yeni sipariş mi, hazır tabak alma mı?
+    var readyPlate = stationState(st).slots.filter(function (s) { return s.done; })[0];
+    if (readyPlate) {
+      p.hand = readyPlate.hand;
+      stationState(st).slots = stationState(st).slots.filter(function (s) { return s !== readyPlate; });
+      pushMe(); updateHand();
+      toast(G.RECIPES[p.hand.food].name + " elinde.");
+      return;
+    }
+    if (st.kind === "serve" || st.kind === "prep" || st.kind === "fridge") {
+      openQuickCook();
+    } else {
+      toast("Önce bir yemek hazırlamaya başla (hazırlık tezgâhı).");
+    }
+  }
+
+  function startStep(p, st, recipe, step) {
+    var dur = Math.min(4500, (recipe.cookTime * 700) / stationSpeed(st));
+    var slot = { hand: p.hand, done: false, endsAt: Date.now() + dur, label: step };
+    stationState(st).slots.push(slot);
+    p.busyUntil = Date.now() + dur;
+    p.busyLabel = step + "…";
+    // tabak istasyonda: oyuncunun elinden çık
+    p.hand = null;
+    pushMe(); updateHand();
+    toast(step + "…");
+    setTimeout(function () {
+      slot.done = true;
+      if (p.busyUntil <= Date.now()) { p.busyLabel = ""; }
+      updateHand();
+    }, dur);
+  }
+
+  function serveCustomer(c, p) {
+    if (c.food !== p.hand.food) {
+      toast("Bu müşteri " + G.RECIPES[c.food].name + " istedi.");
+      return;
+    }
+    c.state = "eating";
+    c.waited = 0;
+    p.hand = null;
+    state.stats.served++;
+    pushMe(); updateHand();
+    toast("Servis edildi: " + G.RECIPES[c.food].name);
+  }
+
+  function updateHand() {
+    var p = players[state.role];
+    var el = $("handInfo");
+    if (!el) return;
+    if (p.busyUntil > Date.now() && p.busyLabel) { el.textContent = p.busyLabel; return; }
+    if (!p.hand) { el.textContent = "Elinde bir şey yok"; return; }
+    var r = G.RECIPES[p.hand.food];
+    var s = r.steps[Math.min(p.hand.step, r.steps.length - 1)];
+    el.textContent = r.name + (p.hand.plated ? " · tabakta" : " · sıradaki: " + s);
+  }
+
+  $("actBtn").addEventListener("click", interact);
+
+  function openQuickCook() {
+    var rest = state.restaurant;
+    var foods = Object.keys(G.unlockedRecipes(rest));
+    var box = $("menuBox");
+    box.innerHTML = "<h3>Ne hazırlayalım?</h3><p class='muted'>Yemeği seç, sonra istasyonlarda adım adım hazırla. Sıra: " +
+      foods.map(function (f) { return G.RECIPES[f].name; }).join(" · ") + "</p>";
+    foods.forEach(function (f) {
+      var b = document.createElement("button");
+      b.className = "ghost-btn";
+      b.textContent = G.RECIPES[f].name + " · " + (rest.menu[f] || G.RECIPES[f].price) + " ₺";
+      b.addEventListener("click", function () {
+        players[state.role].hand = { food: f, step: 0, plated: false };
+        pushMe();
+        updateHand();
+        $("menuModal").hidden = true;
+        toast(G.RECIPES[f].name + " hazırlığı başladı.");
+      });
+      box.appendChild(b);
+    });
+    var close = document.createElement("button");
+    close.className = "ghost-btn";
+    close.textContent = "Vazgeç";
+    close.addEventListener("click", function () { $("menuModal").hidden = true; });
+    box.appendChild(close);
+    $("menuModal").hidden = false;
+  }
+
+  /* ================= müşteri yapay zekâsı ================= */
+
+  var customers = [];
+  var customerSeq = 0;
+  var dayRunning = false;
+  var dayStart = 0, dayEnd = 0;
+  var spawnTimer = null;
+
+  function spawnCustomer() {
+    var rest = state.restaurant;
+    var tables = rest.items.filter(function (i) { return i.kind === "table"; });
+    if (!tables.length) return;
+    var free = tables.filter(function (t) {
+      return !customers.some(function (c) { return c.tableId === t.id && c.state !== "left"; });
+    });
+    if (!free.length) return;
+    var table = free[Math.floor(Math.random() * free.length)];
+    var typeId = G.pickWeighted(G.CUSTOMERS);
+    var type = G.CUSTOMERS[typeId];
+    var foods = Object.keys(G.unlockedRecipes(rest));
+    var food = foods[Math.floor(Math.random() * foods.length)];
+    customers.push({
+      id: "c" + (++customerSeq),
+      typeId: typeId,
+      tableId: table.id,
+      food: food,
+      state: "toTable",   // toTable → ordering → waitingFood → eating → paying → left
+      patience: type.patience,
+      waited: 0,
+      satisfaction: 1,
+      tip: 0,
+      x: table.x * TILE,
+      y: table.y * TILE,
+      walk: 0,
+    });
+    state.stats.customers++;
+  }
+
+  function updateCustomers(dt) {
+    var rest = state.restaurant;
+    customers.forEach(function (c) {
+      if (c.state === "left") return;
+      if (c.state === "toTable") {
+        // kapıdan masaya yürüme (görsel): kısa bir gecikme
+        c.walk += dt;
+        if (c.walk > 1.2) { c.state = "ordering"; c.waited = 0; }
+        return;
+      }
+      if (c.state === "ordering") {
+        // siparişi bir oyuncunun alması gerekiyor; alınmazsa gider
+        c.waited += dt;
+        if (c.waited > c.patience) {
+          c.state = "left"; c.satisfaction = 0; state.stats.left++;
+        }
+        return;
+      }
+      if (c.state === "waitingFood") {
+        c.waited += dt;
+        if (c.waited > c.patience) {
+          c.state = "left"; c.satisfaction = 0; state.stats.left++;
+        }
+        return;
+      }
+      if (c.state === "eating") {
+        c.waited += dt;
+        if (c.waited > 6) payCustomer(c, rest);
+        return;
+      }
+      if (c.state === "paying") {
+        c.waited += dt;
+        if (c.waited > 2) c.state = "left";
+      }
+    });
+    customers = customers.filter(function (c) { return c.state !== "left"; });
+  }
+
+  function payCustomer(c, rest) {
+    var price = rest.menu[c.food] || G.RECIPES[c.food].price;
+    var penalty = G.pricePenalty(rest, c.food);
+    var type = G.CUSTOMERS[c.typeId];
+    var speedBonus = G.clamp(1 - (c.waited / Math.max(1, c.patience)) * 0.5, 0.3, 1);
+    c.satisfaction = G.clamp(1 - penalty - (c.waited / (c.patience * 2)), 0, 1);
+    var tipChance = type.tipChance * c.satisfaction;
+    c.tip = Math.random() < tipChance ? Math.round(price * 0.12 * type.tipMul * c.satisfaction) : 0;
+    state.stats.revenue += price;
+    state.stats.tips += c.tip;
+    state.stats.cost += G.RECIPES[c.food].cost;
+    state.stats.sold++;
+    if (c.satisfaction > 0.5) state.stats.happy++;
+    c.state = "paying";
+    c.waited = 0;
+    void speedBonus;
+  }
+
+  /* ================= etkileşim ================= */
+
+
+
+
+
+  $("actBtn").addEventListener("click", interact);
+
+
+  /* ================= müşteri yapay zekâsı ================= */
+
+  var customerSeq = 0;
+
+
+
+  /* ================= etkileşim ================= */
+
+
+
+
+
+  $("actBtn").addEventListener("click", interact);
+
+
+  /* ================= mağaza / menü / rapor ================= */
+
+  $("shopBtn").addEventListener("click", openShop);
+  $("menuBtn").addEventListener("click", openMenuEditor);
+
+  function openShop() {
+    var rest = state.restaurant;
+    var box = $("shopBox");
+    box.innerHTML = "<h3>Mağaza</h3><p class='muted'>Para: " + rest.money + " ₺</p>";
+    var grid = document.createElement("div");
+    grid.className = "shop-grid";
+    G.EQUIP_IDS.forEach(function (kind) {
+      var d = G.EQUIPMENT[kind];
+      var price = G.equipmentPrice(kind, 0);
+      var el = document.createElement("div");
+      el.className = "shop-item";
+      el.innerHTML = '<div class="t">' + d.name + '</div><div class="d">' + d.w + "×" + d.h + " kare · " + price + " ₺</div>";
+      var b = document.createElement("button");
+      b.textContent = "Satın al";
+      b.disabled = rest.money < price;
+      b.addEventListener("click", function () {
+        var res = G.buyEquipment(rest, kind);
+        if (!res.ok) { toast(res.reason); return; }
+        saveRestaurant(true);
+        openShop();
+        toast(d.name + " alındı.");
+      });
+      el.appendChild(b);
+      grid.appendChild(el);
+    });
+    box.appendChild(grid);
+
+    var exp = document.createElement("button");
+    exp.className = "ghost-btn";
+    exp.textContent = "Restoranı büyüt · " + G.expandCost(rest) + " ₺";
+    exp.addEventListener("click", function () {
+      var res = G.expandRestaurant(rest);
+      if (!res.ok) { toast(res.reason); return; }
+      saveRestaurant(true);
+      openShop();
+      toast("Restoran büyüdü: " + res.w + "×" + res.h);
+    });
+    box.appendChild(exp);
+
+    var close = document.createElement("button");
+    close.className = "ghost-btn";
+    close.textContent = "Kapat";
+    close.addEventListener("click", function () { $("shopModal").hidden = true; });
+    box.appendChild(close);
+    $("shopModal").hidden = false;
+  }
+
+  function openMenuEditor() {
+    var rest = state.restaurant;
+    var box = $("menuBox");
+    box.innerHTML = "<h3>Menü ve fiyatlar</h3><p class='muted'>Fiyatı yükseltirsen kâr artar, müşteri memnuniyeti düşer.</p>";
+    Object.keys(G.unlockedRecipes(rest)).forEach(function (f) {
+      var r = G.RECIPES[f];
+      var b = G.priceBounds(f);
+      var row = document.createElement("div");
+      row.className = "menu-row";
+      row.innerHTML = '<span class="nm">' + r.name + '</span>';
+      var input = document.createElement("input");
+      input.type = "range";
+      input.min = b.min; input.max = b.max; input.step = 5;
+      input.value = rest.menu[f] || r.price;
+      var pr = document.createElement("span");
+      pr.className = "pr";
+      pr.textContent = input.value + " ₺";
+      input.addEventListener("input", function () {
+        pr.textContent = input.value + " ₺";
+        G.setPrice(rest, f, Number(input.value));
+        saveRestaurant();
+      });
+      row.appendChild(input);
+      row.appendChild(pr);
+      box.appendChild(row);
+    });
+    var close = document.createElement("button");
+    close.className = "ghost-btn";
+    close.textContent = "Kapat";
+    close.addEventListener("click", function () { $("menuModal").hidden = true; });
+    box.appendChild(close);
+    $("menuModal").hidden = false;
+  }
+
+  function showReport(report) {
+    var box = $("reportBox");
+    var rows = [
+      ["Gün", report.day],
+      ["Toplam müşteri", report.customers],
+      ["Servis edilen", report.served],
+      ["Satılan yemek", report.sold],
+      ["Gelir", report.revenue + " ₺"],
+      ["Malzeme gideri", "-" + report.cost + " ₺"],
+      ["Bahşişler", "+" + report.tips + " ₺"],
+      ["Net kazanç", report.net + " ₺"],
+      ["Memnun müşteri", report.happy],
+      ["Ayrılan müşteri", report.left],
+      ["Popülerlik", report.popularity + " (" + (report.popDelta >= 0 ? "+" : "") + report.popDelta + ")"],
+    ];
+    box.innerHTML = "<h3>Gün sonu raporu</h3><p class='muted'>Gün " + report.day + " tamamlandı.</p>";
+    var wrap = document.createElement("div");
+    wrap.className = "report-rows";
+    rows.forEach(function (r) {
+      var el = document.createElement("div");
+      el.className = "r";
+      el.innerHTML = "<span>" + r[0] + "</span><b>" + r[1] + "</b>";
+      wrap.appendChild(el);
+    });
+    box.appendChild(wrap);
+    var next = document.createElement("button");
+    next.className = "gate-submit";
+    next.textContent = "Yeni güne başla";
+    next.addEventListener("click", function () {
+      $("reportModal").hidden = true;
+      G.newDay(state.restaurant);
+      state.stats = G.emptyStats();
+      saveRestaurant(true);
+      startDay();
+    });
+    box.appendChild(next);
+    $("reportModal").hidden = false;
+  }
+
+  /* ================= gün döngüsü ================= */
+
+  function startDay() {
+    var rest = state.restaurant;
+    dayRunning = true;
+    dayStart = Date.now();
+    dayEnd = dayStart + G.dayDurationMs(rest);
+    state.stats = G.emptyStats();
+    customers = [];
+    spawnTimer = setInterval(function () {
+      if (!dayRunning) return;
+      var total = G.customersForDay(rest);
+      if (state.stats.customers >= total) return;
+      spawnCustomer();
+    }, 3500);
+    toast("Gün " + rest.day + " başladı — " + G.customersForDay(rest) + " müşteri bekleniyor.");
+  }
+
+
+  function endDay() {
+    dayRunning = false;
+    if (spawnTimer) { clearInterval(spawnTimer); spawnTimer = null; }
+    var report = G.closeDay(state.restaurant, state.stats);
+    saveRestaurant(true);
+    showReport(report);
+  }
+
+  /* ================= döngü ve çizim ================= */
+
+  var canvas = $("board"), ctx = canvas.getContext("2d");
+  var world = $("world");
+  var lastT = 0, camScale = 1;
+
+  function resize() {
+    var rest = state.restaurant;
+    if (!rest) return;
+    var W = rest.w * TILE, H = rest.h * TILE;
+    canvas.width = W; canvas.height = H;
+    canvas.style.width = W + "px"; canvas.style.height = H + "px";
+    var vw = window.innerWidth, vh = window.innerHeight;
+    camScale = Math.min(vw / W, vh / H);
+    world.style.transform = "translate(" + Math.max(0, (vw - W * camScale) / 2) + "px," + Math.max(0, (vh - H * camScale) / 2) + "px) scale(" + camScale + ")";
+  }
+  window.addEventListener("resize", function () { if (state.restaurant) resize(); });
+
+  function draw() {
+    var rest = state.restaurant;
+    if (!rest) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // zemin
+    ctx.fillStyle = "#171418";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (var y = 0; y < rest.h; y++) {
+      for (var x = 0; x < rest.w; x++) {
+        var edge = x === 0 || y === 0 || x === rest.w - 1 || y === rest.h - 1;
+        ctx.fillStyle = edge ? "#221d22" : ((x + y) % 2 ? "#1d1a1e" : "#1a171b");
+        ctx.fillRect(x * TILE, y * TILE, TILE - 1, TILE - 1);
+      }
+    }
+
+    // ekipmanlar
+    rest.items.forEach(function (it) {
+      var d = G.EQUIPMENT[it.kind];
+      if (!d) return;
+      var f = G.footprint(it);
+      var px = f.x * TILE, py = f.y * TILE, pw = f.w * TILE, ph = f.h * TILE;
+      ctx.fillStyle = d.tint;
+      roundRect(px + 2, py + 2, pw - 4, ph - 4, 6);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,.35)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = "rgba(0,0,0,.62)";
+      ctx.font = "600 9px Inter,sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(d.name, px + pw / 2, py + ph / 2 + 3);
+      if (it.level > 0) {
+        ctx.fillStyle = "rgba(0,0,0,.5)";
+        ctx.beginPath();
+        ctx.arc(px + pw - 7, py + 7, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#f2c25f";
+        ctx.font = "700 8px Inter,sans-serif";
+        ctx.fillText(String(it.level), px + pw - 7, py + 10);
+      }
+    });
+
+    // seçili eşya çerçevesi
+    if (selectedItem) {
+      var sf = G.footprint(selectedItem);
+      ctx.strokeStyle = "#e2835d";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeRect(sf.x * TILE + 1, sf.y * TILE + 1, sf.w * TILE - 2, sf.h * TILE - 2);
+      ctx.setLineDash([]);
+    }
+
+    // müşteriler
+    customers.forEach(function (c) {
+      var cx = c.x + TILE, cy = c.y + TILE;
+      ctx.fillStyle = G.CUSTOMERS[c.typeId].color;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,.45)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      if (c.state === "ordering" || c.state === "waitingFood") {
+        var pct = G.clamp(1 - c.waited / Math.max(1, c.patience), 0, 1);
+        ctx.fillStyle = "rgba(0,0,0,.55)";
+        ctx.fillRect(cx - 11, cy - 20, 22, 4);
+        ctx.fillStyle = pct > 0.5 ? "#63cb86" : pct > 0.25 ? "#f2c25f" : "#e0776b";
+        ctx.fillRect(cx - 11, cy - 20, 22 * pct, 4);
+        ctx.fillStyle = "#f2c25f";
+        ctx.font = "700 10px Inter,sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(c.state === "ordering" ? "?" : "!", cx, cy - 24);
+      }
+    });
+
+    // oyuncular
+    Object.keys(players).forEach(function (r) {
+      var p = players[r];
+      ctx.fillStyle = G.COLORS[r];
+      ctx.beginPath();
+      ctx.arc(p.x * TILE + TILE / 2, p.y * TILE + TILE / 2, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#15110e";
+      ctx.font = "700 9px Inter,sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(G.NAMES[r][0], p.x * TILE + TILE / 2, p.y * TILE + TILE / 2 + 3);
+    });
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  /* ================= eşya düzenleme (taşı / döndür / sat) ================= */
+
+  var selectedItem = null;
+
+  function itemAt(tx, ty) {
+    var found = null;
+    state.restaurant.items.forEach(function (it) {
+      if (found) return;
+      var f = G.footprint(it);
+      if (tx >= f.x && tx < f.x + f.w && ty >= f.y && ty < f.y + f.h) found = it;
+    });
+    return found;
+  }
+
+  function toggleSelect(tx, ty) {
+    var it = itemAt(tx, ty);
+    selectedItem = it && it !== selectedItem ? it : null;
+    if (selectedItem) {
+      var d = G.EQUIPMENT[selectedItem.kind];
+      toast(d.name + " seçildi · R döndür · G sat · tekrar dokun bırak");
+    }
+  }
+
+  function rotateSelected() {
+    if (!selectedItem) return;
+    var r = G.rotateEquipment(state.restaurant, selectedItem.id);
+    if (!r.ok) { toast(r.reason); return; }
+    saveRestaurant(true);
+  }
+
+  function sellSelected() {
+    if (!selectedItem) return;
+    var d = G.EQUIPMENT[selectedItem.kind];
+    var r = G.sellEquipment(state.restaurant, selectedItem.id);
+    if (!r.ok) { toast(r.reason); return; }
+    selectedItem = null;
+    saveRestaurant(true);
+    toast(d.name + " satıldı (+" + r.refund + " ₺).");
+  }
+
+  // seçili eşyayı bir kare sağa/sola/yukarı/aşağı taşı
+  function nudgeSelected(dx, dy) {
+    if (!selectedItem) return;
+    var r = G.moveEquipment(state.restaurant, selectedItem.id, selectedItem.x + dx, selectedItem.y + dy);
+    if (!r.ok) return;
+    saveRestaurant();
+  }
+
+  var keys = {};
+  document.addEventListener("keydown", function (e) { keys[e.key.toLowerCase()] = true; if (e.key === " ") { e.preventDefault(); interact(); } });
+  document.addEventListener("keyup", function (e) { keys[e.key.toLowerCase()] = false; });
+
+  function startLoop() {
+    resize();
+    requestAnimationFrame(function frame(t) {
+      var dt = lastT ? (t - lastT) / 1000 : 0;
+      lastT = t;
+      step(dt);
+      draw();
+      requestAnimationFrame(frame);
+    });
+  }
+
+  function step(dt) {
+    if (state.gameOver) return;
+    var speed = 3.2;
+    var p = players[state.role];
+    var mx = 0, my = 0;
+    if (keys["arrowleft"] || keys["a"]) mx -= 1;
+    if (keys["arrowright"] || keys["d"]) mx += 1;
+    if (keys["arrowup"] || keys["w"]) my -= 1;
+    if (keys["arrowdown"] || keys["s"]) my += 1;
+    mx += joyVec.x; my += joyVec.y;
+    var len = Math.hypot(mx, my);
+    if (len > 0.15) {
+      mx /= len; my /= len;
+      var nx = G.clamp(p.x + mx * speed * dt, 1, state.restaurant.w - 2);
+      var ny = G.clamp(p.y + my * speed * dt, 1, state.restaurant.h - 2);
+      p.x = nx; p.y = ny;
+      pushMe();
+    }
+    if (dayRunning) {
+      updateCustomers(dt);
+      if (Date.now() > dayEnd) endDay();
+    }
+  }
+
+  /* ================= joystick ================= */
+
+  var joyVec = { x: 0, y: 0 };
+  (function setupJoy() {
+    var joy = $("joy"), knob = $("joyKnob");
+    var active = false, id = null, cx = 0, cy = 0, R = 44;
+    function down(e) {
+      active = true;
+      var t = e.changedTouches ? e.changedTouches[0] : e;
+      id = t.identifier;
+      var r = joy.getBoundingClientRect();
+      cx = r.left + r.width / 2; cy = r.top + r.height / 2;
+      move(e);
+    }
+    function move(e) {
+      if (!active) return;
+      var t = e.changedTouches ? e.changedTouches[0] : e;
+      var dx = t.clientX - cx, dy = t.clientY - cy;
+      var d = Math.hypot(dx, dy);
+      if (d > R) { dx = dx / d * R; dy = dy / d * R; d = R; }
+      knob.style.transform = "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px))";
+      joyVec.x = dx / R; joyVec.y = dy / R;
+      e.preventDefault();
+    }
+    function up() {
+      active = false; joyVec.x = 0; joyVec.y = 0;
+      knob.style.transform = "translate(-50%,-50%)";
+    }
+    joy.addEventListener("touchstart", down, { passive: false });
+    joy.addEventListener("touchmove", move, { passive: false });
+    joy.addEventListener("touchend", up);
+    joy.addEventListener("touchcancel", up);
+    joy.addEventListener("mousedown", down);
+    window.addEventListener("mousemove", function (e) { if (active) move(e); });
+    window.addEventListener("mouseup", up);
+  })();
+
+  /* ================= HUD + süre ================= */
+
+
+  // Süre sayacı: sunucudaki "used" değeri + o an kim oyundaysa geçen süre.
+  // Geçen süreyi oyunda olan tarayıcı yazar; iki tarayıcı birden oynuyorsa
+  // yalnızca "fahri" yazar (çift saymasın).
+  var tickTimer = null;
+  function startTicker() {
+    if (!db) return;
+    if (tickTimer) clearInterval(tickTimer);
+    tickTimer = setInterval(function () {
+      if (state.role !== "yagmur") return;
+      var ref = db.collection("game").doc("session");
+      ref.get({ source: "server" }).then(function (snap) {
+        var d = snap.data() || {};
+        var now = serverNow();
+        var who = d.who || {};
+        var last = d.lastTick || now;
+        var today = G.isoDay();
+        // yeni gün: ortak süre yeniden dolar
+        var used = d.day && d.day !== today ? 0 : (d.used || 0);
+        var active = Object.keys(who).some(function (r) { return now - (who[r] || 0) < G.STALE_MS; });
+        if (active && (!d.day || d.day === today)) used += Math.max(0, now - last);
+        used = Math.min(used, G.DAILY_MS);
+        ref.set({ used: used, lastTick: now, day: today }, { merge: true });
+      }).catch(function () {});
+    }, 5000);
+  }
+
+  var unsubTime = null;
+  function listenTime() {
+    if (!db) return;
+    unsubTime = db.collection("game").doc("session").onSnapshot(function (snap) {
+      var d = snap.data() || {};
+      state.session = { used: d.used || 0, lastTick: d.lastTick || serverNow(), who: d.who || {} };
+    });
+  }
+
+  function updateHud() {
+    var rest = state.restaurant;
+    if (!rest) return;
+    $("hudDay").textContent = rest.day;
+    $("hudMoney").textContent = rest.money;
+    $("hudPop").textContent = rest.popularity;
+
+    var r = G.computeSession(state.session, serverNow());
+    state.remaining = r.remaining;
+    $("hudTimerVal").textContent = G.formatClock(r.remaining);
+    $("hudTimer").className = "hud-pill hud-timer " + G.timeState(r.remaining);
+
+    if (r.remaining <= 0 && !state.gameOver) {
+      state.gameOver = true;
+      saveRestaurant(true);
+      showOver();
+    }
+  }
+
+  function showOver() {
+    var box = $("overBox");
+    box.innerHTML =
+      "<h3 class='big-title'>Bugünkü restoran mesaimiz tamamlandı!</h3>" +
+      "<p class='muted'>Yarın yeni müşteriler ve yeni maceralar bizi bekliyor.</p>" +
+      "<p class='muted'>Süre yenilenmesi: " + new Date(G.nextResetMs()).toLocaleString("tr-TR", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "long" }) + "</p>";
+    var b = document.createElement("button");
+    b.className = "gate-submit";
+    b.textContent = "Günlüğe dön";
+    b.addEventListener("click", function () { location.href = "index.html"; });
+    box.appendChild(b);
+    $("overModal").hidden = false;
+    dayRunning = false;
+    if (spawnTimer) clearInterval(spawnTimer);
+  }
+
+  /* ================= toast ================= */
+
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $("toast");
+    el.textContent = msg;
+    el.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove("on"); }, 2200);
+  }
+
+  /* ================= açılış ================= */
+
+  // Kayıtlı oturum varsa doğrudan bekleme odasına gir (şifre yine sorulmaz,
+  // çünkü şifre yalnızca ilk girişte kontrol edilir).
+  try {
+    var saved = localStorage.getItem("fyGameRole");
+    if (saved && G.PASSWORDS && Object.keys(G.PASSWORDS).some(function (k) { return G.PASSWORDS[k] === saved; })) {
+      state.role = saved;
+      enterLobby();
+    }
+  } catch (e) {}
+})();

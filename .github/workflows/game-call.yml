@@ -1,0 +1,46 @@
+name: Game call notification
+
+# Oyuncu bekleme odasına girdiğinde diğerine gerçek cihaz bildirimi gider.
+# Oyun sayfası Firestore'a game/call = { caller, target, at, handled:false }
+# yazar; bu iş akışı onu görüp bildirimi gönderir ve handled:true yapar.
+# Servis hesabı anahtarı yalnızca burada, FIREBASE_SERVICE_ACCOUNT secret'ında.
+
+on:
+  schedule:
+    # Her 2 dakikada bir çağrı isteği var mı diye bakar.
+    # (GitHub zamanlanmış işleri birkaç dakika geciktirebilir.)
+    - cron: "*/2 * * * *"
+  workflow_dispatch:
+    inputs:
+      caller:
+        description: "Elle test: bildirimi gönderecek oyuncu (boş = Firestore'daki isteği işle)"
+        type: choice
+        options:
+          - auto
+          - fahri
+          - yagmur
+        default: auto
+
+# Aynı anda iki kopya çalışıp aynı isteği iki kez göndermesin.
+concurrency:
+  group: game-call
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Send game call
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          CALLER: ${{ github.event.inputs.caller }}
+        run: |
+          if [ -z "$CALLER" ] || [ "$CALLER" = "auto" ]; then
+            node scripts/game-push.js
+          else
+            node scripts/game-push.js --caller="$CALLER"
+          fi

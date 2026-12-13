@@ -151,6 +151,7 @@
   .bs-cell.hit{background:#7a1f1f;border-color:#e0776b;color:#fff}
   .bs-cell.miss{background:#1d2a33;color:#8fb3c1}
   .bs-cell.foe:hover{background:#20202a}
+  .bs-cell.wait{background:#2a2733;color:#a9a3b8}
 
   /* ---- Kelime ---- */
   .kel-grid{display:grid;gap:6px;max-width:320px;margin:0 auto}
@@ -1506,6 +1507,7 @@
       f.setAttribute("data-idx", i);
       if (BS.foe[i] === 1){ f.className += " miss"; f.textContent = "·"; }
       if (BS.foe[i] === 2){ f.className += " hit"; f.textContent = "✕"; }
+      if (BS.foe[i] === 3){ f.className += " wait"; f.textContent = "…"; }
       f.addEventListener("click", (function(idx){
         return function(){ bsFire(idx); };
       })(i));
@@ -1517,12 +1519,15 @@
       else if (!BS.ready) st.textContent = "Gemini yerleştir, sonra Hazırım'a bas.";
       else if (!BS.foeReady) st.textContent = "Rakip gemisini yerleştiriyor…";
       else if (BS.turn === me) st.innerHTML = "<b>Sıra sende</b> — rakip tahtasına ateş et.";
+      else if (BS.foe.indexOf(3) >= 0) st.innerHTML = "Atışın gitti, cevap bekleniyor…";
       else st.innerHTML = "Sıra <b>" + NAMES[other(me)] + "</b>'de — bekle.";
     }
   }
 
   function bsEnter(){
     if (!BS.mine.length){ BS.mine = bsEmpty(); BS.foe = bsEmpty(); bsPlaceRandom(); }
+    // Yeni oyunda sıra her zaman fahri'de başlar (iki taraf da aynı kuralı bilir).
+    if (!BS.ready && !BS.over) BS.turn = "fahri";
     bsRender();
     bsOnlineStart();
   }
@@ -1531,52 +1536,112 @@
     if (!db || !me) return;
     if (!BS.ready || !BS.foeReady || BS.over) return;
     if (BS.turn !== me) { bsRender(); return; }
-    if (BS.foe[idx] === 1 || BS.foe[idx] === 2) return;   // aynı yere iki kez
-    // kendi görünümümüzde işaretle; sonucu rakip hesaplar
-    BS.foe[idx] = 1;
-    bsRender();
-    netSet("bs", { shotAt: Date.now(), idx: idx });
+    if (BS.foe[idx] === 1 || BS.foe[idx] === 2 || BS.foe[idx] === 3) return;   // aynı yere iki kez
+    // kendi görünümümüzde "bekliyor" olarak işaretle; sonucu rakip bildirir
+    BS.foe[idx] = 3;
+    bsRender();                    // sıra, atış yazıldıktan sonra devredilir
+    var payload = {};
+    payload[me] = { i: idx, at: Date.now() };
+    netSet("bsAtes", payload);
+  }
+
+  // Kök neden: tek "bs" dokümanında hem tahta hem atış tutuluyordu ve
+  // "by === me" kontrolü, karşı tarafın kendi atışımıza verdiği CEVABI da
+  // yutuyordu. Ayrıca atış tek bir alanda tutulduğu için ikinci atış
+  // birincinin üstüne yazılıyordu. Artık her şey ayrı dokümanlarda:
+  //   bsAteş : { fahri: {i, at}, yagmur: {i, at} }   -> kim nereye attı
+  //   bsCevap: { fahri: {i, hit, sunk, at}, yagmur: {...} } -> cevaplar
+  //   bsHazır: { fahri: {ready, at}, yagmur: {...} }
+  function bsMy(){ return me; }
+
+  function bsApply(){
+    if (!db || !me) return;
+    try{
+      var un1 = db.collection("game").doc("bsHazir").onSnapshot(function(snap){
+        if (!snap || !snap.exists) return;
+        var d = snap.data() || {};
+        var o = other(me);
+        BS.foeReady = !!(d[o] && d[o].ready);
+        if (d.resetAt && d.resetAt !== BS.resetAt){ BS.resetAt = d.resetAt; bsResetLocal(); }
+        bsRender();
+      }, function(){});
+
+      var un2 = db.collection("game").doc("bsAtes").onSnapshot(function(snap){
+        if (!snap || !snap.exists) return;
+        var d = snap.data() || {};
+        var mineShot = d[me], oShot = d[other(me)];
+        // rakibin bize attığı atışı işle
+        if (oShot && oShot.at && oShot.at !== BS.lastIncoming){
+          BS.lastIncoming = oShot.at;
+          bsIncoming(oShot.i);
+        }
+        // Kendi atışımız başarıyla yazıldıysa sıra karşıya geçer.
+        if (mineShot && mineShot.at && mineShot.at !== BS.lastOwnShot){
+          BS.lastOwnShot = mineShot.at;
+          BS.turn = other(me);
+          bsRender();
+        }
+        // kendi atışımızın cevabı geldiyse işaretle
+        bsRender();
+      }, function(){});
+
+      var un3 = db.collection("game").doc("bsCevap").onSnapshot(function(snap){
+        if (!snap || !snap.exists) return;
+        var d = snap.data() || {};
+        // Bizim atışımızın cevabı "cevap_<me>" anahtarında durur.
+        var res = d["cevap_" + me];
+        if (res && res.at && res.at !== BS.lastResult){
+          BS.lastResult = res.at;
+          BS.foe[res.i] = res.hit ? 2 : 1;
+          if (res.next) BS.turn = res.next;   // sıra karşıya geçti
+          if (res.sunk){ BS.over = true; }
+          bsRender();
+          if (BS.over){
+            var st = $("bsStatus");
+            if (st) st.innerHTML = "<b>Kazandın!</b> Rakibin bütün gemilerini batırdın.";
+          }
+        }
+      }, function(){});
+
+      BS.unsubs = [un1, un2, un3];
+    }catch(e){}
   }
 
   function bsOnlineStart(){
-    netWatch("bs", function(d){ bsApply(d); }, BS, "unsub");
-  }
-  function bsOnlineStop(){ netUnwatch(BS, "unsub"); }
-
-  function bsApply(d){
-    if (!d || d.by === me) return;
-    if (d.mine){ BS.foeReady = !!d.ready; BS.foeState = (d.state || []).slice(); }
-    if (d.shotAt && d.shotAt !== BS.lastShot){
-      BS.lastShot = d.shotAt;
-      bsIncoming(d.idx);
-    }
-    if (d.result && typeof d.result.idx === "number"){
-      BS.foe[d.result.idx] = d.result.hit ? 2 : 1;
-      if (d.result.sunk) BS.over = true;
-    }
-    if (d.turn) BS.turn = d.turn;
-    if (d.over) BS.over = !!d.over;
-    if (d.resetAt && d.resetAt !== BS.resetAt){ BS.resetAt = d.resetAt; bsResetLocal(); }
-    bsRender();
+    bsOnlineStop();
+    bsApply();
   }
 
-  // Rakibin bize attığı atış: kendi tahtamızda sonucu belirle ve geri bildir.
+  function bsOnlineStop(){
+    (BS.unsubs || []).forEach(function(u){ try{ if (typeof u === "function") u(); else if (u && u.unsubscribe) u.unsubscribe(); }catch(e){} });
+    BS.unsubs = [];
+  }
+
+  // Rakibin bize attığı atış: kendi tahtamızda sonucu belirle ve cevap yaz.
   function bsIncoming(idx){
     if (typeof idx !== "number") return;
     if (BS.mine[idx] === 1 || BS.mine[idx] === 2) return;   // tekrar atış
     var isShip = BS.shipCells.indexOf(idx) >= 0;
     BS.mine[idx] = isShip ? 2 : 1;
     var sunk = isShip && BS.shipCells.every(function(c){ return BS.mine[c] === 2; });
-    BS.over = !!sunk;
-    BS.turn = other(me);
+    if (sunk) BS.over = true;
+    BS.turn = me;          // cevabı veren taraf sırayı alır (atışı alan = me)
     bsRender();
-    netSet("bs", { result: { idx: idx, hit: isShip, sunk: !!sunk }, turn: BS.turn, over: BS.over, by: me });
-    if (BS.over){ var st = $("bsStatus"); if (st) st.innerHTML = "<b>" + NAMES[other(me)] + "</b> kazandı!"; }
+    var payload = {};
+    // "next": sıra kimde olacak. Atışı alan taraf (biz) bunu belirler.
+    // Anahtar = ATIŞI YAPAN oyuncu ("cevap_fahri" = fahri'nin atışının cevabı).
+    payload["cevap_" + other(me)] = { i: idx, hit: isShip, sunk: !!sunk, next: me, at: Date.now() };
+    netSet("bsCevap", payload);
+    if (BS.over){
+      var st = $("bsStatus");
+      if (st) st.innerHTML = "<b>" + NAMES[other(me)] + "</b> kazandı!";
+    }
   }
 
   function bsResetLocal(){
     BS.mine = bsEmpty(); BS.foe = bsEmpty(); BS.ready = false; BS.foeReady = false;
     BS.turn = "fahri"; BS.over = false; BS.round = (BS.round || 0) + 1;
+    BS.lastIncoming = 0; BS.lastResult = 0;
     bsPlaceRandom(); bsRender();
   }
 
@@ -1735,13 +1800,16 @@
   if ($("bsPlace")) $("bsPlace").addEventListener("click", function(){ bsPlaceRandom(); bsRender(); });
   if ($("bsReady")) $("bsReady").addEventListener("click", function(){
     if (!BS.mine.length){ BS.mine = bsEmpty(); BS.foe = bsEmpty(); bsPlaceRandom(); }
-    BS.ready = true; bsRender();
-    netSet("bs", { mine: true, ready: true, turn: BS.turn || "fahri", state: BS.mine.slice(), round: BS.round || 0 });
+    BS.ready = true; BS.turn = "fahri"; bsRender();
+    var p = {}; p[me] = { ready: true, at: Date.now() };
+    netSet("bsHazir", p);
   });
   if ($("bsRestart")) $("bsRestart").addEventListener("click", function(){
     BS.round = (BS.round || 0) + 1;
     bsResetLocal();
-    netSet("bs", { resetAt: Date.now(), mine: true, ready: false, turn: "fahri", state: BS.mine.slice(), round: BS.round });
+    var p = {}; p[me] = { ready: false, at: Date.now() };
+    p.resetAt = Date.now();
+    netSet("bsHazir", p);
   });
 
   if ($("kelGo")) $("kelGo").addEventListener("click", function(){ kelGuess($("kelInput").value); });

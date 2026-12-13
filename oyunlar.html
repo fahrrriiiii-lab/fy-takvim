@@ -138,6 +138,47 @@
   .vote-note{margin-top:16px;color:var(--muted);font-size:.84rem;text-align:center}
   .vote-note b{color:var(--fg)}
 
+  /* ---- Amiral Battı ---- */
+  .bs-wrap{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:520px){ .bs-wrap{grid-template-columns:1fr} }
+  .bs-side h3{font-size:.82rem;color:var(--muted);font-weight:600;margin-bottom:8px;letter-spacing:.04em}
+  .bs-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;max-width:280px}
+  .bs-cell{
+    aspect-ratio:1/1;border:1px solid var(--line);border-radius:7px;background:#15141a;
+    font-size:.72rem;color:var(--muted);display:grid;place-items:center;cursor:pointer;
+  }
+  .bs-cell.ship{background:rgba(var(--accent-rgb),.35);border-color:var(--accent)}
+  .bs-cell.hit{background:#7a1f1f;border-color:#e0776b;color:#fff}
+  .bs-cell.miss{background:#1d2a33;color:#8fb3c1}
+  .bs-cell.foe:hover{background:#20202a}
+
+  /* ---- Kelime ---- */
+  .kel-grid{display:grid;gap:6px;max-width:320px;margin:0 auto}
+  .kel-row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .kel-cell{
+    aspect-ratio:1/1;display:grid;place-items:center;border-radius:8px;border:1px solid var(--line);
+    background:#15141a;font-weight:700;letter-spacing:.05em;font-size:1rem;
+  }
+  .kel-cell.ok{background:#3f7a4e;border-color:#63cb86;color:#fff}
+  .kel-cell.near{background:#7a6a25;border-color:#f2c25f;color:#fff}
+  .kel-cell.no{background:#232229;color:#6f6c76}
+  .kel-input{display:flex;gap:8px;margin:14px auto 0;max-width:320px}
+  .kel-input .pw{flex:1;text-transform:uppercase;letter-spacing:.2em;text-align:center}
+
+  /* ---- Sıralı Hafıza ---- */
+  .simon-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:300px;margin:0 auto}
+  .simon-pad{
+    aspect-ratio:1/1;border-radius:16px;border:2px solid var(--line);cursor:pointer;
+    background:#15141a;transition:transform .1s, background .12s, box-shadow .12s;
+  }
+  .simon-pad[data-pad="0"]{background:color-mix(in srgb, var(--accent) 18%, #15141a)}
+  .simon-pad[data-pad="1"]{background:color-mix(in srgb, var(--accent-2) 18%, #15141a)}
+  .simon-pad[data-pad="2"]{background:color-mix(in srgb, var(--accent-2) 12%, #15141a)}
+  .simon-pad[data-pad="3"]{background:color-mix(in srgb, var(--accent) 12%, #15141a)}
+  .simon-pad.lit{transform:scale(.96);box-shadow:0 0 0 3px var(--accent) inset}
+  .simon-pad[data-pad="0"].lit, .simon-pad[data-pad="3"].lit{background:var(--accent)}
+  .simon-pad[data-pad="1"].lit, .simon-pad[data-pad="2"].lit{background:var(--accent-2)}
+
   .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
   .btn{
     border:1px solid var(--line);border-radius:12px;padding:.62rem 1rem;background:transparent;
@@ -273,6 +314,56 @@
           <span class="play" data-votes>Oy ver →</span>
         </div>
       </button>
+
+      <button class="gcard" type="button" data-vote="battleship">
+        <div class="art">
+          <svg width="82" height="62" viewBox="0 0 82 62" fill="none">
+            <rect x="6" y="8" width="70" height="46" rx="6" stroke="var(--accent)" stroke-width="2" opacity=".5"/>
+            <path d="M6 24h70M6 39h70M29 8v46M53 8v46" stroke="var(--accent)" stroke-width="1" opacity=".3"/>
+            <circle cx="41" cy="31" r="6" fill="var(--accent)"/>
+            <path d="M37 27l8 8M45 27l-8 8" stroke="#0b0a0c" stroke-width="2"/>
+          </svg>
+        </div>
+        <div class="txt">
+          <h2>Amiral Battı</h2>
+          <p>Gemini sakla, sırayla ateş et. İlk batıran kazanır.</p>
+          <span class="play" data-votes>Oy ver →</span>
+        </div>
+      </button>
+
+      <button class="gcard" type="button" data-vote="kelime">
+        <div class="art">
+          <svg width="82" height="62" viewBox="0 0 82 62" fill="none">
+            <rect x="8" y="20" width="12" height="14" rx="3" fill="var(--accent)"/>
+            <rect x="24" y="20" width="12" height="14" rx="3" fill="var(--accent-2)"/>
+            <rect x="40" y="20" width="12" height="14" rx="3" fill="var(--accent)" opacity=".55"/>
+            <rect x="56" y="20" width="12" height="14" rx="3" stroke="var(--accent)" stroke-width="1.6"/>
+            <rect x="24" y="40" width="12" height="14" rx="3" fill="var(--accent)" opacity=".3"/>
+          </svg>
+        </div>
+        <div class="txt">
+          <h2>Kelime Tahmini</h2>
+          <p>5 harfli kelimeyi bul. Renkler doğru harfi söyler.</p>
+          <span class="play" data-votes>Oy ver →</span>
+        </div>
+      </button>
+
+      <button class="gcard" type="button" data-vote="simon">
+        <div class="art">
+          <svg width="70" height="70" viewBox="0 0 70 70" fill="none">
+            <path d="M35 35 L35 6 A29 29 0 0 1 64 35 Z" fill="var(--accent)"/>
+            <path d="M35 35 L64 35 A29 29 0 0 1 35 64 Z" fill="var(--accent-2)" opacity=".85"/>
+            <path d="M35 35 L35 64 A29 29 0 0 1 6 35 Z" fill="var(--accent)" opacity=".45"/>
+            <path d="M35 35 L6 35 A29 29 0 0 1 35 6 Z" fill="var(--accent-2)" opacity=".45"/>
+            <circle cx="35" cy="35" r="8" fill="#0b0a0c"/>
+          </svg>
+        </div>
+        <div class="txt">
+          <h2>Sıralı Hafıza</h2>
+          <p>Yanan renk sırasını tekrarla. En uzun diziyi hatırlayan kazanır.</p>
+          <span class="play" data-votes>Oy ver →</span>
+        </div>
+      </button>
     </div>
 
     <div class="vote-note" id="voteNote">Oy vermen bekleniyor…</div>
@@ -290,6 +381,66 @@
     <div class="btns">
       <button class="btn primary" id="xoxRestart" type="button">Yeniden başlat</button>
       <button class="btn" id="xoxMode" type="button">Rakip: Bilgisayar</button>
+    </div>
+  </div>
+
+  <!-- ============ AMİRAL BATTI ============ -->
+  <div data-screen="battleship" style="display:none">
+    <div class="game-top">
+      <h2>Amiral Battı</h2>
+      <button class="btn" data-back type="button">← Oyunlar</button>
+    </div>
+    <div class="status" id="bsStatus">Gemini yerleştir.</div>
+    <div class="bs-wrap">
+      <div class="bs-side">
+        <h3>Senin tahtan</h3>
+        <div class="bs-grid" id="bsMine"></div>
+      </div>
+      <div class="bs-side">
+        <h3>Rakip</h3>
+        <div class="bs-grid" id="bsFoe"></div>
+      </div>
+    </div>
+    <div class="btns">
+      <button class="btn primary" id="bsPlace" type="button">Gemiyi yerleştir / değiştir</button>
+      <button class="btn" id="bsReady" type="button">Hazırım</button>
+      <button class="btn" id="bsRestart" type="button">Yeniden</button>
+    </div>
+  </div>
+
+  <!-- ============ KELİME TAHMİNİ ============ -->
+  <div data-screen="kelime" style="display:none">
+    <div class="game-top">
+      <h2>Kelime Tahmini</h2>
+      <button class="btn" data-back type="button">← Oyunlar</button>
+    </div>
+    <div class="status" id="kelStatus">5 harfli kelimeyi tahmin et.</div>
+    <div class="kel-grid" id="kelGrid"></div>
+    <div class="kel-input">
+      <input id="kelInput" class="pw" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KELİME">
+      <button class="btn primary" id="kelGo" type="button">Dene</button>
+    </div>
+    <p class="pong-hint">Yeşil: doğru yerde · sarı: kelimede var, yeri yanlış · gri: yok.</p>
+    <div class="btns">
+      <button class="btn" id="kelRestart" type="button">Yeni kelime</button>
+    </div>
+  </div>
+
+  <!-- ============ SIRALI HAFIZA ============ -->
+  <div data-screen="simon" style="display:none">
+    <div class="game-top">
+      <h2>Sıralı Hafıza</h2>
+      <button class="btn" data-back type="button">← Oyunlar</button>
+    </div>
+    <div class="status" id="simonStatus">İzle, sonra sırayla tekrarla.</div>
+    <div class="simon-grid" id="simonGrid">
+      <button class="simon-pad" data-pad="0" type="button"></button>
+      <button class="simon-pad" data-pad="1" type="button"></button>
+      <button class="simon-pad" data-pad="2" type="button"></button>
+      <button class="simon-pad" data-pad="3" type="button"></button>
+    </div>
+    <div class="btns">
+      <button class="btn primary" id="simonStart" type="button">Başlat</button>
     </div>
   </div>
 
@@ -322,7 +473,10 @@
     lobby: $("lobby"),
     list: $("list"),
     xox: document.querySelector('[data-screen="xox"]'),
-    pong: document.querySelector('[data-screen="pong"]')
+    pong: document.querySelector('[data-screen="pong"]'),
+    battleship: document.querySelector('[data-screen="battleship"]'),
+    kelime: document.querySelector('[data-screen="kelime"]'),
+    simon: document.querySelector('[data-screen="simon"]')
   };
 
   function show(name){
@@ -335,6 +489,9 @@
     if (name === "xox") xoxEnter();
     if (name === "pong") pongEnter();
     if (name !== "pong") pongLeave();
+    if (name === "battleship") bsEnter();
+    if (name === "kelime") kelEnter();
+    if (name === "simon") simonEnter();
     if (name !== "lobby") stopLobby();
     try{ window.scrollTo(0, 0); }catch(e){}
   }
@@ -356,6 +513,9 @@
   }catch(e){ db = null; }
 
   function other(role){ return role === "fahri" ? "yagmur" : "fahri"; }
+
+  var GAME_NAMES = { xox: "XOX", pong: "Ping Pong", battleship: "Amiral Battı", kelime: "Kelime Tahmini", simon: "Sıralı Hafıza" };
+  function gname(k){ return GAME_NAMES[k] || k; }
 
   function roomDoc(){
     return db.collection("game").doc("room");
@@ -503,7 +663,7 @@
       c.className = "gcard" + (mine ? " voted" : "");
       var lbl = c.querySelector("[data-votes]");
       if (lbl){
-        if (mine) lbl.textContent = "Senin oyun: " + (g === "xox" ? "XOX" : "Ping Pong");
+        if (mine) lbl.textContent = "Senin oyun: " + gname(g);
         else lbl.textContent = "Oy ver →";
       }
     });
@@ -511,9 +671,9 @@
     var note = $("voteNote");
     var o = other(me);
     var parts = [];
-    parts.push("Sen: <b>" + (myVote ? (myVote === "xox" ? "XOX" : "Ping Pong") : "—") + "</b>");
+    parts.push("Sen: <b>" + (myVote ? gname(myVote) : "—") + "</b>");
     var ov = (o === "fahri") ? fah : yag;
-    parts.push(NAMES[o] + ": <b>" + (ov ? (ov === "xox" ? "XOX" : "Ping Pong") : "—") + "</b>");
+    parts.push(NAMES[o] + ": <b>" + (ov ? gname(ov) : "—") + "</b>");
 
     if (fah && yag && fah === yag){
       note.innerHTML = parts.join(" · ") + " — ikiniz de aynı oyunu seçtiniz, açılıyor…";
@@ -532,9 +692,12 @@
 
   function openVoted(game){
     applyMode();
-    show(game === "pong" ? "pong" : "xox");
-    if (game === "xox" && XOX.mode === "online"){ xoxOnlineStart(); if (me === "fahri") xoxOnlineWrite(); }
-    if (game === "pong" && pong.mode === "online") pongOnlineStart();
+    show(GAME_NAMES[game] ? game : "xox");
+    if (game === "xox"){ xoxOnlineStart(); if (me === "fahri") xoxOnlineWrite(); }
+    if (game === "pong") pongOnlineStart();
+    if (game === "battleship") bsOnlineStart();
+    if (game === "kelime") kelOnlineStart();
+    if (game === "simon") simonOnlineStart();
   }
 
   function votesStart(){
@@ -1244,7 +1407,335 @@
     if (saved === "fahri" || saved === "yagmur"){ enterLobby(saved); return; }
     show("gate");
   })();
+  /* ==================== ORTAK: online belge yardımcıları ==================== */
+  function netDoc(id){ return db.collection("game").doc(id); }
+  function netSet(id, data){
+    if (!db || !me) return;
+    data.by = me; data.at = Date.now();
+    try{ var p = netDoc(id).set(data, { merge: true }); if (p && p.catch) p.catch(function(){}); }catch(e){}
+  }
+  function netWatch(id, cb, box, key){
+    if (!db || !me) return;
+    if (box[key]) return;
+    try{
+      var un = netDoc(id).onSnapshot(function(snap){
+        if (snap && snap.exists) cb(snap.data());
+      }, function(){});
+      box[key] = (typeof un === "function") ? un : function(){ try{ un.unsubscribe(); }catch(e){} };
+    }catch(e){}
+  }
+  function netUnwatch(box, key){
+    if (box[key]){ try{ box[key](); }catch(e){} box[key] = null; }
+  }
+
+  /* ==================== AMİRAL BATTI ==================== */
+  var BS = { size: 5, ships: [3, 2], mine: [], shipCells: [], ready: false,
+             foe: [], foeReady: false, turn: "fahri", over: false, unsub: null };
+
+  function bsEmpty(){ var a = []; for (var i = 0; i < BS.size * BS.size; i++) a.push(0); return a; }
+
+  function bsPlaceRandom(){
+    BS.shipCells = [];
+    var ok = false, guard = 0;
+    while (!ok && guard++ < 400){
+      var cells = [], free = bsEmpty();
+      BS.ships.forEach(function(len){
+        var tries = 0, placed = false;
+        while (!placed && tries++ < 200){
+          var horiz = Math.random() < 0.5;
+          var r = Math.floor(Math.random() * (horiz ? BS.size : BS.size - len + 1));
+          var c = Math.floor(Math.random() * (horiz ? BS.size - len + 1 : BS.size));
+          var cand = [];
+          for (var k = 0; k < len; k++) cand.push(horiz ? r * BS.size + c + k : (r + k) * BS.size + c);
+          // komşuluk kontrolü (gemiler değmesin)
+          var clash = cand.some(function(idx){
+            var rr = Math.floor(idx / BS.size), cc = idx % BS.size;
+            for (var dr = -1; dr <= 1; dr++) for (var dc = -1; dc <= 1; dc++){
+              var nr = rr + dr, nc = cc + dc;
+              if (nr < 0 || nc < 0 || nr >= BS.size || nc >= BS.size) continue;
+              if (free[nr * BS.size + nc]) return true;
+            }
+            return false;
+          });
+          if (!clash){ cand.forEach(function(i){ free[i] = 1; }); cells = cells.concat(cand); placed = true; }
+        }
+        if (!placed) return;
+      });
+      ok = true;
+      BS.shipCells = cells;
+    }
+  }
+
+  function bsRender(){
+    var mine = $("bsMine"), foe = $("bsFoe");
+    if (!mine || !foe) return;
+    mine.innerHTML = ""; foe.innerHTML = "";
+    for (var i = 0; i < BS.size * BS.size; i++){
+      var m = document.createElement("div");
+      m.className = "bs-cell" + (BS.shipCells.indexOf(i) >= 0 ? " ship" : "");
+      if (BS.mine[i] === 1){ m.className += " miss"; m.textContent = "·"; }
+      if (BS.mine[i] === 2){ m.className += " hit"; m.textContent = "✕"; }
+      mine.appendChild(m);
+
+      var f = document.createElement("div");
+      f.className = "bs-cell foe";
+      f.setAttribute("data-idx", i);
+      if (BS.foe[i] === 1){ f.className += " miss"; f.textContent = "·"; }
+      if (BS.foe[i] === 2){ f.className += " hit"; f.textContent = "✕"; }
+      f.addEventListener("click", (function(idx){
+        return function(){ bsFire(idx); };
+      })(i));
+      foe.appendChild(f);
+    }
+    var st = $("bsStatus");
+    if (st){
+      if (BS.over) st.innerHTML = "Oyun bitti. <b>Yeniden</b>'e bas.";
+      else if (!BS.ready) st.textContent = "Gemini yerleştir, sonra Hazırım'a bas.";
+      else if (!BS.foeReady) st.textContent = "Rakip gemisini yerleştiriyor…";
+      else if (BS.turn === me) st.innerHTML = "<b>Sıra sende</b> — rakip tahtasına ateş et.";
+      else st.innerHTML = "Sıra <b>" + NAMES[other(me)] + "</b>'de — bekle.";
+    }
+  }
+
+  function bsEnter(){
+    if (!BS.mine.length){ BS.mine = bsEmpty(); BS.foe = bsEmpty(); bsPlaceRandom(); }
+    bsRender();
+    bsOnlineStart();
+  }
+
+  function bsFire(idx){
+    if (!db || !me) return;
+    if (!BS.ready || !BS.foeReady || BS.over) return;
+    if (BS.turn !== me) { bsRender(); return; }
+    if (BS.foe[idx] === 1 || BS.foe[idx] === 2) return;   // aynı yere iki kez
+    // kendi görünümümüzde işaretle; sonucu rakip hesaplar
+    BS.foe[idx] = 1;
+    bsRender();
+    netSet("bs", { shotAt: Date.now(), idx: idx });
+  }
+
+  function bsOnlineStart(){
+    netWatch("bs", function(d){ bsApply(d); }, BS, "unsub");
+  }
+  function bsOnlineStop(){ netUnwatch(BS, "unsub"); }
+
+  function bsApply(d){
+    if (!d || d.by === me) return;
+    if (d.mine){ BS.foeReady = !!d.ready; BS.foeState = (d.state || []).slice(); }
+    if (d.shotAt && d.shotAt !== BS.lastShot){
+      BS.lastShot = d.shotAt;
+      bsIncoming(d.idx);
+    }
+    if (d.result && typeof d.result.idx === "number"){
+      BS.foe[d.result.idx] = d.result.hit ? 2 : 1;
+      if (d.result.sunk) BS.over = true;
+    }
+    if (d.turn) BS.turn = d.turn;
+    if (d.over) BS.over = !!d.over;
+    if (d.resetAt && d.resetAt !== BS.resetAt){ BS.resetAt = d.resetAt; bsResetLocal(); }
+    bsRender();
+  }
+
+  // Rakibin bize attığı atış: kendi tahtamızda sonucu belirle ve geri bildir.
+  function bsIncoming(idx){
+    if (typeof idx !== "number") return;
+    if (BS.mine[idx] === 1 || BS.mine[idx] === 2) return;   // tekrar atış
+    var isShip = BS.shipCells.indexOf(idx) >= 0;
+    BS.mine[idx] = isShip ? 2 : 1;
+    var sunk = isShip && BS.shipCells.every(function(c){ return BS.mine[c] === 2; });
+    BS.over = !!sunk;
+    BS.turn = other(me);
+    bsRender();
+    netSet("bs", { result: { idx: idx, hit: isShip, sunk: !!sunk }, turn: BS.turn, over: BS.over, by: me });
+    if (BS.over){ var st = $("bsStatus"); if (st) st.innerHTML = "<b>" + NAMES[other(me)] + "</b> kazandı!"; }
+  }
+
+  function bsResetLocal(){
+    BS.mine = bsEmpty(); BS.foe = bsEmpty(); BS.ready = false; BS.foeReady = false;
+    BS.turn = "fahri"; BS.over = false; BS.round = (BS.round || 0) + 1;
+    bsPlaceRandom(); bsRender();
+  }
+
+  /* ==================== KELİME TAHMİNİ ==================== */
+  var KEL_WORDS = ["KİTAP","KALEM","DENİZ","BULUT","ÇİÇEK","GÜNEŞ","YILDIZ","ORMAN","KEDİ","KÖPEK",
+                   "MASKE","TARÇIN","SEVGİ","UMUT","RÜZGAR","PATİKA","KELEBEK","SANDAL","MARTI","ÇAYIR"];
+  var KEL = { secret: "", tries: [], max: 6, done: false, unsub: null, lastSet: 0 };
+
+  function kelPick(){ return KEL_WORDS[Math.floor(Math.random() * KEL_WORDS.length)]; }
+
+  function kelScore(guess, secret){
+    var res = [], used = [];
+    for (var i = 0; i < 5; i++){ res[i] = "no"; }
+    for (var i2 = 0; i2 < 5; i2++){
+      if (guess[i2] === secret[i2]){ res[i2] = "ok"; used[i2] = true; }
+    }
+    for (var i3 = 0; i3 < 5; i3++){
+      if (res[i3] === "ok") continue;
+      for (var j = 0; j < 5; j++){
+        if (used[j] || secret[j] !== guess[i3]) continue;
+        res[i3] = "near"; used[j] = true; break;
+      }
+    }
+    return res;
+  }
+
+  function kelRender(){
+    var g = $("kelGrid");
+    if (!g) return;
+    g.innerHTML = "";
+    for (var t = 0; t < KEL.max; t++){
+      var row = document.createElement("div");
+      row.className = "kel-row";
+      var guess = KEL.tries[t] ? KEL.tries[t].g : "";
+      var marks = KEL.tries[t] ? KEL.tries[t].m : null;
+      for (var c = 0; c < 5; c++){
+        var cell = document.createElement("div");
+        cell.className = "kel-cell" + (marks ? " " + marks[c] : "");
+        cell.textContent = guess[c] || "";
+        row.appendChild(cell);
+      }
+      g.appendChild(row);
+    }
+    var st = $("kelStatus");
+    if (st){
+      if (KEL.done === "win") st.innerHTML = "Buldun! 🎉 Kelime: <b>" + KEL.secret + "</b>";
+      else if (KEL.done === "lose") st.innerHTML = "Hakkın bitti. Kelime: <b>" + KEL.secret + "</b>";
+      else st.textContent = "5 harfli kelimeyi tahmin et. Kalan hak: " + (KEL.max - KEL.tries.length);
+    }
+  }
+
+  function kelEnter(){
+    if (!KEL.secret){ KEL.secret = kelPick(); }
+    kelRender();
+    kelOnlineStart();
+  }
+
+  function kelGuess(word){
+    word = (word || "").toLocaleUpperCase("tr-TR").trim();
+    if (KEL.done) return;
+    if (word.length !== 5){ $("kelStatus").textContent = "5 harfli bir kelime yaz."; return; }
+    var m = kelScore(word, KEL.secret);
+    KEL.tries.push({ g: word, m: m });
+    if (word === KEL.secret) KEL.done = "win";
+    else if (KEL.tries.length >= KEL.max) KEL.done = "lose";
+    $("kelInput").value = "";
+    kelRender();
+  }
+
+  // Kelime Tahmini: herkes kendi kelimesini çözer, sıra paylaşılmaz.
+  function kelOnlineStart(){}
+  function kelOnlineStop(){}
+
+  /* ==================== SIRALI HAFIZA ==================== */
+  var SIMON = { seq: [], step: 0, playing: false, showing: false, level: 0, over: false, unsub: null };
+
+  function simonPad(idx, on){
+    var pads = document.querySelectorAll(".simon-pad");
+    var el = pads && pads[idx];
+    if (!el) return;
+    if (on) el.className = "simon-pad lit";
+    else el.className = "simon-pad";
+  }
+
+  function simonFlash(idx, ms){
+    return new Promise(function(res){
+      simonPad(idx, true);
+      setTimeout(function(){ simonPad(idx, false); setTimeout(res, 120); }, ms || 380);
+    });
+  }
+
+  function simonShow(){
+    SIMON.showing = true;
+    var i = 0;
+    (function next(){
+      if (i >= SIMON.seq.length){ SIMON.showing = false; SIMON.step = 0; return; }
+      simonFlash(SIMON.seq[i++], 360).then(next);
+    })();
+    $("simonStatus").textContent = "İzle…";
+  }
+
+  function simonNextRound(){
+    SIMON.seq.push(Math.floor(Math.random() * 4));
+    SIMON.level = SIMON.seq.length;
+    simonShow();
+  }
+
+  function simonEnter(){ simonRender(); simonOnlineStart(); }
+
+  function simonRender(){
+    var st = $("simonStatus");
+    if (!st) return;
+    if (SIMON.over) st.innerHTML = "Yanlış! Ulaşılan seviye: <b>" + SIMON.level + "</b>";
+    else if (SIMON.showing) st.textContent = "İzle…";
+    else if (SIMON.seq.length) st.innerHTML = "Sıra sende — <b>" + SIMON.level + "</b> adımı tekrarla.";
+    else st.textContent = "Başlat'a bas, sırayı izle, sonra tekrarla.";
+  }
+
+  function simonTap(idx){
+    if (SIMON.showing || SIMON.over || !SIMON.seq.length) return;
+    simonFlash(idx, 220);
+    if (SIMON.seq[SIMON.step] === idx){
+      SIMON.step++;
+      if (SIMON.step >= SIMON.seq.length){ simonRender(); setTimeout(simonNextRound, 500); }
+    } else {
+      SIMON.over = true;
+      simonRender();
+      netSet("simon", { level: SIMON.level, over: true, by: me });
+    }
+  }
+
+  function simonStart(){
+    SIMON.seq = []; SIMON.step = 0; SIMON.level = 0; SIMON.over = false;
+    simonRender();
+    simonNextRound();
+  }
+
+  // Sıralı Hafıza: herkes kendi dizisini tekrarlar; sadece "kim kaç seviyeye
+  // ulaştı" paylaşılır, dizi paylaşılmaz.
+  function simonOnlineStart(){}
+  function simonOnlineStop(){}
+
+  function simonApply(d){
+    if (!d || d.by === me) return;
+    if (d.over && typeof d.level === "number" && !SIMON.over){
+      var st = $("simonStatus");
+      if (st) st.innerHTML = NAMES[d.by] + " <b>" + d.level + "</b> seviyede elendi. Sıra sende!";
+    }
+  }
+
+  /* ==================== OYUN DÜĞMELERİ ==================== */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-back]"), function(b){
+    b.addEventListener("click", function(){ show("list"); });
+  });
+
+  if ($("bsPlace")) $("bsPlace").addEventListener("click", function(){ bsPlaceRandom(); bsRender(); });
+  if ($("bsReady")) $("bsReady").addEventListener("click", function(){
+    if (!BS.mine.length){ BS.mine = bsEmpty(); BS.foe = bsEmpty(); bsPlaceRandom(); }
+    BS.ready = true; bsRender();
+    netSet("bs", { mine: true, ready: true, turn: BS.turn || "fahri", state: BS.mine.slice(), round: BS.round || 0 });
+  });
+  if ($("bsRestart")) $("bsRestart").addEventListener("click", function(){
+    BS.round = (BS.round || 0) + 1;
+    bsResetLocal();
+    netSet("bs", { resetAt: Date.now(), mine: true, ready: false, turn: "fahri", state: BS.mine.slice(), round: BS.round });
+  });
+
+  if ($("kelGo")) $("kelGo").addEventListener("click", function(){ kelGuess($("kelInput").value); });
+  if ($("kelInput")) $("kelInput").addEventListener("keydown", function(e){
+    if (e.key === "Enter") kelGuess($("kelInput").value);
+  });
+  if ($("kelRestart")) $("kelRestart").addEventListener("click", function(){
+    KEL.secret = kelPick(); KEL.tries = []; KEL.done = false; kelRender();
+  });
+
+  if ($("simonStart")) $("simonStart").addEventListener("click", simonStart);
+  Array.prototype.forEach.call(document.querySelectorAll(".simon-pad"), function(p){
+    p.addEventListener("click", function(){ simonTap(parseInt(p.getAttribute("data-pad"), 10)); });
+  });
+
   window.FY_GAMES = { show: show, xox: XOX, pong: pong, enterLobby: enterLobby,
+    bs: BS, kel: KEL, simon: SIMON, kelScore: kelScore, bsFire: bsFire, simonStart: simonStart,
+    bsEnter: bsEnter, kelEnter: kelEnter, simonEnter: simonEnter,
     pongWrite: function(){ pongOnlineWrite(); }, xoxWrite: function(){ xoxOnlineWrite(); } };
 })();
 </script>

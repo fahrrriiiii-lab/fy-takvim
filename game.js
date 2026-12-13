@@ -676,6 +676,20 @@
     return best;
   }
 
+  function nearestStationOfKind(kind) {
+    var list = state.restaurant.items.filter(function (it) { return it.kind === kind; });
+    if (!list.length) return null;
+    var p = players[state.role];
+    var best = null, bestD = Infinity;
+    list.forEach(function (it) {
+      var f = G.footprint(it);
+      var dx = (f.x + f.w / 2) - p.x, dy = (f.y + f.h / 2) - p.y;
+      var d = Math.hypot(dx, dy);
+      if (d < bestD) { bestD = d; best = it; }
+    });
+    return best;
+  }
+
   // En yakın istasyon: eşyanın kapladığı dikdörtgenin KENARINA olan uzaklık
   // ölçülür (merkeze değil), böylece 2×1'lik fırının yanında durmak yeter.
   function nearestStation() {
@@ -717,6 +731,7 @@
   function interact() {
     var p = players[state.role];
     if (state.busyUntil > Date.now()) { toast(state.busyLabel || "Biraz bekle…"); return; }
+    state.busyLabel = "";
     p.hand = state.myHand;   // elin tek kaynağı state.myHand
 
     // 1) elinde tabak varsa ve müşteri yakındaysa: servis
@@ -764,13 +779,23 @@
       var step = recipe.steps[p.hand.step];
       var need = recipe.stations[step];
       if (need !== st.kind) {
-        toast(step + " için " + stationLabel(need) + " gerekiyor.");
+        // Doğru istasyona kendiliğinden yürü: oyuncu istasyon aramak zorunda
+        // kalmasın.
+        var target = nearestStationOfKind(need);
+        if (target) {
+          var tf = G.footprint(target);
+          players[state.role].x = tf.x + tf.w / 2;
+          players[state.role].y = tf.y + tf.h + 0.4;
+          pushMe();
+          toast(step + " için " + stationLabel(need) + " — oraya geçtin, tekrar Etkileşim.");
+        } else {
+          toast(step + " için " + stationLabel(need) + " gerekiyor (mağazadan alabilirsin).");
+        }
         return;
       }
-      if (slotCount(st) <= stationState(st).slots.length) {
-        toast("İstasyon dolu — bitmesini bekle, sonra Etkileşim ile tabağı al.");
-        return;
-      }
+      // İstasyon doluysa bile çalışabilir: eski tabaklar temizlenir.
+      var busy = stationState(st).slots.length;
+      if (slotCount(st) <= busy) stationState(st).slots = stationState(st).slots.slice(busy - slotCount(st) + 1);
       startStep(p, st, recipe, step);
       return;
     }
@@ -806,7 +831,26 @@
     toast(step + "…");
     setTimeout(function () {
       slot.done = true;
-      if (Date.now() >= state.busyUntil) { state.busyLabel = ""; p.busyLabel = ""; }
+      state.busyUntil = 0;
+      state.busyLabel = "";
+      p.busyUntil = 0;
+      p.busyLabel = "";
+      // İş bitince tabak kendiliğinden eline döner (oyuncu beklemek zorunda
+      // kalmaz, tabak istasyonda kaybolmaz).
+      if (!state.myHand && !slot.taken) {
+        slot.taken = true;
+        stationState(st).slots = stationState(st).slots.filter(function (x) { return x !== slot; });
+        state.myHand = slot.hand;
+        if (state.myHand) state.myHand.step = Math.min(state.myHand.step + 1, G.RECIPES[state.myHand.food].steps.length);
+        p.hand = state.myHand;
+        pushMe();
+        if (state.myHand && state.myHand.step >= G.RECIPES[state.myHand.food].steps.length) {
+          state.myHand.plated = true;
+          toast(G.RECIPES[state.myHand.food].name + " hazır! Müşteriye götür.");
+        } else if (state.myHand) {
+          toast(slot.label + " tamam · sıradaki: " + G.RECIPES[state.myHand.food].steps[state.myHand.step]);
+        }
+      }
       updateHand();
     }, dur);
   }
@@ -857,6 +901,7 @@
         pushMe();
         updateHand();
         $("menuModal").hidden = true;
+        pushMe();
         toast(G.RECIPES[f].name + " hazırlığı başladı.");
       });
       box.appendChild(b);

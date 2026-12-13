@@ -598,4 +598,4 @@
     emptyStats: emptyStats, closeDay: closeDay,
     computeSession: computeSession, formatClock: formatClock, timeState: timeState,
   };
-})(window);
+})(typeof window !== "undefined" ? window : globalThis);

@@ -1441,13 +1441,7 @@
     pongDraw();
   });
 
-  /* ================= başlangıç ================= */
-  (function restoreSession(){
-    var saved = null;
-    try{ saved = localStorage.getItem(ROLE_KEY); }catch(e){}
-    if (saved === "fahri" || saved === "yagmur"){ enterLobby(saved); return; }
-    show("gate");
-  })();
+  /* ================= başlangıç (script sonunda çalışır) ================= */
   /* ==================== ORTAK: online belge yardımcıları ==================== */
   function netDoc(id){ return db.collection("game").doc(id); }
   function netSet(id, data){
@@ -1846,6 +1840,27 @@
   Array.prototype.forEach.call(document.querySelectorAll(".simon-pad"), function(p){
     p.addEventListener("click", function(){ simonTap(parseInt(p.getAttribute("data-pad"), 10)); });
   });
+
+  // --- açılış: her durumda bir ekran göster, asla beyaz sayfa bırakma ---
+  (function boot(){
+    function toGate(){
+      try{ show("gate"); }catch(e){
+        // show() de patlarsa en azından şifre ekranını elle aç
+        var g = document.getElementById("gate");
+        if (g) g.style.display = "block";
+      }
+    }
+    try{
+      var saved = null;
+      try{ saved = localStorage.getItem(ROLE_KEY); }catch(e){}
+      if (saved === "fahri" || saved === "yagmur"){
+        try{ enterLobby(saved); }
+        catch(e){ toGate(); }        // lobi kurulamazsa şifre ekranına düş
+        return;
+      }
+      toGate();
+    }catch(e){ toGate(); }
+  })();
 
   window.FY_GAMES = { show: show, xox: XOX, pong: pong, enterLobby: enterLobby,
     bs: BS, kel: KEL, simon: SIMON, kelScore: kelScore, bsFire: bsFire, simonStart: simonStart,

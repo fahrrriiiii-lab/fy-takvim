@@ -269,7 +269,6 @@
       <div class="plist" id="lobbyPlayers"></div>
       <div class="spin" id="lobbySpin"></div>
       <div class="rot-warn hide" id="rotWarn">Telefonunu yatay çevir — oyunlar yatay ekranda daha rahat oynanıyor.</div>
-      <button class="btn" id="lobbyCall" type="button" style="display:none;margin-bottom:10px;width:100%"></button>
       <div class="btns">
         <button class="btn primary" id="lobbyGo" type="button">Oyunlara geç</button>
         <button class="btn" id="lobbyLeave" type="button">Çık</button>
@@ -586,45 +585,7 @@
     }
     $("lobbySpin").style.display = both ? "none" : "block";
     $("lobbyWho").textContent = NAMES[me] + " olarak girdin";
-    renderCallButton(o, both);
   }
-
-  /* ---- partneri gerçek cihaz bildirimiyle çağır ----
-     Firestore'a game/call yazar; .github/workflows/game-call.yml bunu
-     görüp scripts/game-push.js ile FCM bildirimi gönderir. 90 sn'lik
-     yerel bekleme, bildirimin spam'e dönüşmesini engeller. */
-  var CALL_COOLDOWN_MS = 90000;
-  function lastCallAt(){
-    try{ return Number(localStorage.getItem("fyGameCallAt") || 0); }catch(e){ return 0; }
-  }
-  function renderCallButton(o, both){
-    var btn = $("lobbyCall");
-    if (!btn) return;
-    if (!db || !me || both){ btn.style.display = "none"; return; }
-    var waitLeft = CALL_COOLDOWN_MS - (Date.now() - lastCallAt());
-    btn.style.display = "block";
-    if (waitLeft > 0){
-      btn.disabled = true;
-      btn.textContent = "Çağrıldı · " + Math.ceil(waitLeft / 1000) + " sn sonra tekrar";
-    } else {
-      btn.disabled = false;
-      btn.textContent = NAMES[o] + "'u bildirimle çağır 🔔";
-    }
-  }
-  function callPartner(){
-    if (!db || !me) return;
-    var now = Date.now();
-    if (now - lastCallAt() < CALL_COOLDOWN_MS) return;
-    try{ localStorage.setItem("fyGameCallAt", String(now)); }catch(e){}
-    try{
-      var p = db.collection("game").doc("call").set({
-        caller: me, target: other(me), at: now, handled: false
-      });
-      if (p && p.catch) p.catch(function(){});
-    }catch(e){}
-    renderLobby();
-  }
-  if ($("lobbyCall")) $("lobbyCall").addEventListener("click", callPartner);
 
   function checkRotation(){
     var portrait = window.innerHeight > window.innerWidth;
@@ -1244,28 +1205,32 @@
     }
   }
 
-  // HER İKİ TARAF DA AYNI ŞEMAYI YAZAR. Kok neden: ev sahibi yalnizca
-  // {ball, score, running, over, leftY} yaziyordu; misafirin listener'i ise
-  // "if (!d.ball) return" ile basliyordu -> misafirin raket yazisi ev sahibinde
-  // HIC islenmiyordu. Artik iki taraf da ball + leftY + rightY + score yazar;
-  // kendi yazdigimiz degerleri geri almayiz (host->leftY, guest->rightY).
+  // Kök neden (önceki düzeltmeden sonra da titreme sürüyordu): merge:true
+  // ile yazarken iki taraf da leftY+rightY+ball+score gibi TÜM alanları
+  // dolduruyordu. Misafir tarafta bu alanların çoğu zaten sadece tahmin/
+  // yumuşatma sonucuydu (pongSmoothRemotes, pongGuestStep) — yani misafir,
+  // ev sahibinin az önce yazdığı gerçek top/raket verisini kendi tahmini
+  // kopyasıyla eziyordu, bu da sonsuz bir titreme döngüsü yaratıyordu.
+  // Artık her taraf SADECE kendi sahip olduğu alanları yazıyor: ev sahibi
+  // (fahri) top/skor/durum/sol raket, misafir (yagmur) sadece sağ raket.
+  // merge:true sayesinde yazılmayan alanlar olduğu gibi kalır.
   function pongOnlineWrite(force){
     if (!db || !me || !pong.online) return;
     var now = Date.now();
     if (!force && now - pong.pushAt < 90) return;   // saniyede ~11 yazma
     pong.pushAt = now;
-    var doc = {
-      by: me,
-      at: now,
-      mode: pong.mode,
-      ball: { x: Math.round(pong.ball.x), y: Math.round(pong.ball.y),
-              vx: Math.round(pong.ball.vx), vy: Math.round(pong.ball.vy) },
-      score: pong.score,
-      running: pong.running,
-      over: pong.over,
-      leftY: Math.round(pong.left.y),
-      rightY: Math.round(pong.right.y)
-    };
+    var doc = { by: me, at: now };
+    if (pong.host){
+      doc.mode = pong.mode;
+      doc.ball = { x: Math.round(pong.ball.x), y: Math.round(pong.ball.y),
+                   vx: Math.round(pong.ball.vx), vy: Math.round(pong.ball.vy) };
+      doc.score = pong.score;
+      doc.running = pong.running;
+      doc.over = pong.over;
+      doc.leftY = Math.round(pong.left.y);
+    } else {
+      doc.rightY = Math.round(pong.right.y);
+    }
     try{
       var p = db.collection("game").doc("pong").set(doc, { merge: true });
       if (p && p.catch) p.catch(function(){});

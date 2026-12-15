@@ -7,9 +7,12 @@ name: Game call notification
 
 on:
   schedule:
-    # Her 2 dakikada bir çağrı isteği var mı diye bakar.
-    # (GitHub zamanlanmış işleri birkaç dakika geciktirebilir.)
+    # Yedek olarak dursun, ama reminders.yml'de de görüldüğü gibi GitHub'ın
+    # kendi zamanlayıcısı bu sıklıkta güvenilir değil — gerçek tetikleyici
+    # cron-job.org'un aşağıdaki repository_dispatch'i çağırması olmalı.
     - cron: "*/2 * * * *"
+  repository_dispatch:
+    types: [game-call]
   workflow_dispatch:
     inputs:
       caller:
@@ -38,6 +41,9 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           CALLER: ${{ github.event.inputs.caller }}
+          # repository_dispatch ile tetiklendiğinde game-push.js bunu okuyup
+          # client_payload.caller'ı kullanıyor (reminders.yml'deki ile aynı desen).
+          GAME_EVENT: ${{ toJson(github.event) }}
         run: |
           if [ -z "$CALLER" ] || [ "$CALLER" = "auto" ]; then
             node scripts/game-push.js

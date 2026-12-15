@@ -269,6 +269,7 @@
       <div class="plist" id="lobbyPlayers"></div>
       <div class="spin" id="lobbySpin"></div>
       <div class="rot-warn hide" id="rotWarn">Telefonunu yatay çevir — oyunlar yatay ekranda daha rahat oynanıyor.</div>
+      <button class="btn" id="lobbyCall" type="button" style="display:none;margin-bottom:10px;width:100%"></button>
       <div class="btns">
         <button class="btn primary" id="lobbyGo" type="button">Oyunlara geç</button>
         <button class="btn" id="lobbyLeave" type="button">Çık</button>
@@ -585,7 +586,45 @@
     }
     $("lobbySpin").style.display = both ? "none" : "block";
     $("lobbyWho").textContent = NAMES[me] + " olarak girdin";
+    renderCallButton(o, both);
   }
+
+  /* ---- partneri gerçek cihaz bildirimiyle çağır ----
+     Firestore'a game/call yazar; .github/workflows/game-call.yml bunu
+     görüp scripts/game-push.js ile FCM bildirimi gönderir. 90 sn'lik
+     yerel bekleme, bildirimin spam'e dönüşmesini engeller. */
+  var CALL_COOLDOWN_MS = 90000;
+  function lastCallAt(){
+    try{ return Number(localStorage.getItem("fyGameCallAt") || 0); }catch(e){ return 0; }
+  }
+  function renderCallButton(o, both){
+    var btn = $("lobbyCall");
+    if (!btn) return;
+    if (!db || !me || both){ btn.style.display = "none"; return; }
+    var waitLeft = CALL_COOLDOWN_MS - (Date.now() - lastCallAt());
+    btn.style.display = "block";
+    if (waitLeft > 0){
+      btn.disabled = true;
+      btn.textContent = "Çağrıldı · " + Math.ceil(waitLeft / 1000) + " sn sonra tekrar";
+    } else {
+      btn.disabled = false;
+      btn.textContent = NAMES[o] + "'u bildirimle çağır 🔔";
+    }
+  }
+  function callPartner(){
+    if (!db || !me) return;
+    var now = Date.now();
+    if (now - lastCallAt() < CALL_COOLDOWN_MS) return;
+    try{ localStorage.setItem("fyGameCallAt", String(now)); }catch(e){}
+    try{
+      var p = db.collection("game").doc("call").set({
+        caller: me, target: other(me), at: now, handled: false
+      });
+      if (p && p.catch) p.catch(function(){});
+    }catch(e){}
+    renderLobby();
+  }
+  if ($("lobbyCall")) $("lobbyCall").addEventListener("click", callPartner);
 
   function checkRotation(){
     var portrait = window.innerHeight > window.innerWidth;
@@ -1317,6 +1356,13 @@
   }
 
   function pongOnlineStart(){
+    // Kök neden düzeltmesi: bu fonksiyon hem pongEnter() içinden (mod
+    // "online" ise) hem de oylamayla oyun açılırken openVoted() içinden
+    // art arda çağrılıyordu. Önce temizlemeden yeniden abone olunca eski
+    // dinleyici hiç kapanmadan ikinci bir tane açılıyor, her güncelleme iki
+    // kez işlenip iki kez ağa geri yazılıyordu (top/raket titremesi).
+    // Diğer oyunlardaki gibi (bkz. bsOnlineStart) önce temiz tahtaya başla.
+    pongOnlineStop();
     var line = $("pongOnline");
     pong.host = (me === "fahri");
     if (!db || !me){
@@ -1798,8 +1844,13 @@
 
   // Sıralı Hafıza: herkes kendi dizisini tekrarlar; sadece "kim kaç seviyeye
   // ulaştı" paylaşılır, dizi paylaşılmaz.
-  function simonOnlineStart(){}
-  function simonOnlineStop(){}
+  // simonTap() zaten "kim kaç seviyede elendi" bilgisini netSet("simon", ...)
+  // ile yazıyordu, ama onu geri okuyacak bir dinleyici hiç kurulmamıştı —
+  // simonApply() bu yüzden hiç çağrılmıyordu. netWatch/netUnwatch (yukarıda,
+  // Amiral Battı'nın da kullandığı aynı yardımcı) tekrar çağrılsa bile
+  // ikinci bir dinleyici açmaz, SIMON.unsub alanını kullanır.
+  function simonOnlineStart(){ netWatch("simon", simonApply, SIMON, "unsub"); }
+  function simonOnlineStop(){ netUnwatch(SIMON, "unsub"); }
 
   function simonApply(d){
     if (!d || d.by === me) return;

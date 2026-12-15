@@ -1,4 +1,4 @@
-// Sends the "come to the restaurant" push when one of the two opens the game
+// Sends the "come play" push when one of the two opens the games room
 // and the other one is not there yet.
 //
 // The game page does not hold any service account key: when one of the two
@@ -21,7 +21,9 @@
 const crypto = require("crypto");
 
 const PROJECT_ID = "fy-takvim";
-const GAME_URL = "https://fahrrriiiii-lab.github.io/fy-takvim/game.html";
+// Dosya adı "oyunlar.html" — "game.html" diye bir sayfa hiç var olmadı,
+// eski link 404 veriyordu ve bildirime dokunan kişi hiçbir yere gidemiyordu.
+const GAME_URL = "https://fahrrriiiii-lab.github.io/fy-takvim/oyunlar.html";
 
 const NAMES = { fahri: "Fahri", yagmur: "Yağmur" };
 
@@ -72,7 +74,7 @@ function fieldStr(doc, name) {
 }
 
 function callBody(caller) {
-  return `${NAMES[caller] || "Eşin"} seni oyuna çağırıyor! Restorana gel.`;
+  return `${NAMES[caller] || "Eşin"} seni oyuna çağırıyor! Oyun odasına gel.`;
 }
 
 async function sendPush(accessToken, token, body) {
@@ -86,8 +88,8 @@ async function sendPush(accessToken, token, body) {
     body: JSON.stringify({
       message: {
         token,
-        notification: { title: "Restoran oyunu", body },
-        data: { title: "Restoran oyunu", body, url: GAME_URL, kind: "game-call" },
+        notification: { title: "Oyun çağrısı", body },
+        data: { title: "Oyun çağrısı", body, url: GAME_URL, kind: "game-call" },
         webpush: { fcm_options: { link: GAME_URL } },
       },
     }),
@@ -136,7 +138,7 @@ async function main() {
   if (DRY) {
     const who = caller || "fahri";
     console.log(`[dry-run] ${NAMES[who]} -> ${NAMES[who === "fahri" ? "yagmur" : "fahri"]}`);
-    console.log(`[dry-run] başlık: Restoran oyunu`);
+    console.log(`[dry-run] başlık: Oyun çağrısı`);
     console.log(`[dry-run] gövde: ${callBody(who)}`);
     console.log(`[dry-run] link: ${GAME_URL}`);
     console.log("[dry-run] Hiçbir şey gönderilmedi (servis hesabı gerekmiyor).");

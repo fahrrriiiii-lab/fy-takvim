@@ -774,7 +774,8 @@
     mode: "ai",          // "ai" | "two" | "online"
     wins: [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]],
     onlineUnsub: null,
-    lastWrite: 0
+    lastWrite: 0,
+    starter: "fahri"     // bu turda kim X (ilk hamleyi yapan) — her yeni oyunda değişir
   };
 
   var xoxBoardEl = $("xoxBoard");
@@ -884,7 +885,12 @@
   }
 
   /* ---- XOX online (iki telefon) ---- */
-  function xoxMyMark(){ return me === "fahri" ? "X" : "O"; }
+  // Kök neden: xoxMyMark() daima "fahri = X" döndürüyordu, yani X her zaman
+  // ilk hamleyi yapar (bkz. xoxNew: turn="X") ve bu yüzden ilk hamleyi hep
+  // aynı kişi yapıyordu. Artık kimin X olduğu XOX.starter'da tutuluyor ve
+  // Firestore'daki "xox" belgesiyle paylaşılıyor; Yeniden Başlat'a her
+  // basıldığında değişiyor (bkz. xoxRestart tıklaması).
+  function xoxMyMark(){ return me === XOX.starter ? "X" : "O"; }
 
   function xoxOnlineWrite(){
     if (!db || !me) return;
@@ -895,6 +901,7 @@
         state: XOX.state,
         turn: XOX.turn,
         over: XOX.over,
+        starter: XOX.starter,
         by: me,
         at: nowTs
       }, { merge: true });
@@ -904,6 +911,8 @@
 
   function xoxOnlineRender(d){
     if (!d || !d.state) return;
+    // başlatıcı bilgisini her zaman senkron tut (yankı korumasından önce bile).
+    if (d.starter === "fahri" || d.starter === "yagmur") XOX.starter = d.starter;
     // kendi son yazdığımız anın yankısını yok say (tahta titremesin)
     // yalnızca sıradaki oyuncu değil, kendi yazdığımız eski tahta da uygulanır;
     // yankı koruması yalnızca kısa süreli (600 ms) tutulur ki hamle kaybolmasın.
@@ -930,7 +939,7 @@
     if (!db || !me) return;
     try{
       var p = db.collection("game").doc("xox").set({
-        state: ["","","","","","","","",""], turn: "X", over: false, by: me, at: Date.now()
+        state: ["","","","","","","","",""], turn: "X", over: false, starter: XOX.starter, by: me, at: Date.now()
       }, { merge: true });
       if (p && p.catch) p.catch(function(){});
     }catch(e){}
@@ -973,6 +982,9 @@
 
   $("xoxBack").addEventListener("click", function(){ show("list"); });
   $("xoxRestart").addEventListener("click", function(){
+    // her "Yeniden Başlat" ile sıra değişsin — ilk hamleyi sürekli aynı
+    // kişi yapmasın.
+    if (XOX.mode === "online") XOX.starter = (XOX.starter === "fahri") ? "yagmur" : "fahri";
     xoxNew();
     if (XOX.mode === "online") xoxOnlineWrite();
   });

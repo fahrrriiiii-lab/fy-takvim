@@ -751,8 +751,8 @@
     pong.mode = "online";
     XOX.mode = "online";
     var pm = $("pongMode"), xm = $("xoxMode");
-    if (pm) pm.textContent = "Rakip: " + (pong.mode === "two" ? "İki kişi" : pong.mode === "online" ? "Yağmur (online)" : "Bilgisayar");
-    if (xm) xm.textContent = "Rakip: " + (XOX.mode === "two" ? "İki kişi" : XOX.mode === "online" ? "Yağmur (online)" : "Bilgisayar");
+    if (pm) pm.textContent = "Rakip: " + (pong.mode === "two" ? "İki kişi" : pong.mode === "online" ? (NAMES[other(me)] + " (online)") : "Bilgisayar");
+    if (xm) xm.textContent = "Rakip: " + (XOX.mode === "two" ? "İki kişi" : XOX.mode === "online" ? (NAMES[other(me)] + " (online)") : "Bilgisayar");
   }
   $("lobbyLeave").addEventListener("click", function(){
     stopLobby();
@@ -990,7 +990,7 @@
   });
   $("xoxMode").addEventListener("click", function(){
     XOX.mode = XOX.mode === "ai" ? "two" : XOX.mode === "two" ? "online" : "ai";
-    $("xoxMode").textContent = "Rakip: " + (XOX.mode === "ai" ? "Bilgisayar" : XOX.mode === "two" ? "İki kişi" : "Yağmur (online)");
+    $("xoxMode").textContent = "Rakip: " + (XOX.mode === "ai" ? "Bilgisayar" : XOX.mode === "two" ? "İki kişi" : (NAMES[other(me)] + " (online)"));
     if (XOX.mode === "online"){
       xoxNew();
       xoxOnlineStart();
@@ -1275,8 +1275,14 @@
     }
     if (!pong.host){
       var sinceApply = pong.lastApply ? Math.round((Date.now() - pong.lastApply) / 1000) : null;
-      if (sinceApply === null) bits.push("⚠️ karşı taraftan hiç veri gelmedi");
-      else if (sinceApply > 3) bits.push("⚠️ son veri " + sinceApply + " sn önce — bağlantı kopmuş olabilir");
+      var sinceStart = pong.onlineStartedAt ? (Date.now() - pong.onlineStartedAt) : 0;
+      if (sinceApply === null){
+        // İlk bağlantı kurulması (özellikle mobil veri/4G'de) birkaç saniye
+        // sürebiliyor — bunu hemen "⚠️ hata" gibi göstermek yanıltıcıydı.
+        // 8 saniyeye kadar normal "bağlanıyor" say, ondan sonra uyar.
+        bits.push(sinceStart < 8000 ? "bağlanıyor…" : "⚠️ karşı taraftan hiç veri gelmedi");
+      }
+      else if (sinceApply > 5) bits.push("⚠️ son veri " + sinceApply + " sn önce — bağlantı kopmuş olabilir");
       else bits.push("veri akıyor (" + sinceApply + " sn önce)");
     }
     line.innerHTML = bits.join(" · ");
@@ -1376,7 +1382,7 @@
     var line = $("pongOnline");
     pong.host = (me === "fahri");
     pong.writeOk = 0; pong.writeErr = 0; pong.lastWriteErrMsg = null;
-    pong.lastApply = null; pong.subErr = null;
+    pong.lastApply = null; pong.subErr = null; pong.onlineStartedAt = Date.now();
     if (!db || !me){
       if (line){ line.style.display = "block"; line.textContent = "Online oyun için şifreyle girmen gerekiyor."; }
       return;
@@ -1444,7 +1450,7 @@
   });
   $("pongMode").addEventListener("click", function(){
     pong.mode = pong.mode === "ai" ? "two" : pong.mode === "two" ? "online" : "ai";
-    $("pongMode").textContent = "Rakip: " + (pong.mode === "ai" ? "Bilgisayar" : pong.mode === "two" ? "İki kişi" : "Yağmur (online)");
+    $("pongMode").textContent = "Rakip: " + (pong.mode === "ai" ? "Bilgisayar" : pong.mode === "two" ? "İki kişi" : (NAMES[other(me)] + " (online)"));
     pongPause();
     if (pong.mode === "online") pongOnlineStart(); else pongOnlineStop();
     pongStatus();

@@ -1226,6 +1226,9 @@
   // Artık her taraf SADECE kendi sahip olduğu alanları yazıyor: ev sahibi
   // (fahri) top/skor/durum/sol raket, misafir (yagmur) sadece sağ raket.
   // merge:true sayesinde yazılmayan alanlar olduğu gibi kalır.
+  // Teşhis: ağ yazması/alması tamamen sessizce yutuluyordu (.catch(function(){}))
+  // — bozulursa ne host ne de misafir hiçbir şey görmüyordu. Artık sayaç ve
+  // son hata tutuluyor, pongDiagLine() bunu ekrana basıyor (bkz. aşağıda).
   function pongOnlineWrite(force){
     if (!db || !me || !pong.online) return;
     var now = Date.now();
@@ -1245,8 +1248,38 @@
     }
     try{
       var p = db.collection("game").doc("pong").set(doc, { merge: true });
-      if (p && p.catch) p.catch(function(){});
-    }catch(e){}
+      if (p && p.then) p.then(function(){
+        pong.writeOk = (pong.writeOk || 0) + 1;
+        pong.lastWriteOkAt = Date.now();
+      });
+      if (p && p.catch) p.catch(function(err){
+        pong.writeErr = (pong.writeErr || 0) + 1;
+        pong.lastWriteErrMsg = (err && (err.code || err.message)) || "bilinmeyen hata";
+      });
+    }catch(e){
+      pong.writeErr = (pong.writeErr || 0) + 1;
+      pong.lastWriteErrMsg = e.message || "bilinmeyen hata";
+    }
+  }
+
+  // Bağlantı durumunu ekranda görünür yap — konsola bakmadan teşhis edilsin.
+  function pongDiagLine(){
+    var line = $("pongOnline");
+    if (!line || !pong.online) return;
+    var base = pong.host ? "Sen ev sahibisin · Yağmur karşıda" : "Sen misafirsin · Fahri karşıda";
+    var bits = [base];
+    if (pong.writeErr){
+      bits.push("⚠️ yazma hatası ×" + pong.writeErr + " (" + (pong.lastWriteErrMsg || "?") + ")");
+    } else if (pong.writeOk){
+      bits.push("yazma OK ×" + pong.writeOk);
+    }
+    if (!pong.host){
+      var sinceApply = pong.lastApply ? Math.round((Date.now() - pong.lastApply) / 1000) : null;
+      if (sinceApply === null) bits.push("⚠️ karşı taraftan hiç veri gelmedi");
+      else if (sinceApply > 3) bits.push("⚠️ son veri " + sinceApply + " sn önce — bağlantı kopmuş olabilir");
+      else bits.push("veri akıyor (" + sinceApply + " sn önce)");
+    }
+    line.innerHTML = bits.join(" · ");
   }
 
   // Misafir tarafı: paketler arasında topu tahmin ederek ilerlet.
@@ -1342,23 +1375,28 @@
     pongOnlineStop();
     var line = $("pongOnline");
     pong.host = (me === "fahri");
+    pong.writeOk = 0; pong.writeErr = 0; pong.lastWriteErrMsg = null;
+    pong.lastApply = null; pong.subErr = null;
     if (!db || !me){
       if (line){ line.style.display = "block"; line.textContent = "Online oyun için şifreyle girmen gerekiyor."; }
       return;
     }
     pong.online = true;
-    if (line){
-      line.style.display = "block";
-      line.innerHTML = "Sen sol raket" + (pong.host ? "" : "") + " · " + (pong.host ? "Yağmur" : "Fahri") +
-        " karşıda · " + (pong.host ? "top sende" : "top ev sahibinde");
-    }
+    if (line){ line.style.display = "block"; line.textContent = "Bağlanıyor…"; }
     try{
       var un1 = db.collection("game").doc("pong").onSnapshot(function(snap){
         if (snap && snap.exists) pongOnlineApply(snap.data());
-      }, function(){});
+      }, function(err){
+        // Abonelik hatası (ör. izin reddi) önceden tamamen sessizce yutuluyordu.
+        pong.subErr = (err && (err.code || err.message)) || "dinleyici hatası";
+      });
       pong.onlineUnsub = (typeof un1 === "function") ? un1 : function(){ try{ un1.unsubscribe(); }catch(e){} };
-    }catch(e){}
+    }catch(e){ pong.subErr = e.message || "abone olunamadı"; }
     pongListenReq();
+    // Bağlantı durumunu saniyede bir ekrana yaz (yazma/okuma sessizce
+    // başarısız olursa artık görünür oluyor — bkz. pongDiagLine).
+    pong.diagTimer = setInterval(pongDiagLine, 1000);
+    pongDiagLine();
   }
 
   function pongOnlineStop(){
@@ -1369,6 +1407,7 @@
       try{ if (typeof pong.onlineUnsub === "function") pong.onlineUnsub(); else if (pong.onlineUnsub.unsubscribe) pong.onlineUnsub.unsubscribe(); }catch(e){}
       pong.onlineUnsub = null;
     }
+    if (pong.diagTimer){ clearInterval(pong.diagTimer); pong.diagTimer = null; }
     var line = $("pongOnline");
     if (line) line.style.display = "none";
   }

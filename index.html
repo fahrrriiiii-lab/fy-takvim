@@ -1426,6 +1426,15 @@
   .cal-amb .amb-dust.d2{ animation-name:ambDust2; }
   @keyframes ambDust2{ from{ margin-left:6px; margin-top:-6px; } to{ margin-left:-8px; margin-top:8px; } }
 
+  /* --- the calendar fills the phone: no side gutters, nothing cut at the edges --- */
+  @media (max-width:600px){
+    html.cal-lock .stage{ padding-left:0; padding-right:0; max-width:none; }
+    #calendarScreen{ padding-left:0; padding-right:0; }
+    #calendarScreen .cal-body{ padding-left:0; padding-right:0; }
+    #calendarScreen .week-dock{ width:100%; max-width:none; }
+    #calendarScreen .cal-amb{ border-radius:0; }
+  }
+
   /* --- the weekly dock, in the same cinematic language --- */
   .week-dock{ perspective:700px; perspective-origin:50% 100%; }
   .week-dock-track{ transform-style:preserve-3d; }
@@ -1658,9 +1667,6 @@
   .pc-back-text{
     font-size:1.02rem; line-height:1.68;
     color:rgba(245,244,241,.94);
-  }
-  .pc-back-text::first-letter{
-    font-size:1.5em; line-height:1; color:var(--accent); margin-right:.04em;
   }
   .pc-back-foot{ position:relative; z-index:2; }
   .pc-back-meta{ display:inline-flex; align-items:center; gap:.4rem; }
@@ -3048,25 +3054,8 @@
       openBack(c, "yagmur");
     });
     c.btnBack.addEventListener("click", function(e){ e.stopPropagation(); closeBack(c); });
-    c.back.addEventListener("click", function(e){
-      if (e.target.closest && e.target.closest(".pc-back-body")) return;
-      if (e.target.closest && e.target.closest(".pc-back-btn")) return;
-      closeBack(c);
-    });
-    // a tap on the front of the centre card turns it over: to the writer
-    // whose note is there, otherwise to the two-name side
-    el.addEventListener("click", function(e){
-      if (c.date !== selectedDateStr) return;
-      if (c.el.classList.contains("flipped")) return;
-      if (e.target.closest && e.target.closest("button")) return;
-      var n = cardNotes[c.date] && cardNotes[c.date].notes;
-      var who = null;
-      if (n){
-        if (n.fahri && n.fahri.text) who = "fahri";
-        else if (n.yagmur && n.yagmur.text) who = "yagmur";
-      }
-      openBack(c, who);
-    });
+    // the back only closes with its own button: a stray tap on the diary
+    // text must not send the card away
     // tapping the front of a side card brings that day to the centre
     el.addEventListener("click", function(){
       if (c.date === selectedDateStr) return;

@@ -1,0 +1,1067 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>İkimizin Günlüğü</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="fy.">
+<meta name="theme-color" content="#c0613f">
+<style>
+  :root{
+    padding-top: env(safe-area-inset-top,0px);
+    padding-bottom: env(safe-area-inset-bottom,0px);
+    --bg:#fbf6f1;
+    --fg:#2b2420;
+    --muted:#8a7d72;
+    --accent:#c0613f;
+    --accent-2:#5c7267;
+    --card:#ffffff;
+    --line:rgba(43,36,32,.12);
+    --shadow:0 18px 40px -22px rgba(43,36,32,.35);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#1c1815;
+      --fg:#f1e9e1;
+      --muted:#b3a496;
+      --accent:#e2835d;
+      --accent-2:#8fb3a1;
+      --card:#272120;
+      --line:rgba(241,233,225,.14);
+      --shadow:0 18px 40px -22px rgba(0,0,0,.6);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#1c1815;
+    --fg:#f1e9e1;
+    --muted:#b3a496;
+    --accent:#e2835d;
+    --accent-2:#8fb3a1;
+    --card:#272120;
+    --line:rgba(241,233,225,.14);
+    --shadow:0 18px 40px -22px rgba(0,0,0,.6);
+    color-scheme: dark;
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--fg);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    min-height:100%;
+  }
+  h1,h2,h3,.display{
+    font-family:'Fraunces','Space Grotesk',Georgia,serif;
+    font-weight:600;
+    text-wrap:balance;
+  }
+  .stage{
+    padding-left:max(16px, env(safe-area-inset-left,0px));
+    padding-right:max(16px, env(safe-area-inset-right,0px));
+    padding-block:2.2rem 3rem;
+    max-width:560px;
+    margin:0 auto;
+    min-height:100%;
+    display:flex;
+    flex-direction:column;
+  }
+  [hidden]{display:none!important}
+
+  /* ---------- shared bits ---------- */
+  .eyebrow{
+    font-size:.72rem;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin:0 0 .4rem;
+  }
+  .btn{
+    appearance:none;
+    border:none;
+    border-radius:999px;
+    padding:.85rem 1.6rem;
+    font-size:.95rem;
+    font-weight:600;
+    font-family:inherit;
+    cursor:pointer;
+    background:var(--accent);
+    color:#fff;
+    box-shadow:var(--shadow);
+    transition:transform .15s ease, opacity .15s ease;
+  }
+  .btn:active{transform:scale(.97)}
+  .btn.ghost{
+    background:transparent;
+    color:var(--fg);
+    box-shadow:none;
+    border:1px solid var(--line);
+  }
+  .btn[disabled]{opacity:.45;cursor:not-allowed}
+  .skip{
+    position:fixed;
+    top:max(16px, env(safe-area-inset-top,0px));
+    right:max(16px, env(safe-area-inset-right,0px));
+    z-index:5;
+    background:rgba(0,0,0,.28);
+    color:#fff;
+    border:none;
+    border-radius:999px;
+    padding:.5rem 1rem;
+    font-size:.78rem;
+    font-family:inherit;
+    cursor:pointer;
+  }
+
+  /* ---------- scene: intro collage ---------- */
+  #intro{
+    position:fixed;
+    inset:0;
+    background:#120f0d;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+    z-index:2;
+  }
+  .collage-frame{
+    position:relative;
+    width:min(78vw,320px);
+    aspect-ratio:4/5;
+  }
+  .polaroid{
+    position:absolute;
+    inset:0;
+    background:var(--card);
+    border-radius:10px;
+    padding:10px 10px 22px;
+    box-shadow:0 30px 60px -20px rgba(0,0,0,.6);
+    opacity:0;
+    transform:rotate(var(--r,0deg)) scale(.94);
+    transition:opacity .7s ease, transform .9s ease;
+  }
+  .polaroid.active{opacity:1;transform:rotate(var(--r,0deg)) scale(1)}
+  .polaroid .pic{
+    width:100%;
+    height:100%;
+    border-radius:4px;
+    background:#1c1815;
+    position:relative;
+    overflow:hidden;
+  }
+  .polaroid .pic img{
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    object-position:center 30%;
+    display:block;
+  }
+  .intro-caption{
+    position:absolute;
+    bottom:max(28px, env(safe-area-inset-bottom,0px));
+    left:0;right:0;
+    text-align:center;
+    color:#f1e9e1;
+    font-size:.85rem;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    opacity:.75;
+  }
+
+  /* ---------- scene: counter reveal ---------- */
+  #counterScreen{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    gap:1.1rem;
+    padding-block:3rem;
+  }
+  .count-number{
+    font-size:clamp(3.6rem,18vw,5.5rem);
+    line-height:1;
+    color:var(--accent);
+    font-variant-numeric:tabular-nums;
+  }
+  .count-sub{color:var(--muted);font-size:.95rem;max-width:32ch}
+  .heart-row{display:flex;gap:.4rem;color:var(--accent);margin-bottom:.2rem}
+
+  /* ---------- scene: write ---------- */
+  #writeScreen{flex:1;display:flex;flex-direction:column;gap:1rem;padding-block:1.5rem}
+  .write-card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:1.3rem;
+    box-shadow:var(--shadow);
+    display:flex;
+    flex-direction:column;
+    gap:.9rem;
+  }
+  textarea{
+    width:100%;
+    min-height:160px;
+    resize:vertical;
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:.9rem;
+    font-family:inherit;
+    font-size:1rem;
+    background:transparent;
+    color:var(--fg);
+  }
+  textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .write-date{color:var(--muted);font-size:.85rem}
+  .save-note{font-size:.82rem;color:var(--muted);min-height:1.2em}
+
+  /* ---------- scene: rating ---------- */
+  #ratingScreen{flex:1;display:flex;flex-direction:column;gap:1rem;padding-block:1.5rem}
+  .star-row{display:flex;flex-wrap:wrap;gap:.25rem;justify-content:center}
+  .star-btn{
+    appearance:none;
+    border:none;
+    background:transparent;
+    font-size:1.7rem;
+    line-height:1;
+    cursor:pointer;
+    color:var(--line);
+    padding:.15rem;
+    transition:color .15s ease, transform .1s ease;
+  }
+  .star-btn.filled{color:var(--accent)}
+  .star-btn:active{transform:scale(1.2)}
+  .rating-label{text-align:center;color:var(--muted);font-size:.92rem;margin:.1rem 0 0}
+  .note-rating{font-size:.8rem;color:var(--muted);margin:0 0 .35rem}
+
+  /* ---------- scene: calendar ---------- */
+  #calendarScreen{flex:1;display:flex;flex-direction:column;gap:1.1rem;padding-block:1.2rem}
+  .cal-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+  .cal-head h2{margin:0;font-size:1.3rem}
+  .cal-nav{display:flex;gap:.4rem}
+  .icon-btn{
+    width:2.2rem;height:2.2rem;
+    border-radius:50%;
+    border:1px solid var(--line);
+    background:var(--card);
+    color:var(--fg);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+    font-size:1rem;
+  }
+  .icon-btn[disabled]{opacity:.35;cursor:not-allowed}
+  .weekday-row,.day-grid{
+    display:grid;
+    grid-template-columns:repeat(7,1fr);
+    gap:.35rem;
+  }
+  .weekday-row div{
+    text-align:center;
+    font-size:.72rem;
+    color:var(--muted);
+    letter-spacing:.06em;
+    text-transform:uppercase;
+  }
+  .day-cell{
+    aspect-ratio:1;
+    border-radius:10px;
+    border:1px solid transparent;
+    background:var(--card);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    font-size:.92rem;
+    gap:.15rem;
+    cursor:pointer;
+    color:var(--fg);
+    min-width:0;
+  }
+  .day-cell.empty{background:transparent;cursor:default}
+  .day-cell.future,.day-cell.before-start{
+    opacity:.3;
+    cursor:not-allowed;
+    background:transparent;
+    border:1px dashed var(--line);
+  }
+  .day-cell.today{border-color:var(--accent);font-weight:700}
+  .day-cell .dot{width:5px;height:5px;border-radius:50%;background:var(--accent-2)}
+  .day-cell:not(.empty):not(.future):not(.before-start):hover{border-color:var(--accent)}
+  .legend{display:flex;gap:1rem;flex-wrap:wrap;font-size:.78rem;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:.35rem}
+  .legend .dot{width:6px;height:6px;border-radius:50%;background:var(--accent-2);display:inline-block}
+
+  .cal-counter{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:1rem 1.1rem;
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    box-shadow:var(--shadow);
+  }
+  .cal-counter b{font-size:1.4rem;color:var(--accent);font-variant-numeric:tabular-nums}
+
+  .empty-state{
+    text-align:center;
+    color:var(--muted);
+    font-size:.85rem;
+    padding:1.5rem 0;
+  }
+  .countdown{line-height:1.8}
+  .countdown b{font-size:1.3rem;color:var(--accent);font-variant-numeric:tabular-nums}
+  .note-text{margin:0}
+  .person-tabs{display:flex;gap:.5rem;margin-bottom:1.1rem}
+  .tab-btn{
+    appearance:none;
+    flex:1;
+    border:1px solid var(--line);
+    background:var(--card);
+    color:var(--muted);
+    border-radius:999px;
+    padding:.55rem .8rem;
+    font-family:inherit;
+    font-size:.88rem;
+    font-weight:600;
+    cursor:pointer;
+  }
+  .tab-btn.active{
+    background:var(--accent);
+    border-color:var(--accent);
+    color:#fff;
+  }
+  .person-note-area{min-height:2rem}
+
+  /* ---------- gate: password ---------- */
+  #passwordScreen{
+    position:fixed;
+    inset:0;
+    background:var(--bg);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:20;
+    padding-left:max(16px, env(safe-area-inset-left,0px));
+    padding-right:max(16px, env(safe-area-inset-right,0px));
+  }
+  .gate-card{
+    width:100%;
+    max-width:360px;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:1.7rem 1.5rem;
+    box-shadow:var(--shadow);
+    text-align:center;
+  }
+  .pw-input{
+    width:100%;
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:.85rem 1rem;
+    font-size:1.05rem;
+    font-family:inherit;
+    background:transparent;
+    color:var(--fg);
+    margin:.7rem 0 .3rem;
+    text-align:center;
+    letter-spacing:.04em;
+  }
+  .pw-input:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .gate-card .btn{width:100%;margin-top:.5rem}
+
+  /* ---------- modal ---------- */
+  .modal-backdrop{
+    position:fixed;inset:0;
+    background:rgba(20,16,14,.55);
+    display:flex;align-items:flex-end;justify-content:center;
+    z-index:10;
+    padding:max(16px, env(safe-area-inset-left,0px));
+  }
+  @media (min-width:520px){.modal-backdrop{align-items:center}}
+  .modal{
+    background:var(--card);
+    border-radius:20px 20px 0 0;
+    max-width:460px;width:100%;
+    padding:1.4rem;
+    box-shadow:var(--shadow);
+    max-height:80vh;
+    overflow-y:auto;
+  }
+  @media (min-width:520px){.modal{border-radius:20px}}
+  .modal h3{margin:.1rem 0 .9rem}
+  .modal p{line-height:1.55;white-space:pre-wrap}
+  .modal-close{margin-top:1rem}
+
+  .boot-error{
+    position:fixed;inset:0;background:var(--bg);color:var(--fg);
+    display:flex;align-items:center;justify-content:center;
+    text-align:center;padding:2rem;z-index:50;
+  }
+
+</style>
+</head>
+<body>
+
+<!-- Firebase (shared storage for both people's notes/ratings + push reminders) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script><script>
+  var firebaseConfig = {
+    apiKey: "AIzaSyCHDipDpMkfP85h-PsKudDFeEd3EjeXud4",
+    authDomain: "fy-takvim.firebaseapp.com",
+    projectId: "fy-takvim",
+    storageBucket: "fy-takvim.firebasestorage.app",
+    messagingSenderId: "705191354081",
+    appId: "1:705191354081:web:7b1d61dc32f66fd48161a0"
+  };
+  var firestoreDb = null;
+  var FIREBASE_CONFIGURED = Object.keys(firebaseConfig).every(function(k){
+    return String(firebaseConfig[k]).indexOf("__FIREBASE_") !== 0;
+  });
+  if (FIREBASE_CONFIGURED){
+    try{
+      firebase.initializeApp(firebaseConfig);
+      firestoreDb = firebase.firestore();
+    }catch(e){ firestoreDb = null; }
+  }
+  // Without this, an unconfigured/unreachable Firestore project can leave a
+  // network call hanging for many seconds, making buttons look dead. Every
+  // db call below is wrapped with this so the UI always responds quickly.
+  function withTimeout(promise, ms){
+    return new Promise(function(resolve, reject){
+      var done = false;
+      var t = setTimeout(function(){
+        if (!done){ done = true; reject(new Error("timeout")); }
+      }, ms);
+      promise.then(function(v){
+        if (!done){ done = true; clearTimeout(t); resolve(v); }
+      }, function(e){
+        if (!done){ done = true; clearTimeout(t); reject(e); }
+      });
+    });
+  }
+</script>
+
+<!-- ================= PASSWORD GATE ================= -->
+<div id="passwordScreen">
+  <div class="gate-card">
+    <p class="eyebrow">Giriş</p>
+    <h1 style="margin:0 0 .3rem;font-size:1.3rem">Şifreni gir</h1>
+    <p class="count-sub" style="margin:0">Bu günlük sadece ikinize özel.</p>
+    <input type="password" id="passwordInput" class="pw-input" placeholder="Şifre" autocomplete="off" inputmode="text" />
+    <p class="save-note" id="passwordError"></p>
+    <button class="btn" id="passwordSubmit" type="button">Devam et</button>
+  </div>
+</div>
+
+<div class="stage">
+
+  <!-- ================= INTRO COLLAGE ================= -->
+  <div id="intro" hidden>
+    <button class="skip" id="skipIntro" type="button">Atla →</button>
+    <div class="collage-frame" id="collageFrame"></div>
+    <div class="intro-caption" id="introCaption">biz</div>
+  </div>
+
+  <!-- ================= COUNTER REVEAL ================= -->
+  <section id="counterScreen" hidden>
+    <div class="heart-row" aria-hidden="true">
+      <svg width="20" height="18" viewBox="0 0 20 18"><path d="M10 17S1 11 1 5.6C1 2.5 3.4 1 6 1c1.9 0 3.3 1 4 2.3C10.7 2 12.1 1 14 1c2.6 0 4.9 1.5 4.9 4.6 0 5.4-9 11.4-9 11.4Z" fill="currentColor"/></svg>
+    </div>
+    <p class="eyebrow">30 Haziran 2025'ten beri</p>
+    <div class="count-number" id="dayCount">0</div>
+    <h1 style="margin:0;font-size:1.2rem">birlikte geçirdiğimiz gün</h1>
+    <p class="count-sub" id="counterSub">Bugünün tarihi yükleniyor…</p>
+    <button class="btn" id="toNext">Devam et</button>
+  </section>
+
+  <!-- ================= WRITE SCREEN ================= -->
+  <section id="writeScreen" hidden>
+    <p class="eyebrow">Saat 23:00</p>
+    <h1 style="margin:0 0 .2rem">Bugün nasıl geçti?</h1>
+    <p class="write-date" id="writeDateLabel"></p>
+    <div class="write-card">
+      <textarea id="entryText" placeholder="Bugünü anlat… ne yaptınız, neye güldünüz, aklında ne kaldı?"></textarea>
+      <div style="display:flex;align-items:center;gap:.8rem;flex-wrap:wrap">
+        <button class="btn" id="saveEntry">Kaydet ve takvimi aç</button>
+        <span class="save-note" id="saveNote"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= RATING SCREEN ================= -->
+  <section id="ratingScreen" hidden>
+    <p class="eyebrow">Günü puanla</p>
+    <h1 style="margin:0 0 .2rem">Bugün nasıldı?</h1>
+    <p class="write-date" id="ratingDateLabel"></p>
+    <div class="write-card">
+      <div class="star-row" id="starRow" role="group" aria-label="1-10 arası puan"></div>
+      <p class="rating-label" id="ratingLabel">Bir puan seç</p>
+      <button class="btn" id="saveRating" disabled>Kaydet ve takvime geç</button>
+    </div>
+  </section>
+
+  <!-- ================= CALENDAR SCREEN ================= -->
+  <section id="calendarScreen" hidden>
+    <div class="cal-counter">
+      <div>
+        <p class="eyebrow" style="margin-bottom:.15rem">Bugün</p>
+        <span id="calCounterText">— . günümüz</span>
+      </div>
+      <b id="calCounterNum">0</b>
+    </div>
+
+    <div class="cal-head">
+      <h2 id="calMonthLabel">—</h2>
+      <div class="cal-nav">
+        <button class="icon-btn" id="prevMonth" aria-label="Önceki ay">‹</button>
+        <button class="icon-btn" id="nextMonth" aria-label="Sonraki ay">›</button>
+      </div>
+    </div>
+    <div class="weekday-row">
+      <div>Pt</div><div>Sa</div><div>Ça</div><div>Pe</div><div>Cu</div><div>Ct</div><div>Pz</div>
+    </div>
+    <div class="day-grid" id="dayGrid"></div>
+    <div class="legend">
+      <span><i class="dot"></i> yazılmış gün</span>
+      <span>Tıkla, o günü oku</span>
+    </div>
+  </section>
+
+</div>
+
+<!-- ================= ENTRY MODAL ================= -->
+<div class="modal-backdrop" id="entryModal" hidden>
+  <div class="modal">
+    <p class="eyebrow" id="modalDateLabel"></p>
+    <h3 id="modalTitle">Bu gün</h3>
+    <div id="modalBody"><p class="empty-state">Yükleniyor…</p></div>
+    <button class="btn ghost modal-close" id="closeModal">Kapat</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- constants ---------------- */
+  var START = "2025-06-30"; // relationship start (Amman local date)
+  var TZ = "Asia/Amman";
+  var MONTHS = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+
+  var PHOTO_COUNT = 20;
+  var ROTATIONS = [-6,4,-3,7,-8,5,-5,3,-7,6,-4,8,6,-5,4,-7,3,-4,8,-6];
+  var PHOTOS = [];
+  for (var pi=1; pi<=PHOTO_COUNT; pi++){
+    PHOTOS.push({
+      url: "photos/p"+(pi<10?"0"+pi:pi)+".jpg",
+      r: ROTATIONS[(pi-1) % ROTATIONS.length]
+    });
+  }
+
+  /* ---------------- date helpers (fixed to Asia/Amman) ---------------- */
+  function ammanParts(d){
+    var fmt = new Intl.DateTimeFormat("en-GB",{
+      timeZone:TZ, year:"numeric", month:"2-digit", day:"2-digit",
+      hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:false
+    });
+    var p = {};
+    fmt.formatToParts(d).forEach(function(x){ p[x.type]=x.value; });
+    return p; // {year,month,day,hour,minute,second}
+  }
+  function todayStr(){
+    var p = ammanParts(new Date());
+    return p.year+"-"+p.month+"-"+p.day;
+  }
+  function currentHour(){
+    return parseInt(ammanParts(new Date()).hour,10);
+  }
+  function dateToUTCms(str){
+    var parts = str.split("-").map(Number);
+    return Date.UTC(parts[0], parts[1]-1, parts[2]);
+  }
+  function isoDateMinusOneDay(str){
+    var ms = dateToUTCms(str) - 86400000;
+    var dt = new Date(ms);
+    return dt.getUTCFullYear()+"-"+String(dt.getUTCMonth()+1).padStart(2,"0")+"-"+String(dt.getUTCDate()).padStart(2,"0");
+  }
+  function dayNumberFor(str){
+    return Math.round((dateToUTCms(str)-dateToUTCms(START))/86400000)+1;
+  }
+  function formatHuman(str){
+    var parts = str.split("-").map(Number);
+    return parts[2]+" "+MONTHS[parts[1]-1]+" "+parts[0];
+  }
+  function secondsUntil2300(){
+    var p = ammanParts(new Date());
+    var nowSec = (+p.hour)*3600 + (+p.minute)*60 + (+p.second);
+    return Math.max(0, 23*3600 - nowSec);
+  }
+  function formatCountdown(totalSeconds){
+    var h = Math.floor(totalSeconds/3600);
+    var m = Math.floor((totalSeconds%3600)/60);
+    var s = totalSeconds%60;
+    var out = [];
+    if (h>0) out.push(h+" sa");
+    out.push(m+" dk");
+    if (h===0) out.push(s+" sn");
+    return out.join(" ");
+  }
+
+  var TODAY = todayStr();
+  var HOUR = currentHour();
+  var TODAY_DAYNUM = dayNumberFor(TODAY);
+
+  // Writing window: 23:00 to 01:00 (Amman time). Between 00:00-00:59 the
+  // note being written is still about the day that just ended, not the
+  // brand-new day that only just started.
+  function inWriteWindow(){ return HOUR >= 23 || HOUR === 0; }
+  var WDATE = (HOUR === 0) ? isoDateMinusOneDay(TODAY) : TODAY;
+  var WDATE_DAYNUM = dayNumberFor(WDATE);
+
+  /* ---------------- db (Firebase Firestore; shared between both people) ---------------- */
+  var db = firestoreDb;
+
+  function entryRef(dateStr){
+    return db ? db.collection("entries").doc(dateStr) : null;
+  }
+
+  async function writeEntry(dateStr, payload){
+    // set(..., {merge:true}) deep-merges nested maps, so writing notes.fahri
+    // never wipes out an already-saved notes.yagmur (or vice versa), and a
+    // later rating write never wipes out an already-saved text.
+    await withTimeout(entryRef(dateStr).set(payload, { merge: true }), 8000);
+  }
+
+  /* ---------------- 23:00 / 23:30 reminder notifications ---------------- */
+  var VAPID_KEY = "BGpf-1K3vQilsl_HcMfor2yqC2aC7KLOgI9R8xI1fyLmhJ7zScxupuLeAXcWKWVVb4B1EsfwBc6d365OJv1Lb64";
+
+  async function setupNotifications(){
+    try{
+      if (!db || !role) return;
+      if (!("serviceWorker" in navigator) || !("Notification" in window)) return;
+      if (!FIREBASE_CONFIGURED) return;
+
+      var perm = Notification.permission;
+      if (perm === "default"){ perm = await Notification.requestPermission(); }
+      if (perm !== "granted") return;
+
+      var reg = await navigator.serviceWorker.register("firebase-messaging-sw.js");
+      var messaging = firebase.messaging();
+      var token = await messaging.getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+      if (token){
+        await withTimeout(
+          db.collection("tokens").doc(role).set(
+            { token: token, updatedAt: new Date().toISOString() },
+            { merge: true }
+          ),
+          8000
+        );
+      }
+    }catch(e){ /* best effort — notifications are a nice-to-have, never block the diary */ }
+  }
+
+  /* ---------------- password gate: decides role "fahri" | "yagmur" ---------------- */
+  var role = null;
+  var PASSWORDS = { "fahri728": "fahri", "yağmur728": "yagmur" };
+  var passwordScreen = document.getElementById("passwordScreen");
+  var pwInput = document.getElementById("passwordInput");
+  var pwError = document.getElementById("passwordError");
+
+  function tryPassword(){
+    var val = (pwInput.value || "").trim();
+    var matched = PASSWORDS[val];
+    if (matched){
+      role = matched;
+      passwordScreen.hidden = true;
+      startIntro();
+      setupNotifications();
+    } else {
+      pwError.textContent = "Şifre yanlış, tekrar dene.";
+      pwInput.value = "";
+      pwInput.focus();
+    }
+  }
+  document.getElementById("passwordSubmit").addEventListener("click", tryPassword);
+  pwInput.addEventListener("keydown", function(e){ if (e.key === "Enter") tryPassword(); });
+
+  /* ---------------- scene switching ---------------- */
+  var introEl = document.getElementById("intro");
+  var counterEl = document.getElementById("counterScreen");
+  var writeEl = document.getElementById("writeScreen");
+  var ratingEl = document.getElementById("ratingScreen");
+  var calEl = document.getElementById("calendarScreen");
+
+  function showOnly(el){
+    [introEl, counterEl, writeEl, ratingEl, calEl].forEach(function(s){ s.hidden = (s!==el); });
+  }
+
+  function ratingLabelFor(n){
+    if (n>=9) return "Çok güzel";
+    if (n>=6) return "Güzeldi";
+    if (n>=3) return "Sıkıcı";
+    return "Kötü";
+  }
+
+  /* ---------------- intro collage ---------------- */
+  var frame = document.getElementById("collageFrame");
+  PHOTOS.forEach(function(ph, i){
+    var d = document.createElement("div");
+    d.className = "polaroid";
+    d.style.setProperty("--r", ph.r+"deg");
+    d.style.zIndex = i;
+    var picWrap = document.createElement("div");
+    picWrap.className = "pic";
+    var img = document.createElement("img");
+    img.src = ph.url;
+    img.alt = "";
+    img.loading = i < 2 ? "eager" : "lazy";
+    picWrap.appendChild(img);
+    d.appendChild(picWrap);
+    frame.appendChild(d);
+  });
+  var polaroids = frame.querySelectorAll(".polaroid");
+  var slideIdx = -1, slideTimer = null;
+
+  function nextSlide(){
+    slideIdx++;
+    polaroids.forEach(function(p){ p.classList.remove("active"); });
+    if (slideIdx >= polaroids.length){
+      clearInterval(slideTimer);
+      finishIntro();
+      return;
+    }
+    polaroids[slideIdx].classList.add("active");
+  }
+  function finishIntro(){
+    showOnly(counterEl);
+    revealCounter();
+  }
+  document.getElementById("skipIntro").addEventListener("click", function(){
+    clearInterval(slideTimer);
+    finishIntro();
+  });
+  function startIntro(){
+    introEl.hidden = false;
+    slideTimer = setInterval(nextSlide, 950);
+    nextSlide();
+  }
+
+  /* ---------------- counter reveal ---------------- */
+  function revealCounter(){
+    document.getElementById("dayCount").textContent = TODAY_DAYNUM;
+    document.getElementById("counterSub").textContent =
+      formatHuman(START)+"'ten bugüne, "+formatHuman(TODAY)+" itibarıyla.";
+  }
+  document.getElementById("toNext").addEventListener("click", afterCounter);
+
+  async function afterCounter(){
+    if (inWriteWindow()){
+      var existing = await getEntry(WDATE);
+      var mineWritten = existing && existing.exists && existing.data() &&
+        existing.data().notes && role && existing.data().notes[role];
+      if (!mineWritten){
+        openWriteScreen();
+        return;
+      }
+    }
+    openCalendar();
+  }
+
+  /* ---------------- write screen ---------------- */
+  function openWriteScreen(prefillText){
+    var roleLabel = role === "yagmur" ? "Yağmur" : "Fahri";
+    document.getElementById("writeDateLabel").textContent =
+      formatHuman(WDATE)+" · "+WDATE_DAYNUM+". günümüz · "+roleLabel+"'nin notu, saat 01:00'e kadar düzenlenebilir";
+    document.getElementById("entryText").value = prefillText || "";
+    document.getElementById("saveNote").textContent = "";
+    showOnly(writeEl);
+  }
+
+  async function getEntry(dateStr){
+    if (!db) return null;
+    try{ return await withTimeout(entryRef(dateStr).get(), 6000); }
+    catch(e){ return null; }
+  }
+
+  document.getElementById("saveEntry").addEventListener("click", async function(){
+    var btn = this;
+    var note = document.getElementById("saveNote");
+    var text = document.getElementById("entryText").value.trim();
+    if (!text){ note.textContent = "Önce birkaç cümle yaz."; return; }
+    if (!db || !role){ note.textContent = "Günlük veritabanı henüz bağlanmadı, bu yüzden not kaydedilemiyor."; return; }
+    btn.disabled = true;
+    note.textContent = "Kaydediliyor…";
+    try{
+      // Editable the whole 23:00-01:00 window: writing again before it
+      // closes simply overwrites this role's text (merge keeps the rating
+      // and the other person's note untouched). Once the window closes
+      // (inWriteWindow() false on a fresh page load) this screen is no
+      // longer reachable for this date, so it locks naturally.
+      var payload = { dayNumber: WDATE_DAYNUM, notes: {} };
+      payload.notes[role] = { text: text, savedAt: new Date().toISOString() };
+      await writeEntry(WDATE, payload);
+      note.textContent = "Kaydedildi.";
+      setTimeout(openRatingScreen, 450);
+    }catch(e){
+      btn.disabled = false;
+      note.textContent = "Kaydedilemedi, tekrar dener misin?";
+    }
+  });
+
+  /* ---------------- rating screen ---------------- */
+  var selectedRating = 0;
+  var starRow = document.getElementById("starRow");
+  var ratingLabelEl = document.getElementById("ratingLabel");
+  var saveRatingBtn = document.getElementById("saveRating");
+
+  for (var si=1; si<=10; si++){
+    (function(n){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "star-btn";
+      b.textContent = "★";
+      b.setAttribute("aria-label", n+" puan");
+      b.addEventListener("click", function(){
+        selectedRating = n;
+        updateStars();
+      });
+      starRow.appendChild(b);
+    })(si);
+  }
+
+  function updateStars(){
+    var btns = starRow.querySelectorAll(".star-btn");
+    btns.forEach(function(b, i){
+      b.classList.toggle("filled", (i+1) <= selectedRating);
+    });
+    if (selectedRating > 0){
+      ratingLabelEl.textContent = selectedRating+"/10 · "+ratingLabelFor(selectedRating);
+      saveRatingBtn.disabled = false;
+    } else {
+      ratingLabelEl.textContent = "Bir puan seç";
+      saveRatingBtn.disabled = true;
+    }
+  }
+
+  function openRatingScreen(){
+    selectedRating = 0;
+    updateStars();
+    document.getElementById("ratingDateLabel").textContent =
+      formatHuman(WDATE)+" · "+WDATE_DAYNUM+". günümüz";
+    showOnly(ratingEl);
+  }
+
+  saveRatingBtn.addEventListener("click", async function(){
+    var btn = this;
+    btn.disabled = true;
+    try{
+      if (db && role && selectedRating > 0){
+        var payload = { notes: {} };
+        payload.notes[role] = { rating: selectedRating };
+        await writeEntry(WDATE, payload);
+      }
+    }catch(e){ /* best effort — move on regardless */ }
+    openCalendar();
+  });
+
+  /* ---------------- calendar ---------------- */
+  var calMonth; // {year, month} currently shown, month 0-based
+  var todayParts = TODAY.split("-").map(Number);
+  var startParts = START.split("-").map(Number);
+
+  function openCalendar(){
+    calMonth = {year: todayParts[0], month: todayParts[1]-1};
+    document.getElementById("calCounterNum").textContent = TODAY_DAYNUM;
+    document.getElementById("calCounterText").textContent = TODAY_DAYNUM+". günümüz · "+formatHuman(TODAY);
+    renderCalendar();
+    showOnly(calEl);
+  }
+
+  function isBeforeStartMonth(y,m){ return (y<startParts[0]) || (y===startParts[0] && m<startParts[1]-1); }
+  function isAfterTodayMonth(y,m){ return (y>todayParts[0]) || (y===todayParts[0] && m>todayParts[1]-1); }
+
+  function renderCalendar(){
+    var y = calMonth.year, m = calMonth.month;
+    document.getElementById("calMonthLabel").textContent = MONTHS[m]+" "+y;
+    var prevY = m===0?y-1:y, prevM = m===0?11:m-1;
+    document.getElementById("prevMonth").disabled = isBeforeStartMonth(prevY, prevM);
+    var nextY = m===11?y+1:y, nextM = m===11?0:m+1;
+    document.getElementById("nextMonth").disabled = isAfterTodayMonth(nextY, nextM);
+
+    var grid = document.getElementById("dayGrid");
+    grid.innerHTML = "";
+
+    var firstOfMonth = new Date(Date.UTC(y,m,1));
+    var firstWeekday = (firstOfMonth.getUTCDay()+6)%7; // Monday=0
+    var daysInMonth = new Date(Date.UTC(y,m+1,0)).getUTCDate();
+
+    for (var i=0;i<firstWeekday;i++){
+      var blank = document.createElement("div");
+      blank.className = "day-cell empty";
+      grid.appendChild(blank);
+    }
+
+    for (var d=1; d<=daysInMonth; d++){
+      var dateStr = y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+      var cell = document.createElement("div");
+      cell.className = "day-cell";
+      cell.textContent = d;
+
+      var beforeStart = dateToUTCms(dateStr) < dateToUTCms(START);
+      var afterToday = dateToUTCms(dateStr) > dateToUTCms(TODAY);
+      var isToday = dateStr === TODAY;
+
+      if (beforeStart){
+        cell.classList.add("before-start");
+      } else if (afterToday){
+        cell.classList.add("future");
+      } else {
+        if (isToday) cell.classList.add("today");
+        cell.addEventListener("click", (function(ds){
+          return function(){ openDayModal(ds); };
+        })(dateStr));
+        markIfHasEntry(cell, dateStr);
+      }
+      grid.appendChild(cell);
+    }
+  }
+
+  async function markIfHasEntry(cell, dateStr){
+    var snap = await getEntry(dateStr);
+    if (snap && snap.exists){
+      var dot = document.createElement("span");
+      dot.className = "dot";
+      cell.appendChild(dot);
+    }
+  }
+
+  document.getElementById("prevMonth").addEventListener("click", function(){
+    if (this.disabled) return;
+    calMonth.month--; if (calMonth.month<0){calMonth.month=11; calMonth.year--;}
+    renderCalendar();
+  });
+  document.getElementById("nextMonth").addEventListener("click", function(){
+    if (this.disabled) return;
+    calMonth.month++; if (calMonth.month>11){calMonth.month=0; calMonth.year++;}
+    renderCalendar();
+  });
+
+  /* ---------------- modal ---------------- */
+  var modal = document.getElementById("entryModal");
+  var countdownTimer = null;
+
+  function stopCountdown(){
+    if (countdownTimer){ clearInterval(countdownTimer); countdownTimer = null; }
+  }
+
+  function renderCountdown(body){
+    function tick(){
+      var secs = secondsUntil2300();
+      if (secs <= 0){
+        stopCountdown();
+        body.innerHTML = '<p class="empty-state">Saat 23:00 geldi — günü yazmak için sayfayı yenile.</p>';
+        return;
+      }
+      body.innerHTML =
+        '<p class="empty-state countdown">Bugünün notu saat 23:00’de yazılabilir.<br><b>'+
+        formatCountdown(secs)+'</b> kaldı.</p>';
+    }
+    tick();
+    countdownTimer = setInterval(tick, 1000);
+  }
+
+  async function openDayModal(dateStr){
+    stopCountdown();
+    document.getElementById("modalDateLabel").textContent = formatHuman(dateStr)+" · "+dayNumberFor(dateStr)+". gün";
+    document.getElementById("modalTitle").textContent = dateStr===TODAY ? "Bugün" : "O gün";
+    var body = document.getElementById("modalBody");
+    body.innerHTML = '<p class="empty-state">Yükleniyor…</p>';
+    modal.hidden = false;
+
+    if (dateStr === TODAY && currentHour() < 23){
+      renderCountdown(body);
+      return;
+    }
+
+    var snap = await getEntry(dateStr);
+    var notes = (snap && snap.exists && snap.data() && snap.data().notes) || {};
+
+    body.innerHTML = "";
+
+    var tabs = document.createElement("div");
+    tabs.className = "person-tabs";
+    var fahriBtn = document.createElement("button");
+    fahriBtn.type = "button"; fahriBtn.className = "tab-btn"; fahriBtn.textContent = "Fahri";
+    var yagmurBtn = document.createElement("button");
+    yagmurBtn.type = "button"; yagmurBtn.className = "tab-btn"; yagmurBtn.textContent = "Yağmur";
+    tabs.appendChild(fahriBtn);
+    tabs.appendChild(yagmurBtn);
+    body.appendChild(tabs);
+
+    var noteArea = document.createElement("div");
+    noteArea.className = "person-note-area";
+    body.appendChild(noteArea);
+
+    function renderNoteInto(container, note){
+      container.innerHTML = "";
+      if (!note || (!note.text && typeof note.rating !== "number")){
+        container.innerHTML = '<p class="empty-state">Henüz yazılmadı.</p>';
+        return;
+      }
+      if (typeof note.rating === "number"){
+        var r = document.createElement("p");
+        r.className = "note-rating";
+        r.textContent = note.rating+"/10 · "+ratingLabelFor(note.rating);
+        container.appendChild(r);
+      }
+      if (note.text){
+        var t = document.createElement("p");
+        t.className = "note-text";
+        t.textContent = note.text;
+        container.appendChild(t);
+      }
+    }
+
+    function selectTab(which){
+      fahriBtn.classList.toggle("active", which==="fahri");
+      yagmurBtn.classList.toggle("active", which==="yagmur");
+      renderNoteInto(noteArea, notes[which] || null);
+    }
+    fahriBtn.addEventListener("click", function(){ selectTab("fahri"); });
+    yagmurBtn.addEventListener("click", function(){ selectTab("yagmur"); });
+    selectTab(role === "yagmur" ? "yagmur" : "fahri");
+
+    if (dateStr === WDATE && inWriteWindow() && role){
+      var myNote = notes && notes[role];
+      var writeBtn = document.createElement("button");
+      writeBtn.type = "button";
+      writeBtn.className = "btn";
+      writeBtn.style.marginTop = "1rem";
+      writeBtn.textContent = myNote && myNote.text ? "Düzenle" : "Bugünü yaz";
+      writeBtn.addEventListener("click", function(){
+        modal.hidden = true;
+        openWriteScreen(myNote && myNote.text);
+      });
+      body.appendChild(writeBtn);
+    }
+
+  }
+  document.getElementById("closeModal").addEventListener("click", function(){ stopCountdown(); modal.hidden = true; });
+  modal.addEventListener("click", function(e){ if (e.target===modal){ stopCountdown(); modal.hidden = true; } });
+
+})();
+</script>
+</body>
+</html>

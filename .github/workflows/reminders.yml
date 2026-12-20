@@ -1,0 +1,55 @@
+name: Daily diary reminders
+
+on:
+  # GitHub's daily exact-time schedule (e.g. "0 20 * * *") is not reliable —
+  # it can be delayed or silently dropped, especially right on the
+  # hour/half-hour. Running every 10 minutes and letting the script itself
+  # decide (by the Amman clock + a Firestore "already sent today" flag)
+  # whether this is a 23:00 or 23:30 tick is much more likely to actually fire.
+  schedule:
+    - cron: "*/10 * * * *"  # kept as a backup, but GitHub's own scheduler
+                             # has proven unreliable at this frequency —
+                             # cron-job.org pinging repository_dispatch
+                             # below is the real trigger.
+  repository_dispatch:
+    types: [daily-reminder]
+  workflow_dispatch:       # lets you run it manually from the Actions tab to test
+    inputs:
+      force:
+        description: "Saatten bağımsız hemen bir test bildirimi gönder"
+        type: boolean
+        default: false
+      message:
+        description: "İstersen kendi bildirim metnini yaz (boş bırakırsan test mesajı gider)"
+        type: string
+        default: ""
+      target:
+        description: "Bildirim kime gitsin?"
+        type: choice
+        options:
+          - both
+          - fahri
+          - yagmur
+        default: both
+
+# Aynı anda iki tetikleme (cron-job.org + GitHub'ın kendi zamanlayıcısı)
+# aynı pencereyi yakalarsa iki bildirim gidebiliyordu; sıraya al.
+concurrency:
+  group: daily-reminder
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Send reminder
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FORCE: ${{ github.event.inputs.force }}
+          MESSAGE: ${{ github.event.inputs.message }}
+          TARGET: ${{ github.event.inputs.target }}
+        run: node scripts/send-reminder.js

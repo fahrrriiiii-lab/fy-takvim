@@ -873,7 +873,7 @@
   #calendarScreen{ overscroll-behavior:contain; }
   #calendarScreen .cal-head .gate-brand,
   #calendarScreen .cal-head .gate-line,
-  #calendarScreen .cal-month,
+  #calendarScreen .cal-head .cal-month,
   #calendarScreen .cal-today{ display:none; }
   #calendarScreen .cal-head{ display:none; }
   .cal-body{
@@ -1237,33 +1237,41 @@
   .cal-stage .pcard.pinch-out{ opacity:0; }
   #calendarScreen.scene-done{ animation:none; transform:none; }
 
-  /* month grid */
+  /* month grid: it shares the stage's box exactly (same flex, same height,
+     same padding) so opening / closing it is a pure transform, never a reflow */
+  .cal-body{ position:relative; }
   .cal-grid-view{
+    position:absolute;
+    left:0; right:0;
+    top:0; bottom:0;
     display:flex;
     flex-direction:column;
     align-items:center;
     justify-content:center;
     gap:.6rem;
-    flex:1;
-    min-height:0;
     padding:.4rem 0 1rem;
+    will-change:transform, opacity;
+    transform-origin:50% 50%;
+    z-index:2;
   }
   .cal-grid-view[hidden]{ display:none; }
-  .cal-grid-view.enter{ animation:gridIn .34s cubic-bezier(.22,.85,.3,1) both; }
-  .cal-grid-view.leave{ animation:gridOut .28s cubic-bezier(.4,0,.6,1) both; }
   .cal-grid-view{ touch-action:none; }
-  .cal-grid-view.pinching{ animation:none; transition:none; }
+  .cal-grid-view.pinching{ transition:none; }
+  .cal-grid-view.pinch-back{ transition:transform .34s cubic-bezier(.34,1.4,.64,1), opacity .28s ease; }
   .cal-grid-view .cal-page{ touch-action:pan-y; }
+  /* zoom transition: the grid scales up from .88 to 1 while the cards scale
+     down to .86 and fade — the same curve both ways */
+  .cal-grid-view.zoom-hidden{ opacity:0; transform:scale(.88); pointer-events:none; }
+  .cal-grid-view.zoom-shown{ opacity:1; transform:scale(1); pointer-events:auto;
+    transition:transform .34s cubic-bezier(.22,.85,.3,1), opacity .3s ease; }
   /* the cards zoom out / back in on their own transform (GPU only) */
   .cal-stage{ transform-origin:50% 50%; }
-  .cal-stage.zooming-out{ transition:transform .3s cubic-bezier(.4,0,.2,1), opacity .3s ease;
-    transform:scale(.86); opacity:0; pointer-events:none; }
+  .cal-stage.zooming-out{ transform:scale(.86); opacity:0; pointer-events:none;
+    transition:transform .34s cubic-bezier(.22,.85,.3,1), opacity .3s ease; }
   .cal-stage.zooming-in{ animation:stageIn .34s cubic-bezier(.22,.85,.3,1) both; }
   .cal-stage.pinch-back{ transition:transform .34s cubic-bezier(.34,1.4,.64,1), opacity .28s ease; }
   .cal-stage.zooming{ transition:none; }
   @keyframes stageIn{ from{ transform:scale(.86); opacity:0; } to{ transform:scale(1); opacity:1; } }
-  @keyframes gridIn{ from{ opacity:0; transform:scale(.88); } to{ opacity:1; transform:scale(1); } }
-  @keyframes gridOut{ from{ opacity:1; transform:scale(1); } to{ opacity:0; transform:scale(.88); } }
   .cal-grid-view .cal-month{
     display:flex;
     align-items:center;
@@ -1271,15 +1279,18 @@
     gap:.6rem;
     width:100%;
     max-width:340px;
+    margin-top:-.2rem;
   }
   .cal-grid-view .cal-month-title{
     flex:1;
     margin:0;
     text-align:center;
     font-family:'Fraunces',Georgia,serif;
-    font-size:1.05rem;
+    font-size:1.28rem;
     font-weight:600;
-    letter-spacing:-.01em;
+    letter-spacing:-.015em;
+    color:var(--pc-ink,#f5f4f1);
+    white-space:nowrap;
   }
   .cal-grid-view .cal-weekdays{
     display:grid;
@@ -3254,11 +3265,17 @@
     layoutStage(0);
   }
 
+  var ZOOM_MS = 340;
+  var zoomTimer = 0;
+
+  // Both directions go through here.  The two views live in the same box
+  // (the grid is absolutely positioned over the stage), so changing view is
+  // only a transform + opacity swap — no reflow, no layout jump.
   function setCalMode(mode){
     if (mode === calMode) return;
     settleForZoom();
-    var cards = Object.keys(CARDS).map(function(ds){ return CARDS[ds].el; });
     calMode = mode;
+    clearTimeout(zoomTimer);
     clearTimeout(setCalMode._t);
 
     if (mode === "grid"){
@@ -3270,40 +3287,40 @@
         renderMonth(null);
       }
       markGridSelection();
-      calGridViewEl.classList.remove("leave","enter");
+      // start hidden/small, then flip to shown in the next frame so the
+      // transition runs from the exact starting values
+      calGridViewEl.classList.remove("zoom-shown");
+      calGridViewEl.classList.add("zoom-hidden");
       calGridViewEl.hidden = false;
-      // start the grid from its own smaller, dimmer state and ease it in
-      calGridViewEl.classList.add("zooming");
-      void calGridViewEl.offsetWidth;
-      calGridViewEl.classList.remove("zooming");
-      calGridViewEl.classList.add("enter");
+      void calGridViewEl.offsetWidth;          // paint once at scale(.88)/opacity 0
+      calGridViewEl.classList.remove("zoom-hidden");
+      calGridViewEl.classList.add("zoom-shown");
       calStageEl.classList.add("zooming-out");
       if (dockEl) dockEl.classList.add("pinch-out");
       zoomBusy++;
-      setCalMode._t = setTimeout(function(){
+      zoomTimer = setTimeout(function(){
         calStageEl.hidden = true;
         calStageEl.classList.remove("zooming-out");
-        calGridViewEl.classList.remove("enter");
         zoomBusy = Math.max(0, zoomBusy - 1);
-      }, 300);
+      }, ZOOM_MS);
     } else {
-      // back to the cards: they grow back in from the centre
-      calGridViewEl.classList.remove("enter");
-      calGridViewEl.classList.add("leave");
+      // back to the cards: they grow back from the same centre
+      calGridViewEl.classList.remove("zoom-shown");
+      calGridViewEl.classList.add("zoom-hidden");
       calStageEl.hidden = false;
       calStageEl.classList.remove("zooming-out");
-      void calStageEl.offsetWidth;
+      void calStageEl.offsetWidth;              // paint once at the start of stageIn
       calStageEl.classList.add("zooming-in");
       if (dockEl) dockEl.classList.remove("pinch-out");
       buildDock(false);
       layoutStage(0);
       zoomBusy++;
-      setCalMode._t = setTimeout(function(){
+      zoomTimer = setTimeout(function(){
         calGridViewEl.hidden = true;
-        calGridViewEl.classList.remove("leave");
+        calGridViewEl.classList.remove("zoom-hidden");
         calStageEl.classList.remove("zooming-in");
         zoomBusy = Math.max(0, zoomBusy - 1);
-      }, 300);
+      }, ZOOM_MS);
     }
   }
 
@@ -3374,8 +3391,9 @@
       if (calMode !== "grid") return;
       if (e.touches && e.touches.length === 2){
         pinching = true; pinchStart = dist(e.touches); scale = 1;
-        calGridViewEl.style.transformOrigin = "50% 50%";
         calGridViewEl.classList.add("pinching");
+        calGridViewEl.style.transform = "scale(1)";
+        calGridViewEl.style.opacity = "1";
         e.preventDefault();
       }
     }
@@ -3395,6 +3413,10 @@
       if (scale > 1.18){
         // zoom in: the selected day's card opens
         setCalMode("card");
+      } else {
+        // snapped back to the full month view
+        calGridViewEl.classList.add("pinch-back");
+        setTimeout(function(){ calGridViewEl.classList.remove("pinch-back"); }, 340);
       }
       scale = 1;
     }
@@ -3463,7 +3485,7 @@
   function showCard(){
     calStageEl.hidden = false;
     calGridViewEl.hidden = true;
-    calGridViewEl.classList.remove("enter","leave");
+    calGridViewEl.classList.remove("zoom-hidden","zoom-shown","pinching");
     calMode = "card";
     calEl.classList.add("scene-done");
     calEl.style.animation = "none";

@@ -3267,11 +3267,14 @@
     var target = (typeof targetIdx === "number") ? targetIdx : i;
     var t = target - base;                        // continuous index shown at the centre
     var want = [Math.floor(t) - 1, Math.floor(t), Math.floor(t) + 1, Math.floor(t) + 2];
+    // the target card is always on stage while a glide is running: the day the
+    // stage is heading for must exist before the frames that place it
+    if (typeof targetIdx === "number" && want.indexOf(targetIdx) === -1) want.push(targetIdx);
 
     // drop cards that are no longer needed (keeps the DOM at about three)
     Object.keys(CARDS).forEach(function(ds){
       var j = cardIndex(ds);
-      if (want.indexOf(j) === -1 && CARDS[ds].el.parentNode === calTrackEl){
+      if (want.indexOf(j) === -1 && CARDS[ds].el.parentNode === calTrackEl && !(typeof targetIdx === "number" && j === targetIdx)){
         calTrackEl.removeChild(CARDS[ds].el);
         CARDS[ds].offset = undefined;
         CARDS[ds].el.classList.remove("is-center","is-side","is-far");
@@ -3323,7 +3326,19 @@
 
     var from = opts.noDrag ? 0 : (dragPx || 0);
     var span = STAGE.w * .66 + STAGE.gap;
+    // the card the finger was on is the reference: its continuous offset
+    // (offset = index - t) says where the stage really is right now, which is
+    // not always "selected day minus drag" when the drag began mid-glide
     var t0 = i - from / span;          // continuous index under the finger right now
+    if (!opts.noDrag && i >= 0){
+      // the selected card knows where the stage really is: its offset is
+      // (index - t) at the moment the drag ended, which already includes the
+      // distance the finger travelled from wherever the cards were drawn
+      var ref = CARDS[dates[i]];
+      if (ref && typeof ref.offset === "number" && ref.el.parentNode === calTrackEl){
+        t0 = i - ref.offset;
+      }
+    }
     var t1 = targetIdx;                // where the centre has to land
     // mid-flight: freeze the cards where they are drawn right now, so a second
     // swipe continues from the visible position instead of jumping
@@ -3380,6 +3395,11 @@
           item.c.offset = item.j - t1;
           place(item.c, item.c.offset, false);
         });
+        // the card that is becoming the centre must be drawn in front of the
+        // one it replaces: the two overlap for a moment while they cross-fade,
+        // and an equal z-index would let the leaving card paint over it
+        var now = CARDS[dates[targetIdx]];
+        if (now) now.el.style.zIndex = "4";
       });
     });
 
@@ -3426,8 +3446,39 @@
     }, SLIDE_MS + 90);
   }
 
+  // how far from the centre a card is drawn right now, in card units.
+  // Every card is placed with translate(-50%,-50%) translate3d(x,0,z) rotate...
+  // so the transform is a matrix3d, and its translation column (m41) is the
+  // SCREEN position of the card, not its travel along the carousel.  The travel
+  // is read back from the matrix: the card's own origin sits at local x = -w/2,
+  // so screenX = m41 + m11 * (-w/2); subtracting the resting screenX (-w/2) and
+  // dividing by m11 (the horizontal scale on screen) gives the travel in px.
+  function readOffset(el, span){
+    var t = getComputedStyle(el).transform || "none";
+    if (t === "none" || !span) return null;
+    var w = el.offsetWidth || 0;
+    if (!w) return null;
+    var restX = -w / 2;
+    var m = /^matrix3d\((.*)\)$/.exec(t);
+    if (m){
+      var v = m[1].split(",").map(parseFloat);
+      var sx = v[0] || 1;
+      var drawnX = v[12] + sx * restX;
+      return (drawnX - restX) / sx / span;
+    }
+    var mm = /^matrix\((.*)\)$/.exec(t);
+    if (mm){
+      var q = mm[1].split(",").map(parseFloat);
+      var sx2 = q[0] || 1;
+      var drawnX2 = q[4] + sx2 * restX;
+      return (drawnX2 - restX) / sx2 / span;
+    }
+    return null;
+  }
+
   // read where each card is drawn right now and pin it there (no transition).
-  // returns the index that is visually closest to the centre.
+  // returns the continuous index that is visually at the centre of the stage,
+  // so a second swipe carries on from the picture the finger was touching.
   function freezeCards(fallback){
     if (!calTrackEl) return null;
     var span = STAGE.w * .66 + STAGE.gap;
@@ -3437,18 +3488,15 @@
     var best = null, bd = 9;
     var read = [];
     Array.prototype.forEach.call(els, function(el){
-      var m = /translate3d\((-?[\d.]+)px/.exec(getComputedStyle(el).transform || "");
-      var x = 0;
-      if (!m){
-        var mm = /matrix\(([^)]+)\)/.exec(getComputedStyle(el).transform || "");
-        if (mm) x = parseFloat(mm[1].split(",")[4]);
-      } else {
-        x = parseFloat(m[1]);
-      }
-      var off = (x + el.offsetWidth / 2) / span;   // the matrix already includes translate(-50%)
+      var off = readOffset(el, span);
+      if (off === null) return;
       var ds = el.dataset.date;
-      read.push({ el: el, ds: ds, off: off });
-      if (Math.abs(off) < bd){ bd = Math.abs(off); best = cardIndex(ds); }
+      var idx = cardIndex(ds);
+      if (idx < 0) return;
+      // the continuous index this card stands for: idx - off  (off = idx - t)
+      var t = idx - off;
+      read.push({ el: el, off: off, t: t });
+      if (Math.abs(off) < bd){ bd = Math.abs(off); best = t; }
     });
     read.forEach(function(r){
       r.el.style.transition = "none";
@@ -3947,7 +3995,10 @@
         var j = i + dir;
         var ok = j >= 0 && j < buildCardDates().length;
         if (ok){
-          slideTo(j, moved);            // continue from the finger, no jump
+          // a second swipe that lands while the first is still gliding is the
+          // common case on a phone: carry on from where the cards are drawn,
+          // and if anything in there fails, still land on the day
+          slideTo(j, moved);              // continue from the finger, no jump
           axis = null;
           return;
         }

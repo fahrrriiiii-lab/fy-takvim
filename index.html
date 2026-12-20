@@ -1811,17 +1811,32 @@
   .cal-grid-back:active{ transform:scale(.95); }
 
   /* --- cinematic transitions between days --- */
-  .cal-stage .pcard.slide-fx .pcard-inner{ transition:transform .95s cubic-bezier(.22,.86,.24,1); }
-  @keyframes cardEnterL{
-    0%{ opacity:0; transform:translate(-50%,-50%) translate3d(var(--tx,0px),0,-380px) rotateY(-64deg) rotateZ(-6deg) scale(.62); filter:blur(6px); }
-    60%{ opacity:1; filter:blur(0); }
-    100%{ opacity:1; transform:translate(-50%,-50%) translate3d(0,0,0) rotateY(0deg) rotateZ(0deg) scale(1); filter:blur(0); }
-  }
-  @keyframes cardEnterR{
-    0%{ opacity:0; transform:translate(-50%,-50%) translate3d(var(--tx,0px),0,-380px) rotateY(64deg) rotateZ(6deg) scale(.62); filter:blur(6px); }
-    60%{ opacity:1; filter:blur(0); }
-    100%{ opacity:1; transform:translate(-50%,-50%) translate3d(0,0,0) rotateY(0deg) rotateZ(0deg) scale(1); filter:blur(0); }
-  }
+  /* every card in a slide keeps its own compositor layer, so the move is a
+     transform tween and never re-rasterises the face on each frame */
+  .cal-stage .pcard.gliding{ will-change:transform, opacity; }
+  /* the hover tilt must not be added while a slide is running: it writes a
+     transform on .pcard-inner that cancels the 3D rotate, so the card stops
+     moving for the rest of the glide (the "card freezes then jumps" symptom) */
+
+  /* while a slide is running the card is only moved, not lit: the sheen and
+     gloss overlays are faded out so the move is a pure transform tween */
+  .cal-stage.sliding .pcard .pc-sheen,
+  .cal-stage.sliding .pcard .pc-gloss{ opacity:0 !important; transition:none !important; }
+  /* no hover tilt while the cards are sliding */
+  .cal-stage.sliding .pcard .pcard-inner{ transition:none !important; }
+  .cal-stage.sliding .pcard{ --trx:0deg !important; --try:0deg !important; }
+  /* the whole slide is one transform tween per card: the card's own transition
+     is set inline by place(), and nothing may add a second one */
+  .cal-stage.sliding .pcard.gliding{ transition-property:transform, opacity; transition-duration:.62s; transition-timing-function:cubic-bezier(.22,.86,.26,1); }
+
+
+  /* the card that is sliding gets no hover tilt: the tilt transition
+     (.16s linear) would fight the 620ms glide and make the card stutter */
+  .cal-stage .pcard.gliding .pcard-inner{ transition:none !important; }
+  /* while a slide is running the face keeps its filter, so the transform is
+     the only thing that changes (a filter flip cancels the tween mid-way) */
+  .cal-stage .pcard.gliding .pcard-front,
+  .cal-stage .pcard.gliding .pcard-back{ filter:none !important; }
 
   /* --- reduced motion: keep the design, drop the movement --- */
   @media (prefers-reduced-motion:reduce){
@@ -1872,6 +1887,44 @@
   /* holding the card: it lifts a touch, so the press is felt before the tray */
   .cal-stage.holding .pcard.is-center .pcard-inner{ transition:transform .22s ease-out; transform:scale(.985); }
   .cal-stage.holding .pcard.is-center .pcard-front{ filter:brightness(1.06); }
+
+  /* the press itself: the card sinks and shrinks under the finger, its face
+     warms up and a ring of light closes around it until the tray opens */
+  .pcard.press{ z-index:5; }
+  .pcard.press .pcard-inner{
+    transition:transform .26s cubic-bezier(.22,.9,.28,1);
+    transform:scale(.955);
+  }
+  .pcard.press.flipped .pcard-inner{
+    transform:rotateY(180deg) scale(.955);
+  }
+  .pcard.press .pcard-front,
+  .pcard.press .pcard-back{
+    transition:filter .24s ease, box-shadow .3s ease;
+    filter:brightness(1.1) saturate(1.06);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.16),
+      inset 0 0 0 1px rgba(var(--accent-rgb),.45),
+      0 30px 54px -28px rgba(0,0,0,.95),
+      0 0 44px 2px rgba(var(--accent-rgb),.34);
+  }
+  /* a thin light ring that closes in from the card's edge while the hold is
+     counting down — the press has a visible rhythm before the tray arrives */
+  .pcard.press .pcard-front::after,
+  .pcard.press .pcard-back::after{
+    content:"";
+    position:absolute; inset:0; border-radius:16px;
+    border:1px solid rgba(var(--accent-rgb),.55);
+    box-shadow:0 0 18px 2px rgba(var(--accent-rgb),.35);
+    opacity:0;
+    animation:pressRing .52s linear forwards;
+    pointer-events:none;
+  }
+  @keyframes pressRing{
+    0%{ opacity:.0; transform:scale(1.03); }
+    18%{ opacity:.85; }
+    100%{ opacity:.15; transform:scale(1); }
+  }
 
   /* the horizontal emoji tray */
   .react-bar{
@@ -1935,6 +1988,9 @@
     .react-bar, .react-bar.open, .react-bar.closing{ transition:opacity .12s linear; transform:none; }
     .react-opt{ transition:opacity .12s linear; transform:none; }
     .pc-react.pop, .pcard.react-flash .pcard-front{ animation:none; }
+    .pcard.press .pcard-inner{ transition:none; transform:none; }
+    .pcard.press.flipped .pcard-inner{ transform:rotateY(180deg); }
+    .pcard.press .pcard-front::after, .pcard.press .pcard-back::after{ animation:none; opacity:.5; transform:none; }
   }
 </style>
 </head>
@@ -2555,6 +2611,7 @@
     var matched = PASSWORDS[val];
     if (matched){
       role = matched;
+      try{ window.__fyRole = matched; }catch(e){}
       passwordScreen.hidden = true;
       startIntro();
       setupNotifications();
@@ -3349,6 +3406,10 @@
     if (!drag){
       s.transition = "transform "+SLIDE_MS+"ms cubic-bezier(.22,.86,.26,1), opacity "+SLIDE_MS+"ms cubic-bezier(.22,.86,.26,1)";
     }
+    // a drag writes the position without a tween, and the tween has to be
+    // switched back on in the same style write as the new transform, otherwise
+    // the browser starts it from the old value and cancels it again
+    if (drag) s.transition = "none";
     var a = Math.abs(offset);
     var far = Math.min(1, a);
     var x = offset * (STAGE.w * .66 + STAGE.gap);
@@ -3477,6 +3538,8 @@
       prefetchCard(ds);
       // 1) put every card exactly where it is now, with no transition (invisible reset)
       c.el.style.transition = "none";
+      c.el.style.removeProperty("--try");
+      c.el.classList.remove("tilting");
       c.offset = j - t0;
       place(c, c.offset, true);
       list.push({ c: c, j: j });
@@ -3504,38 +3567,38 @@
       c.el.style.zIndex = "1";
     });
 
-    // 2) one frame later, let them all glide to the new slots
-    requestAnimationFrame(function(){
-      requestAnimationFrame(function(){
+    // 2) the cards are painted once in the reset position above (no tween),
+    // and then move to their new slots with ONE transition per card.  A fixed
+    // delay is used instead of requestAnimationFrame: on a phone the frame
+    // callback can fire in the same paint as the reset, so the browser saw no
+    // change to tween and the card jumped straight to the end.
+    setTimeout(function(){
+        // the hover-tilt / sheen work on the centre card would fight the glide:
+        // freeze it for the length of the slide so the move is one clean tween
+        calStageEl.classList.add("sliding");
+        // the browser must be able to start the tween from the values painted
+        // right now: read them back once so the "from" state is committed
+        void calTrackEl.offsetWidth;
+        // 2a) every card that moves gets its final transition in one style write
+        // together with the new transform: nothing else may touch the card
+        // between the reset above and this point, or the tween is cancelled
+        // mid-flight and the card stops, then jumps into place (the stall the
+        // phone was showing)
         list.forEach(function(item){
-          item.c.el.style.transition = "";
+          item.c.el.classList.add("gliding");
+          item.c.el.style.willChange = "transform, opacity";
+        });
+        list.forEach(function(item){
           item.c.offset = item.j - t1;
           place(item.c, item.c.offset, false);
         });
-        // the card that is becoming the centre must be drawn in front of the
-        // one it replaces: the two overlap for a moment while they cross-fade,
-        // and an equal z-index would let the leaving card paint over it
-        var now = CARDS[dates[targetIdx]];
-        if (now) now.el.style.zIndex = "4";
-      });
-    });
+    }, 24);
 
-    // the day that comes to the centre enters from the depth, turned and blurred,
-    // and lands facing the viewer: the "camera" settles on it
-    var enter = CARDS[dates[targetIdx]];
-    if (enter && !CAL_RM){
-      var tx = (opts.noDrag ? -dir : dir) * Math.round(STAGE.w * .5);
-      enter.el.style.setProperty("--tx", tx+"px");
-      enter.el.classList.remove("slide-fx");
-      void enter.el.offsetWidth;
-      enter.el.classList.add("slide-fx");
-      enter.el.style.animation = "none";
-      void enter.el.offsetWidth;
-      enter.el.style.animation = (dir >= 0 ? "cardEnterL" : "cardEnterR")+" "+SLIDE_MS+"ms cubic-bezier(.22,.86,.24,1) both";
-      setTimeout(function(){
-        if (enter) { enter.el.style.animation = ""; enter.el.classList.remove("slide-fx"); }
-      }, SLIDE_MS + 40);
-    }
+    // The card that comes to the centre is already gliding there with the
+    // transition place() gave it.  A second, competing keyframe animation on
+    // the same element used to freeze it mid-flight and then drop it into the
+    // centre in one frame — the "card jumps in" the phone was showing.  Now
+    // the move is one CSS transition for every card, so it always eases.
     cinemaBurst(dir);
 
     selectedDateStr = dates[targetIdx];
@@ -3546,15 +3609,27 @@
       if (selectedDateStr !== dates[targetIdx]) return;
       cardAnimating = false;
       cardAnimatingPrev = false;
+      if (calStageEl) calStageEl.classList.remove("sliding");
+      // the glide is over: the layer hint is dropped here, the class that
+      // switches the sheen/tilt rules back on a frame later, so no CSS rule
+      // changes while the transition is still finishing (a rule change
+      // cancels the tween mid-way and the card stalls, then snaps into place)
+      Object.keys(CARDS).forEach(function(ds){ CARDS[ds].el.style.willChange = ""; });
+      setTimeout(function(){
+        Object.keys(CARDS).forEach(function(ds){ CARDS[ds].el.classList.remove("gliding"); });
+      }, 90);
       // any card that is not one of the three around the new day is parked with
       // no transition (invisible, outside the stage) and then dropped from the DOM
       Object.keys(CARDS).forEach(function(ds){
         var c = CARDS[ds];
         var rel = cardIndex(ds) - targetIdx;
-        c.el.style.transition = "none";
-        c.el.style.opacity = "";
-        c.el.style.zIndex = "";
+        // only the parked cards lose their transition: the three on stage keep
+        // theirs untouched, because writing style.transition = "none" on them
+        // cancels the tween that is still finishing and the card snaps into place
         if (Math.abs(rel) > 1){
+          c.el.style.transition = "none";
+          c.el.style.opacity = "";
+          c.el.style.zIndex = "";
           c.offset = rel > 0 ? 2 : -2;
           place(c, c.offset, true);
         }
@@ -3617,6 +3692,7 @@
     });
     read.forEach(function(r){
       r.el.style.transition = "none";
+      r.el.classList.remove("gliding");
     });
     return best === null ? fallback : best;
   }
@@ -3680,7 +3756,7 @@
       card = c;
       // a gentle tilt towards the pointer: the card behaves like a solid object
       // and its edge catches the light (never while dragging or animating)
-      if (!active || calStageEl.classList.contains("dragging") || cardAnimating){
+      if (!active || calStageEl.classList.contains("dragging") || calStageEl.classList.contains("sliding") || cardAnimating){
         c.el.style.transform = "";
         c.el.style.removeProperty("--trx");
         c.el.style.removeProperty("--try");
@@ -4483,18 +4559,40 @@
 
   // who is looking at the screen right now (the password gate sets it)
   function currentRole(){
-    try{ return (typeof role === "string" && role) ? role : null; }catch(e){ return null; }
+    try{
+      // the password gate keeps `role` in its own script scope; it also
+      // publishes it on window so this block (a separate scope) can read it
+      if (typeof window !== "undefined" && (window.__fyRole === "fahri" || window.__fyRole === "yagmur")) return window.__fyRole;
+      return (typeof role === "string" && role) ? role : null;
+    }catch(e){ return null; }
   }
 
-  // the reaction a person may react with: only on the other person's day
+  // the reaction a person may react with: only on the other person's day.
+  // Fahri (fahri728) reacts to Yağmur's note, Yağmur (yağmur728) to Fahri's —
+  // never to their own.
+  // who owns the note this card is showing?  The back of a card is one
+  // person's diary, so the day belongs to whoever wrote the note on it.
+  // Fahri (fahri728) may react to Yağmur's note, Yağmur (yağmur728) to
+  // Fahri's — never to their own.
   function canReactOn(c){
     var me = currentRole();
     if (!me || !c) return null;
     var other = otherRole(me);
     var notes = cardNotes[c.date];
-    if (!notes || !notes[other]) return null;     // nothing written by the other person
+    if (!notes) return null;
+    // the diary open on the card (or, on the front, the note the card shows)
+    var owner = cardWho || null;
+    if (!owner){
+      // the front: the day is the other's when only the other wrote on it
+      if (notes[other] && !notes[me]) owner = other;
+      else if (notes[other] && notes[me]) owner = other;   // both wrote: the day is still shared, the other's note is there
+      else return null;
+    }
+    if (owner === me) return null;                // never react to your own note
+    if (!notes[other]) return null;               // nothing written by the other person
     return me;
   }
+  function reactAllowed(c){ return !!canReactOn(c); }
 
   /* ---------- painting a card's reactions ---------- */
   function paintReacts(c){
@@ -4636,7 +4734,9 @@
 
     function cancel(){
       if (timer){ clearTimeout(timer); timer = 0; }
-      pid = null; cardEl = null; fired = false;
+      pid = null; fired = false;
+      if (cardEl) cardEl.classList.remove("press");
+      cardEl = null;
       if (calStageEl) calStageEl.classList.remove("holding");
     }
     function arm(card, x, y, id){
@@ -4649,6 +4749,7 @@
         if (!c || c.date !== selectedDateStr) { cancel(); return; }
         fired = true;
         calStageEl.classList.remove("holding");
+        if (cardEl) cardEl.classList.remove("press");
         if (!openReactBar(c)) fired = false;
       }, HOLD_MS);
     }
@@ -4657,10 +4758,14 @@
       if (calMode !== "card" || cardAnimating) return;
       var card = e.target && e.target.closest ? e.target.closest(".pcard") : null;
       if (!card) return;
-      // the card's own buttons keep their normal tap behaviour
+      // the card's own buttons keep their normal tap behaviour, and the
+      // diary text on a flipped card is for reading: holding it must never
+      // start a reaction (nor turn the card)
       if (e.target.closest("button")) return;
+      if (e.target.closest(".pc-back-body, .pc-back-text, .pc-back-head")) return;
       cancel();
       pid = e.pointerId; sx = e.clientX; sy = e.clientY; cardEl = card;
+      card.classList.add("press");
       calStageEl.classList.add("holding");
       arm(card, e.clientX, e.clientY, e.pointerId);
     });

@@ -870,6 +870,7 @@
     --card-w:min(66vw, 300px);
   }
   #calendarScreen.zooming{ touch-action:none; }
+  #calendarScreen{ overscroll-behavior:contain; }
   #calendarScreen .cal-head .gate-brand,
   #calendarScreen .cal-head .gate-line,
   #calendarScreen .cal-month,
@@ -896,7 +897,7 @@
     display:flex;
     align-items:flex-end;
     justify-content:center;
-    height:62px;
+    height:66px;
     margin:0 0 0;
     padding:0 6px;
     overflow:hidden;
@@ -918,41 +919,41 @@
     position:relative;
     flex:1 1 0;
     min-width:0;
-    height:56px;
-    opacity:.9;
+    height:58px;
     margin:0;
     padding:0;
     border:none;
-    border-radius:14px;
+    border-radius:16px;
     background:transparent;
-    color:var(--pc-dim, rgba(245,244,241,.52));
-    font-family:'Inter','Space Grotesk',system-ui,sans-serif;
+    color:rgba(245,244,241,.44);
+    font-family:'Inter','Space Grotesk',system-ui,-apple-system,sans-serif;
     display:flex;
     flex-direction:column;
     align-items:center;
-    justify-content:flex-end;
-    gap:1px;
+    justify-content:center;
+    gap:3px;
     transform-origin:50% 100%;
     will-change:transform,opacity;
-    transition:transform .26s cubic-bezier(.22,.85,.3,1), opacity .22s ease,
-               background-color .22s ease, color .22s ease;
+    transition:transform .32s cubic-bezier(.22,1.28,.36,1), opacity .24s ease,
+               background-color .24s ease, color .24s ease;
     cursor:pointer;
     -webkit-tap-highlight-color:transparent;
   }
   .wd-day .wd-dow{
-    font-size:.58rem;
-    letter-spacing:.12em;
+    font-size:.62rem;
+    font-weight:500;
+    letter-spacing:.06em;
     text-transform:uppercase;
-    opacity:.72;
     line-height:1;
-    margin-bottom:2px;
+    opacity:.62;
   }
   .wd-day .wd-num{
-    font-family:'Fraunces',Georgia,serif;
-    font-size:1.02rem;
+    font-family:'Inter','Space Grotesk',system-ui,-apple-system,sans-serif;
+    font-size:1.06rem;
     font-weight:600;
     line-height:1;
-    letter-spacing:-.01em;
+    letter-spacing:-.02em;
+    font-variant-numeric:tabular-nums;
   }
   .wd-day::after{
     content:"";
@@ -971,13 +972,15 @@
   .wd-day.is-today .wd-num{ color:var(--pc-ink,#f5f4f1); }
   .wd-day.is-selected{
     color:var(--pc-ink,#f5f4f1);
-    background:rgba(255,255,255,.07);
+    background:rgba(255,255,255,.085);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);
   }
   .wd-day.is-selected .wd-num{ color:var(--pc-ink,#f5f4f1); }
+  .wd-day.is-selected .wd-dow{ opacity:.78; }
   .wd-day.is-selected::after{ opacity:1; transform:scale(1); }
   .wd-day.is-out{ opacity:.28; }
-  .week-dock.pinch-out{ transform:scale(.9); opacity:0; pointer-events:none; transition:transform .26s ease, opacity .26s ease; }
-  .week-dock{ transition:transform .26s ease, opacity .26s ease; }
+  .week-dock.pinch-out{ transform:scale(.9); opacity:0; pointer-events:none; }
+  .week-dock{ transition:transform .3s cubic-bezier(.4,0,.2,1), opacity .3s ease; }
   .week-dock.dragging .wd-day{ transition:none; }
   .week-dock.no-anim .wd-day{ transition:none; }
 
@@ -992,7 +995,7 @@
     justify-content:center;
     overflow:hidden;
     touch-action:pan-y;
-    padding:1rem 0 2.2rem;
+    padding:1rem 0 .8rem;
   }
   .cal-stage[hidden]{ display:none; }
   .cal-stage.zooming{ touch-action:none; }
@@ -1231,17 +1234,6 @@
   .cal-nav-btn:hover{ border-color:var(--accent); }
   .cal-nav-btn[disabled]{ opacity:.28; pointer-events:none; }
   .cal-nav.pinch-out{ opacity:0; }
-  .cal-hint{
-    position:absolute;
-    left:0; right:0; bottom:.3rem;
-    margin:0;
-    text-align:center;
-    font-size:.52rem;
-    letter-spacing:.16em;
-    text-transform:uppercase;
-    color:var(--muted);
-    pointer-events:none;
-  }
   .cal-stage .pcard.pinch-out{ opacity:0; }
   #calendarScreen.scene-done{ animation:none; transform:none; }
 
@@ -1257,8 +1249,19 @@
     padding:.4rem 0 1rem;
   }
   .cal-grid-view[hidden]{ display:none; }
-  .cal-grid-view.enter{ animation:gridIn .36s cubic-bezier(.22,.85,.3,1) both; }
-  .cal-grid-view.leave{ animation:gridOut .3s ease both; }
+  .cal-grid-view.enter{ animation:gridIn .34s cubic-bezier(.22,.85,.3,1) both; }
+  .cal-grid-view.leave{ animation:gridOut .28s cubic-bezier(.4,0,.6,1) both; }
+  .cal-grid-view{ touch-action:none; }
+  .cal-grid-view.pinching{ animation:none; transition:none; }
+  .cal-grid-view .cal-page{ touch-action:pan-y; }
+  /* the cards zoom out / back in on their own transform (GPU only) */
+  .cal-stage{ transform-origin:50% 50%; }
+  .cal-stage.zooming-out{ transition:transform .3s cubic-bezier(.4,0,.2,1), opacity .3s ease;
+    transform:scale(.86); opacity:0; pointer-events:none; }
+  .cal-stage.zooming-in{ animation:stageIn .34s cubic-bezier(.22,.85,.3,1) both; }
+  .cal-stage.pinch-back{ transition:transform .34s cubic-bezier(.34,1.4,.64,1), opacity .28s ease; }
+  .cal-stage.zooming{ transition:none; }
+  @keyframes stageIn{ from{ transform:scale(.86); opacity:0; } to{ transform:scale(1); opacity:1; } }
   @keyframes gridIn{ from{ opacity:0; transform:scale(.88); } to{ opacity:1; transform:scale(1); } }
   @keyframes gridOut{ from{ opacity:1; transform:scale(1); } to{ opacity:0; transform:scale(.88); } }
   .cal-grid-view .cal-month{
@@ -1316,7 +1319,7 @@
     .pc-score{ font-size:2.7rem; }
   }
   @media (prefers-reduced-motion:reduce){
-    .pcard,.pcard-inner,.cal-grid-view{ transition:none; animation:none; }
+    .pcard,.pcard-inner,.cal-grid-view,.cal-stage,.week-dock{ transition:none; animation:none; }
   }
 </style>
 </head>
@@ -1485,11 +1488,6 @@
       <!-- card view: three day cards at once (previous / selected / next) -->
       <div class="cal-stage" id="calStage">
         <div class="cal-track" id="calTrack"></div>
-        <div class="cal-nav" id="calNav">
-          <button class="cal-nav-btn" id="calPrevDay" type="button" aria-label="Önceki gün">‹</button>
-          <button class="cal-nav-btn" id="calNextDay" type="button" aria-label="Sonraki gün">›</button>
-        </div>
-        <p class="cal-hint">Kaydır · günü değiştir &nbsp;·&nbsp; iki parmakla küçült · ay takvimi</p>
       </div>
 
       <!-- month grid (reached by pinching the card in) -->
@@ -2415,7 +2413,7 @@
   var calStageEl = document.getElementById("calStage");
   var calTrackEl = document.getElementById("calTrack");
   var calGridViewEl = document.getElementById("calGridView");
-  var calNavEl = document.getElementById("calNav");
+  var calNavEl = null;   // the bottom arrows were removed
   var calBodyEl = document.querySelector("#calendarScreen .cal-body");
 
   var CARDS = {};      // dateStr -> { el, inner, front, back, ... }
@@ -2430,8 +2428,8 @@
     var stageH = calStageEl ? calStageEl.clientHeight : 0;
     if (!STAGE.w || !stageH) return;
     if (stageH < 200) return;
-    // the nav row + hint sit at the bottom of the stage: keep the card clear
-    var room = stageH - 92;
+    // the arrows and the hint line are gone: only a small margin is kept
+    var room = stageH - 28;
     var byWidth = STAGE.w * .8 * 1.4;
     var maxW = Math.round(STAGE.w * .8);
     var h = Math.round(Math.min(byWidth, room, maxW * 1.4));
@@ -2965,10 +2963,13 @@
     dockDays.forEach(function(d, k){
       var near = (k === dockNearest);
       var isSel = (d.dateStr === sel);
-      var g = near ? dockGrowth : (isSel ? 1.18 : 1);
-      var lift = near ? 6 * (dockGrowth - 1) / 0.35 : (isSel ? 2 : 0);
+      // the day under the finger grows; its two neighbours give a little
+      // room (a gentle dock push), the rest stay put
+      var adj = Math.abs(k - dockNearest) === 1 && dockNearest >= 0;
+      var g = near ? dockGrowth : (isSel ? 1.16 : (adj ? 0.94 : 1));
+      var lift = near ? 7 * (dockGrowth - 1) / 0.34 : (isSel ? 2 : 0);
       d.el.style.transform = "translateY("+(-lift).toFixed(1)+"px) scale("+g.toFixed(3)+")";
-      d.el.style.opacity = near ? 1 : (isSel ? 1 : .78);
+      d.el.style.opacity = near ? 1 : (isSel ? 1 : (adj ? .58 : .44));
       d.el.classList.toggle("is-selected", isSel);
       if (isSel) d.el.setAttribute("aria-current", "date");
       else d.el.removeAttribute("aria-current");
@@ -3089,12 +3090,7 @@
 
   /* ---------- day navigation ---------- */
   function updateDayNav(){
-    var i = cardIndex(selectedDateStr || TODAY);
-    var total = buildCardDates().length;
-    var prev = document.getElementById("calPrevDay");
-    var next = document.getElementById("calNextDay");
-    if (prev) prev.disabled = i <= 0;
-    if (next) next.disabled = i >= total-1;
+    // the day arrows were removed; the dock and the swipe do the job now
   }
 
   var cardAnimating = false;
@@ -3221,89 +3217,137 @@
     calStageEl.addEventListener("pointercancel", end);
   })();
 
-  /* ---------- pinch out: the cards shrink into the month grid ---------- */
+  // double-tap the card → month grid (the pinch is not the only way in)
+  (function(){
+    if (!calStageEl) return;
+    var lastTap = 0, lastX = 0, lastY = 0;
+    calStageEl.addEventListener("pointerup", function(e){
+      if (calMode !== "card" || zoomBusy) return;
+      if (e.target.closest && e.target.closest("button")) return;
+      if (e.target.closest && e.target.closest(".pc-back-body")) return;
+      var now = Date.now();
+      if (now - lastTap < 320 && Math.abs(e.clientX - lastX) < 24 && Math.abs(e.clientY - lastY) < 24){
+        lastTap = 0;
+        setCalMode("grid");
+        return;
+      }
+      lastTap = now; lastX = e.clientX; lastY = e.clientY;
+    });
+  })();
+
+  /* ---------- zoom: the cards and the month grid cross-fade on the same
+       transform, so the change of view is one continuous movement ---------- */
+  var zoomBusy = 0;
+
+  // the cards are always drawn at the resting layout for the selected day
+  // before a zoom starts, so the zoom never starts from a mid-slide position
+  function settleForZoom(){
+    if (cardAnimating){
+      clearTimeout(settleTimer);
+      cardAnimating = false; cardAnimatingPrev = false;
+    }
+    Object.keys(CARDS).forEach(function(ds){
+      if (CARDS[ds].el.classList.contains("flipped")) closeBack(CARDS[ds]);
+    });
+    layoutStage(0);
+    measureStage();
+    layoutStage(0);
+  }
+
   function setCalMode(mode){
     if (mode === calMode) return;
-    if (cardAnimating){ clearTimeout(settleTimer); cardAnimating = false; cardAnimatingPrev = false; layoutStage(0); }
+    settleForZoom();
     var cards = Object.keys(CARDS).map(function(ds){ return CARDS[ds].el; });
     calMode = mode;
+    clearTimeout(setCalMode._t);
+
     if (mode === "grid"){
+      // the grid opens on the month of the day that is selected
       var ds = selectedDateStr || TODAY;
       var dp = ds.split("-");
       if (Number(dp[0]) !== calYear || Number(dp[1])-1 !== calMonth){
         calYear = Number(dp[0]); calMonth = Number(dp[1])-1;
         renderMonth(null);
-      } else {
-        markGridSelection();
       }
-      calGridViewEl.classList.remove("leave");
+      markGridSelection();
+      calGridViewEl.classList.remove("leave","enter");
       calGridViewEl.hidden = false;
-      calGridViewEl.classList.remove("enter");
+      // start the grid from its own smaller, dimmer state and ease it in
+      calGridViewEl.classList.add("zooming");
       void calGridViewEl.offsetWidth;
+      calGridViewEl.classList.remove("zooming");
       calGridViewEl.classList.add("enter");
-      cards.forEach(function(el){ el.classList.add("pinch-out"); });
-      if (calNavEl) calNavEl.classList.add("pinch-out");
+      calStageEl.classList.add("zooming-out");
       if (dockEl) dockEl.classList.add("pinch-out");
-      clearTimeout(setCalMode._t);
+      zoomBusy++;
       setCalMode._t = setTimeout(function(){
         calStageEl.hidden = true;
-        cards.forEach(function(el){ el.classList.remove("pinch-out"); });
-        if (calNavEl) calNavEl.classList.remove("pinch-out");
-      }, 340);
+        calStageEl.classList.remove("zooming-out");
+        calGridViewEl.classList.remove("enter");
+        zoomBusy = Math.max(0, zoomBusy - 1);
+      }, 300);
     } else {
+      // back to the cards: they grow back in from the centre
       calGridViewEl.classList.remove("enter");
       calGridViewEl.classList.add("leave");
       calStageEl.hidden = false;
-      cards.forEach(function(el){
-        el.style.transition = "none";
-        el.style.opacity = "0";
-        void el.offsetWidth;
-        el.style.transition = "";
-        el.style.opacity = "";
-      });
+      calStageEl.classList.remove("zooming-out");
+      void calStageEl.offsetWidth;
+      calStageEl.classList.add("zooming-in");
       if (dockEl) dockEl.classList.remove("pinch-out");
+      buildDock(false);
       layoutStage(0);
-      clearTimeout(setCalMode._t);
+      zoomBusy++;
       setCalMode._t = setTimeout(function(){
-        calGridViewEl.classList.remove("leave");
         calGridViewEl.hidden = true;
+        calGridViewEl.classList.remove("leave");
+        calStageEl.classList.remove("zooming-in");
+        zoomBusy = Math.max(0, zoomBusy - 1);
       }, 300);
     }
   }
 
   (function(){
     if (!calStageEl) return;
-    var pinchStart = 0, pinching = false, scale = 1;
+    var pinchStart = 0, pinching = false, scale = 1, startedAt = 0;
+
     function dist(t){ return Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY); }
+
     function onStart(e){
       if (calMode !== "card") return;
       if (e.touches && e.touches.length === 2){
+        if (zoomBusy) return;
         pinching = true; pinchStart = dist(e.touches); scale = 1;
+        startedAt = Date.now();
+        // the cards may be mid-slide: park them on the selected day first, so
+        // the pinch always starts from a still picture
+        if (cardAnimating){ clearTimeout(settleTimer); cardAnimating = false; cardAnimatingPrev = false; }
         calStageEl.classList.add("zooming");
+        calStageEl.style.transform = "scale(1)";
+        calStageEl.style.opacity = "1";
         e.preventDefault();
       }
     }
     function onMove(e){
       if (!pinching || !e.touches || e.touches.length !== 2) return;
       scale = Math.min(1, Math.max(.6, dist(e.touches) / pinchStart));
-      calTrackEl.style.transform = "scale("+scale.toFixed(3)+")";
-      calTrackEl.style.opacity = String(Math.max(0, (scale-.6)/.4));
+      calStageEl.style.transform = "scale("+scale.toFixed(3)+")";
+      calStageEl.style.opacity = String(Math.max(0, (scale-.6)/.4).toFixed(3));
       e.preventDefault();
     }
     function onEnd(){
       if (!pinching) return;
       pinching = false;
       calStageEl.classList.remove("zooming");
-      calTrackEl.style.transition = "transform .3s cubic-bezier(.3,1.2,.5,1), opacity .25s ease";
-      if (scale < .82){
-        calTrackEl.style.transform = "";
-        calTrackEl.style.opacity = "";
-        calTrackEl.style.transition = "";
+      calStageEl.style.transform = "";
+      calStageEl.style.opacity = "";
+      var quick = Date.now() - startedAt < 120;
+      if (scale < .82 && !quick){
         setCalMode("grid");
       } else {
-        calTrackEl.style.transform = "";
-        calTrackEl.style.opacity = "";
-        setTimeout(function(){ calTrackEl.style.transition = ""; }, 320);
+        // snapped back: the CSS transition brings the cards home
+        calStageEl.classList.add("pinch-back");
+        setTimeout(function(){ calStageEl.classList.remove("pinch-back"); }, 320);
       }
       scale = 1;
     }
@@ -3311,6 +3355,56 @@
     calStageEl.addEventListener("touchmove", onMove, {passive:false});
     calStageEl.addEventListener("touchend", onEnd);
     calStageEl.addEventListener("touchcancel", onEnd);
+
+    // iPhone Safari: stop the browser's own page zoom while two fingers are
+    // on the stage (otherwise the whole page scales and the calendar jumps)
+    calStageEl.addEventListener("gesturestart", function(e){ e.preventDefault(); }, {passive:false});
+    calStageEl.addEventListener("gesturechange", function(e){ e.preventDefault(); }, {passive:false});
+    calStageEl.addEventListener("gestureend", function(e){ e.preventDefault(); }, {passive:false});
+  })();
+
+  /* zoom in on the month grid: the day that is selected opens, its details
+     (the day card) come back in — the selection never changes */
+  (function(){
+    if (!calGridViewEl) return;
+    var pinching = false, pinchStart = 0, scale = 1;
+
+    function dist(t){ return Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY); }
+    function onStart(e){
+      if (calMode !== "grid") return;
+      if (e.touches && e.touches.length === 2){
+        pinching = true; pinchStart = dist(e.touches); scale = 1;
+        calGridViewEl.style.transformOrigin = "50% 50%";
+        calGridViewEl.classList.add("pinching");
+        e.preventDefault();
+      }
+    }
+    function onMove(e){
+      if (!pinching || !e.touches || e.touches.length !== 2) return;
+      scale = Math.min(1.6, Math.max(1, dist(e.touches) / pinchStart));
+      calGridViewEl.style.transform = "scale("+scale.toFixed(3)+")";
+      calGridViewEl.style.opacity = String(Math.min(1, 1.35 - (scale-1)*.6).toFixed(3));
+      e.preventDefault();
+    }
+    function onEnd(){
+      if (!pinching) return;
+      pinching = false;
+      calGridViewEl.classList.remove("pinching");
+      calGridViewEl.style.transform = "";
+      calGridViewEl.style.opacity = "";
+      if (scale > 1.18){
+        // zoom in: the selected day's card opens
+        setCalMode("card");
+      }
+      scale = 1;
+    }
+    calGridViewEl.addEventListener("touchstart", onStart, {passive:false});
+    calGridViewEl.addEventListener("touchmove", onMove, {passive:false});
+    calGridViewEl.addEventListener("touchend", onEnd);
+    calGridViewEl.addEventListener("touchcancel", onEnd);
+    calGridViewEl.addEventListener("gesturestart", function(e){ e.preventDefault(); }, {passive:false});
+    calGridViewEl.addEventListener("gesturechange", function(e){ e.preventDefault(); }, {passive:false});
+    calGridViewEl.addEventListener("gestureend", function(e){ e.preventDefault(); }, {passive:false});
   })();
 
   // desktop: Ctrl/Cmd + wheel out zooms to the month grid, wheel in on the grid returns
@@ -3340,13 +3434,29 @@
       if (dy > 60 && dy > Math.abs(dx)){ dragging = false; setCalMode("card"); }
     });
     calGridViewEl.addEventListener("pointerup", function(){ dragging = false; });
+    // double-tap the grid (not on a day) → back to the selected day's card
+    var lastTap = 0, lastX = 0, lastY = 0;
+    calGridViewEl.addEventListener("pointerup", function(e){
+      if (calMode !== "grid") return;
+      if (e.target.closest && (e.target.closest("button") || e.target.closest(".day-cell"))) return;
+      var now = Date.now();
+      if (now - lastTap < 320 && Math.abs(e.clientX - lastX) < 24 && Math.abs(e.clientY - lastY) < 24){
+        lastTap = 0;
+        setCalMode("card");
+        return;
+      }
+      lastTap = now; lastX = e.clientX; lastY = e.clientY;
+    });
     calGridViewEl.addEventListener("pointercancel", function(){ dragging = false; });
   })();
 
-  var calPrevDayBtn = document.getElementById("calPrevDay");
-  var calNextDayBtn = document.getElementById("calNextDay");
-  if (calPrevDayBtn) calPrevDayBtn.addEventListener("click", function(){ stepDay(-1); });
-  if (calNextDayBtn) calNextDayBtn.addEventListener("click", function(){ stepDay(1); });
+  // no on-screen arrows any more: the keyboard turns the day (desktop)
+  window.addEventListener("keydown", function(e){
+    if (calEl.hidden || calMode !== "card") return;
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    if (e.key === "ArrowLeft"){ stepDay(-1); e.preventDefault(); }
+    else if (e.key === "ArrowRight"){ stepDay(1); e.preventDefault(); }
+  });
   var calGridBackBtn = document.getElementById("calGridBack");
   if (calGridBackBtn) calGridBackBtn.addEventListener("click", function(){ setCalMode("card"); });
 

@@ -871,6 +871,14 @@
   }
   #calendarScreen.zooming{ touch-action:none; }
   #calendarScreen{ overscroll-behavior:contain; }
+  /* the calendar is one fixed screen: nothing scrolls under it, nothing
+     bounces when a swipe overshoots */
+  html.cal-lock, html.cal-lock body{ overflow:hidden; height:100%; overscroll-behavior:none; }
+  html.cal-lock body{ position:fixed; inset:0; width:100%; }
+  html.cal-lock .stage{ height:100%; min-height:0; padding-block:0; overflow:hidden; }
+  html.cal-lock #calendarScreen{ height:100%; padding-bottom:max(.5rem, env(safe-area-inset-bottom,0px)); }
+  html.cal-lock .cal-body{ overflow:hidden; }
+  html.cal-lock #weekDock{ flex:0 0 auto; }
   #calendarScreen .cal-head .gate-brand,
   #calendarScreen .cal-head .gate-line,
   #calendarScreen .cal-head .cal-month,
@@ -2017,6 +2025,7 @@
 
   function showOnly(el){
     [introEl, counterEl, writeEl, ratingEl, calEl].forEach(function(s){ s.hidden = (s!==el); });
+    if (el !== calEl) document.documentElement.classList.remove("cal-lock");
     var dayPanelEl = document.getElementById("dayPanel");
     if (dayPanelEl) dayPanelEl.hidden = true; // the poker card shows the day now
   }
@@ -3272,24 +3281,6 @@
     calStageEl.addEventListener("pointercancel", end);
   })();
 
-  // double-tap the card → month grid (the pinch is not the only way in)
-  (function(){
-    if (!calStageEl) return;
-    var lastTap = 0, lastX = 0, lastY = 0;
-    calStageEl.addEventListener("pointerup", function(e){
-      if (calMode !== "card" || zoomBusy) return;
-      if (e.target.closest && e.target.closest("button")) return;
-      if (e.target.closest && e.target.closest(".pc-back-body")) return;
-      var now = Date.now();
-      if (now - lastTap < 320 && Math.abs(e.clientX - lastX) < 24 && Math.abs(e.clientY - lastY) < 24){
-        lastTap = 0;
-        setCalMode("grid");
-        return;
-      }
-      lastTap = now; lastX = e.clientX; lastY = e.clientY;
-    });
-  })();
-
   /* ---------- zoom: the cards and the month grid cross-fade on the same
        transform, so the change of view is one continuous movement ---------- */
   var zoomBusy = 0;
@@ -3500,19 +3491,6 @@
       if (dy > 60 && dy > Math.abs(dx)){ dragging = false; setCalMode("card"); }
     });
     calGridViewEl.addEventListener("pointerup", function(){ dragging = false; });
-    // double-tap the grid (not on a day) → back to the selected day's card
-    var lastTap = 0, lastX = 0, lastY = 0;
-    calGridViewEl.addEventListener("pointerup", function(e){
-      if (calMode !== "grid") return;
-      if (e.target.closest && (e.target.closest("button") || e.target.closest(".day-cell"))) return;
-      var now = Date.now();
-      if (now - lastTap < 320 && Math.abs(e.clientX - lastX) < 24 && Math.abs(e.clientY - lastY) < 24){
-        lastTap = 0;
-        setCalMode("card");
-        return;
-      }
-      lastTap = now; lastX = e.clientX; lastY = e.clientY;
-    });
     calGridViewEl.addEventListener("pointercancel", function(){ dragging = false; });
   })();
 
@@ -3526,7 +3504,16 @@
   var calGridBackBtn = document.getElementById("calGridBack");
   if (calGridBackBtn) calGridBackBtn.addEventListener("click", function(){ setCalMode("card"); });
 
+  function lockCalendar(){
+    document.documentElement.classList.add("cal-lock");
+    window.scrollTo(0, 0);
+  }
+  function unlockCalendar(){
+    document.documentElement.classList.remove("cal-lock");
+  }
+
   function showCard(){
+    lockCalendar();
     calStageEl.hidden = false;
     calGridViewEl.hidden = true;
     calGridViewEl.classList.remove("zoom-hidden","zoom-shown","pinching");

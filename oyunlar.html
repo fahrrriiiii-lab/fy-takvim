@@ -1,0 +1,1949 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Oyunlar · fy.</title>
+<meta name="theme-color" content="#08080a">
+<style>
+  :root{
+    --bg:#08080a; --card:#131215; --line:rgba(255,255,255,.10);
+    --fg:#f4f2ee; --muted:#908d97;
+    /* Varsayılan; açılışta günlükteki temayla değiştirilir. */
+    --accent:#e2835d; --accent-rgb:226,131,93;
+    --accent-2:#8fb3a1; --accent-2-rgb:143,179,161;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    background:var(--bg); color:var(--fg);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    -webkit-text-size-adjust:100%;
+    -webkit-tap-highlight-color:transparent;
+    overscroll-behavior:none;
+  }
+  h1,h2,h3{font-family:Georgia,'Fraunces',serif;font-weight:600;margin:0}
+  a{color:inherit}
+
+  .wrap{max-width:760px;margin:0 auto;padding:26px 18px 60px}
+
+  /* ---- üst bar ---- */
+  .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+  .bar .brand{font-family:Georgia,serif;font-size:1.1rem;letter-spacing:.02em;opacity:.8}
+  .bar .back{
+    display:inline-flex;align-items:center;gap:.45rem;
+    border:1px solid var(--line);border-radius:11px;padding:.5rem .8rem;
+    background:transparent;color:var(--fg);font:inherit;font-size:.8rem;
+    cursor:pointer;text-decoration:none;
+  }
+  .bar .back:hover{border-color:var(--accent);color:var(--accent)}
+
+  .head h1{font-size:1.75rem;letter-spacing:-.01em}
+  .head p{margin:.5rem 0 0;color:var(--muted);font-size:.88rem;line-height:1.5}
+
+  /* ---- oyun kartları ---- */
+  .games{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+  @media (max-width:520px){ .games{grid-template-columns:1fr} }
+  .gcard{
+    text-align:left;border:1px solid var(--line);border-radius:16px;
+    background:var(--card);color:var(--fg);font:inherit;padding:0;overflow:hidden;
+    cursor:pointer;transition:border-color .18s,transform .16s;
+  }
+  .gcard:hover{border-color:rgba(var(--accent-rgb),.6);transform:translateY(-1px)}
+  .gcard .art{height:104px;display:grid;place-items:center;border-bottom:1px solid var(--line);
+    background:radial-gradient(120% 120% at 30% 0%,rgba(var(--accent-rgb),.16),transparent 60%)}
+  .gcard .art svg{opacity:.95}
+  .gcard .txt{padding:13px 15px 15px}
+  .gcard .txt h2{font-size:1.06rem}
+  .gcard .txt p{margin:.35rem 0 0;color:var(--muted);font-size:.8rem;line-height:1.45}
+  .gcard .play{margin-top:.7rem;display:inline-block;font-size:.72rem;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--accent)}
+
+  /* ---- oyun ekranı ---- */
+  #board{display:none}
+  #board.on{display:block}
+  .game-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+  .game-top h2{font-size:1.25rem}
+  .status{
+    border:1px solid var(--line);border-radius:12px;padding:.6rem .8rem;
+    font-size:.85rem;color:var(--muted);margin-bottom:14px;min-height:2.5rem;
+    display:flex;align-items:center;gap:.5rem;
+  }
+  .status b{color:var(--fg);font-weight:600}
+
+  /* ---- xox ---- */
+  #xoxBoard{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:420px;margin:0 auto}
+  .cell{
+    aspect-ratio:1/1;border:1px solid var(--line);border-radius:14px;background:#17161a;
+    display:grid;place-items:center;font-family:Georgia,serif;font-size:clamp(2rem,12vw,3.4rem);
+    color:var(--fg);cursor:pointer;user-select:none;transition:background .15s,border-color .15s;
+  }
+  .cell:hover{background:#1d1c21}
+  .cell.x{color:var(--accent)}
+  .cell.o{color:var(--accent-2)}
+  .cell.win{border-color:var(--accent);background:rgba(var(--accent-rgb),.12)}
+
+  /* ---- ping pong ---- */
+  #pongWrap{position:relative;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#0d0c10}
+  #pongCanvas{display:block;width:100%;height:auto;touch-action:none}
+  .pong-hint{text-align:center;color:var(--muted);font-size:.78rem;margin-top:10px}
+
+  /* ---- şifre kapısı ---- */
+  #gate{max-width:380px;margin:8vh auto 0;text-align:center}
+  #gate .brandbig{font-family:Georgia,serif;font-size:2rem;letter-spacing:.02em}
+  #gate .sub{color:var(--muted);font-size:.85rem;margin:.5rem 0 1.6rem}
+  .pw{
+    width:100%;padding:.8rem .9rem;border:1px solid var(--line);border-radius:12px;
+    background:#101014;color:var(--fg);font:inherit;font-size:.95rem;outline:none;
+  }
+  .pw:focus{border-color:var(--accent)}
+  .err{color:#e0776b;font-size:.8rem;min-height:1.1rem;margin:.55rem 0 0}
+  .gate-btn{
+    width:100%;margin-top:.8rem;padding:.8rem 1rem;border:none;border-radius:12px;
+    background:var(--accent);color:#1a1210;font:inherit;font-weight:600;font-size:.92rem;cursor:pointer;
+  }
+  .gate-btn:hover{opacity:.93}
+
+  /* ---- bekleme odası ---- */
+  .lobby-card{
+    border:1px solid var(--line);border-radius:16px;background:var(--card);
+    padding:18px;margin-top:18px;
+  }
+  .lobby-card h2{font-size:1.15rem;margin-bottom:.35rem}
+  .lobby-card .muted{color:var(--muted);font-size:.83rem;line-height:1.5}
+  .plist{display:grid;gap:10px;margin-top:16px}
+  .prow{
+    display:flex;align-items:center;gap:12px;border:1px solid var(--line);
+    border-radius:12px;padding:.7rem .85rem;font-size:.9rem;
+  }
+  .dot{width:9px;height:9px;border-radius:50%;background:#4a4750;flex:none}
+  .dot.on{background:#63cb86;box-shadow:0 0 0 4px rgba(99,203,134,.14)}
+  .prow .nm{flex:1}
+  .prow .st{color:var(--muted);font-size:.78rem}
+  .spin{
+    width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.12);
+    border-top-color:var(--accent);animation:sp .9s linear infinite;margin:18px auto 0;
+  }
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .rot-warn{
+    margin-top:14px;border:1px solid rgba(242,194,95,.35);background:rgba(242,194,95,.08);
+    color:#f2c25f;border-radius:12px;padding:.7rem .85rem;font-size:.82rem;line-height:1.45;
+  }
+  .rot-warn.hide{display:none}
+
+  .vote-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}
+  @media (max-width:520px){ .vote-row{grid-template-columns:1fr} }
+  .gcard.voted{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  .gcard.voted .play{color:var(--accent);font-weight:600}
+  .vote-note{margin-top:16px;color:var(--muted);font-size:.84rem;text-align:center}
+  .vote-note b{color:var(--fg)}
+
+  /* ---- Amiral Battı ---- */
+  .bs-wrap{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:520px){ .bs-wrap{grid-template-columns:1fr} }
+  .bs-side h3{font-size:.82rem;color:var(--muted);font-weight:600;margin-bottom:8px;letter-spacing:.04em}
+  .bs-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;max-width:280px}
+  .bs-cell{
+    aspect-ratio:1/1;border:1px solid var(--line);border-radius:7px;background:#15141a;
+    font-size:.72rem;color:var(--muted);display:grid;place-items:center;cursor:pointer;
+  }
+  .bs-cell.ship{background:rgba(var(--accent-rgb),.35);border-color:var(--accent)}
+  .bs-cell.hit{background:#7a1f1f;border-color:#e0776b;color:#fff}
+  .bs-cell.miss{background:#1d2a33;color:#8fb3c1}
+  .bs-cell.foe:hover{background:#20202a}
+  .bs-cell.wait{background:#2a2733;color:#a9a3b8}
+
+  /* ---- Kelime ---- */
+  .kel-grid{display:grid;gap:6px;max-width:320px;margin:0 auto}
+  .kel-row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .kel-cell{
+    aspect-ratio:1/1;display:grid;place-items:center;border-radius:8px;border:1px solid var(--line);
+    background:#15141a;font-weight:700;letter-spacing:.05em;font-size:1rem;
+  }
+  .kel-cell.ok{background:#3f7a4e;border-color:#63cb86;color:#fff}
+  .kel-cell.near{background:#7a6a25;border-color:#f2c25f;color:#fff}
+  .kel-cell.no{background:#232229;color:#6f6c76}
+  .kel-input{display:flex;gap:8px;margin:14px auto 0;max-width:320px}
+  .kel-input .pw{flex:1;text-transform:uppercase;letter-spacing:.2em;text-align:center}
+
+  /* ---- Sıralı Hafıza ---- */
+  .simon-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:300px;margin:0 auto}
+  .simon-pad{
+    aspect-ratio:1/1;border-radius:16px;border:2px solid var(--line);cursor:pointer;
+    background:#15141a;transition:transform .1s, background .12s, box-shadow .12s;
+  }
+  .simon-pad[data-pad="0"]{background:color-mix(in srgb, var(--accent) 18%, #15141a)}
+  .simon-pad[data-pad="1"]{background:color-mix(in srgb, var(--accent-2) 18%, #15141a)}
+  .simon-pad[data-pad="2"]{background:color-mix(in srgb, var(--accent-2) 12%, #15141a)}
+  .simon-pad[data-pad="3"]{background:color-mix(in srgb, var(--accent) 12%, #15141a)}
+  .simon-pad.lit{transform:scale(.96);box-shadow:0 0 0 3px var(--accent) inset}
+  .simon-pad[data-pad="0"].lit, .simon-pad[data-pad="3"].lit{background:var(--accent)}
+  .simon-pad[data-pad="1"].lit, .simon-pad[data-pad="2"].lit{background:var(--accent-2)}
+
+  .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .btn{
+    border:1px solid var(--line);border-radius:12px;padding:.62rem 1rem;background:transparent;
+    color:var(--fg);font:inherit;font-size:.85rem;cursor:pointer;
+  }
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a1210;font-weight:600}
+  .btn.primary:hover{opacity:.92;color:#1a1210}
+</style>
+<script>
+  /* Günlükteki (index.html) tema seçimini burada da kullan. */
+  (function(){
+    var THEMES = {
+      terracotta:["#e2835d","#8fb3a1"], rose:["#ef7a92","#a78bc9"], plum:["#c173ac","#6fa3cc"],
+      ocean:["#4bb4cf","#e7bd73"], forest:["#63cb86","#e2a568"], sunset:["#f4985f","#79a6c9"],
+      berry:["#dd6c9b","#5fd0b2"], lavender:["#ab92fb","#e7bd73"], amber:["#f2c25f","#86b0a1"],
+      slate:["#78aae0","#d79494"], charcoal:["#363737","#5a5b5b"], graphite:["#5a5b5b","#808181"],
+      gray:["#808181","#a8a9a9"], ashgray:["#a8a9a9","#d3d3d3"], silver:["#d3d3d3","#a8a9a9"],
+      dustyrose:["#b98a94","#8a7377"], dustylilac:["#9a8aa8","#7d7377"]
+    };
+    function hexToRgb(h){
+      var m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(h || "");
+      return m ? parseInt(m[1],16)+","+parseInt(m[2],16)+","+parseInt(m[3],16) : null;
+    }
+    function apply(a, b){
+      var r = document.documentElement;
+      r.style.setProperty("--accent", a);
+      r.style.setProperty("--accent-2", b);
+      var ra = hexToRgb(a), rb = hexToRgb(b);
+      if (ra) r.style.setProperty("--accent-rgb", ra);
+      if (rb) r.style.setProperty("--accent-2-rgb", rb);
+    }
+    try{
+      var id = localStorage.getItem("fyThemeColor") || "terracotta";
+      if (id === "custom"){
+        var c = JSON.parse(localStorage.getItem("fyThemeCustom") || "null");
+        if (c && c.accent && c.accent2){ apply(c.accent, c.accent2); return; }
+      }
+      var t = THEMES[id];
+      if (t) apply(t[0], t[1]);
+    }catch(e){}
+  })();
+</script>
+</head>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+  // Günlük sitesiyle aynı Firebase projesi (canlı eşleşme için).
+  var FY_FIREBASE_CONFIG = {
+    apiKey: "AIzaSyCHDipDpMkfP85h-PsKudDFeEd3EjeXud4",
+    authDomain: "fy-takvim.firebaseapp.com",
+    projectId: "fy-takvim",
+    storageBucket: "fy-takvim.firebasestorage.app",
+    messagingSenderId: "705191354081",
+    appId: "1:705191354081:web:7b1d61dc32f66fd48161a0"
+  };
+</script>
+
+<body>
+
+<div class="wrap">
+  <div class="bar">
+    <span class="brand">fy.</span>
+    <a class="back" href="index.html">← Günlüğe dön</a>
+  </div>
+
+  <!-- ============ ŞİFRE KAPISI ============ -->
+  <div id="gate">
+    <div class="brandbig">fy.</div>
+    <p class="sub">Oyunlar için şifreni gir</p>
+    <input class="pw" id="pwInput" type="password" inputmode="text" autocomplete="current-password"
+           autocapitalize="off" spellcheck="false" placeholder="Şifre">
+    <p class="err" id="pwErr" role="status" aria-live="polite"></p>
+    <button class="gate-btn" id="pwGo" type="button">Gir</button>
+  </div>
+
+  <!-- ============ BEKLEME ODASI ============ -->
+  <div id="lobby" style="display:none">
+    <div class="head">
+      <h1>Oyun odası</h1>
+      <p>İkiniz de hazır olduğunuzda oyunlar açılacak.</p>
+    </div>
+
+    <div class="lobby-card">
+      <h2 id="lobbyWho">Hoş geldin</h2>
+      <p class="muted" id="lobbyMsg">Diğer oyuncu bekleniyor…</p>
+      <div class="plist" id="lobbyPlayers"></div>
+      <div class="spin" id="lobbySpin"></div>
+      <div class="rot-warn hide" id="rotWarn">Telefonunu yatay çevir — oyunlar yatay ekranda daha rahat oynanıyor.</div>
+      <div class="btns">
+        <button class="btn primary" id="lobbyGo" type="button">Oyunlara geç</button>
+        <button class="btn" id="lobbyLeave" type="button">Çık</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ OYLAMA ============ -->
+  <div id="list" style="display:none">
+    <div class="head">
+      <h1>Hangi oyunu oynayalım?</h1>
+      <p id="listWho">İkiniz de oy verin — çoğunluk ne derse o açılır.</p>
+      <div class="btns" style="margin-top:12px">
+        <button class="btn" id="backLobby" type="button">← Odaya dön</button>
+      </div>
+    </div>
+
+    <div class="vote-row" id="voteRow">
+      <button class="gcard" type="button" data-vote="xox">
+        <div class="art">
+          <svg width="76" height="76" viewBox="0 0 76 76" fill="none" stroke-width="3.4" stroke-linecap="round">
+            <path d="M12 12 L32 32 M32 12 L12 32" stroke="var(--accent)"/>
+            <circle cx="52" cy="52" r="11" stroke="var(--accent-2)"/>
+          </svg>
+        </div>
+        <div class="txt">
+          <h2>XOX</h2>
+          <p>Üç taş. Sırayla hamle, ilk üçlüyü kuran kazanır.</p>
+          <span class="play" data-votes>Oy ver →</span>
+        </div>
+      </button>
+
+      <button class="gcard" type="button" data-vote="pong">
+        <div class="art">
+          <svg width="86" height="60" viewBox="0 0 86 60" fill="none">
+            <rect x="4" y="12" width="5" height="34" rx="2.5" fill="var(--accent)"/>
+            <rect x="77" y="18" width="5" height="34" rx="2.5" fill="var(--accent-2)"/>
+            <line x1="43" y1="2" x2="43" y2="58" stroke="rgba(255,255,255,.18)" stroke-width="2" stroke-dasharray="5 5"/>
+            <circle cx="46" cy="30" r="5" fill="#f4f2ee"/>
+          </svg>
+        </div>
+        <div class="txt">
+          <h2>Ping Pong</h2>
+          <p>İki raket bir top. Raketini parmağınla sürükle.</p>
+          <span class="play" data-votes>Oy ver →</span>
+        </div>
+      </button>
+
+      <button class="gcard" type="button" data-vote="battleship">
+        <div class="art">
+          <svg width="82" height="62" viewBox="0 0 82 62" fill="none">
+            <rect x="6" y="8" width="70" height="46" rx="6" stroke="var(--accent)" stroke-width="2" opacity=".5"/>
+            <path d="M6 24h70M6 39h70M29 8v46M53 8v46" stroke="var(--accent)" stroke-width="1" opacity=".3"/>
+            <circle cx="41" cy="31" r="6" fill="var(--accent)"/>
+            <path d="M37 27l8 8M45 27l-8 8" stroke="#0b0a0c" stroke-width="2"/>
+          </svg>
+        </div>
+        <div class="txt">
+          <h2>Amiral Battı</h2>
+          <p>Gemini sakla, sırayla ateş et. İlk batıran kazanır.</p>
+          <span class="play" data-votes>Oy ver →</span>
+        </div>
+      </button>
+
+      <button class="gcard" type="button" data-vote="kelime">
+        <div class="art">
+          <svg width="82" height="62" viewBox="0 0 82 62" fill="none">
+            <rect x="8" y="20" width="12" height="14" rx="3" fill="var(--accent)"/>
+            <rect x="24" y="20" width="12" height="14" rx="3" fill="var(--accent-2)"/>
+            <rect x="40" y="20" width="12" height="14" rx="3" fill="var(--accent)" opacity=".55"/>
+            <rect x="56" y="20" width="12" height="14" rx="3" stroke="var(--accent)" stroke-width="1.6"/>
+            <rect x="24" y="40" width="12" height="14" rx="3" fill="var(--accent)" opacity=".3"/>
+          </svg>
+        </div>
+        <div class="txt">
+          <h2>Kelime Tahmini</h2>
+          <p>5 harfli kelimeyi bul. Renkler doğru harfi söyler.</p>
+          <span class="play" data-votes>Oy ver →</span>
+        </div>
+      </button>
+
+      <button class="gcard" type="button" data-vote="simon">
+        <div class="art">
+          <svg width="70" height="70" viewBox="0 0 70 70" fill="none">
+            <path d="M35 35 L35 6 A29 29 0 0 1 64 35 Z" fill="var(--accent)"/>
+            <path d="M35 35 L64 35 A29 29 0 0 1 35 64 Z" fill="var(--accent-2)" opacity=".85"/>
+            <path d="M35 35 L35 64 A29 29 0 0 1 6 35 Z" fill="var(--accent)" opacity=".45"/>
+            <path d="M35 35 L6 35 A29 29 0 0 1 35 6 Z" fill="var(--accent-2)" opacity=".45"/>
+            <circle cx="35" cy="35" r="8" fill="#0b0a0c"/>
+          </svg>
+        </div>
+        <div class="txt">
+          <h2>Sıralı Hafıza</h2>
+          <p>Yanan renk sırasını tekrarla. En uzun diziyi hatırlayan kazanır.</p>
+          <span class="play" data-votes>Oy ver →</span>
+        </div>
+      </button>
+    </div>
+
+    <div class="vote-note" id="voteNote">Oy vermen bekleniyor…</div>
+  </div>
+
+  <!-- ============ XOX ============ -->
+  <div id="board" data-screen="xox">
+    <div class="game-top">
+      <h2>XOX</h2>
+      <button class="btn" id="xoxBack" type="button">← Oyunlar</button>
+    </div>
+    <div class="status" id="xoxStatus">Sıra: <b>X</b></div>
+    <div class="status" id="xoxOnline" style="display:none"></div>
+    <div id="xoxBoard"></div>
+    <div class="btns">
+      <button class="btn primary" id="xoxRestart" type="button">Yeniden başlat</button>
+      <button class="btn" id="xoxMode" type="button">Rakip: Bilgisayar</button>
+    </div>
+  </div>
+
+  <!-- ============ AMİRAL BATTI ============ -->
+  <div data-screen="battleship" style="display:none">
+    <div class="game-top">
+      <h2>Amiral Battı</h2>
+      <button class="btn" data-back type="button">← Oyunlar</button>
+    </div>
+    <div class="status" id="bsStatus">Gemini yerleştir.</div>
+    <div class="bs-wrap">
+      <div class="bs-side">
+        <h3>Senin tahtan</h3>
+        <div class="bs-grid" id="bsMine"></div>
+      </div>
+      <div class="bs-side">
+        <h3>Rakip</h3>
+        <div class="bs-grid" id="bsFoe"></div>
+      </div>
+    </div>
+    <div class="btns">
+      <button class="btn primary" id="bsPlace" type="button">Gemiyi yerleştir / değiştir</button>
+      <button class="btn" id="bsReady" type="button">Hazırım</button>
+      <button class="btn" id="bsRestart" type="button">Yeniden</button>
+    </div>
+  </div>
+
+  <!-- ============ KELİME TAHMİNİ ============ -->
+  <div data-screen="kelime" style="display:none">
+    <div class="game-top">
+      <h2>Kelime Tahmini</h2>
+      <button class="btn" data-back type="button">← Oyunlar</button>
+    </div>
+    <div class="status" id="kelStatus">5 harfli kelimeyi tahmin et.</div>
+    <div class="kel-grid" id="kelGrid"></div>
+    <div class="kel-input">
+      <input id="kelInput" class="pw" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KELİME">
+      <button class="btn primary" id="kelGo" type="button">Dene</button>
+    </div>
+    <p class="pong-hint">Yeşil: doğru yerde · sarı: kelimede var, yeri yanlış · gri: yok.</p>
+    <div class="btns">
+      <button class="btn" id="kelRestart" type="button">Yeni kelime</button>
+    </div>
+  </div>
+
+  <!-- ============ SIRALI HAFIZA ============ -->
+  <div data-screen="simon" style="display:none">
+    <div class="game-top">
+      <h2>Sıralı Hafıza</h2>
+      <button class="btn" data-back type="button">← Oyunlar</button>
+    </div>
+    <div class="status" id="simonStatus">İzle, sonra sırayla tekrarla.</div>
+    <div class="simon-grid" id="simonGrid">
+      <button class="simon-pad" data-pad="0" type="button"></button>
+      <button class="simon-pad" data-pad="1" type="button"></button>
+      <button class="simon-pad" data-pad="2" type="button"></button>
+      <button class="simon-pad" data-pad="3" type="button"></button>
+    </div>
+    <div class="btns">
+      <button class="btn primary" id="simonStart" type="button">Başlat</button>
+    </div>
+  </div>
+
+  <!-- ============ PING PONG ============ -->
+  <div id="board" data-screen="pong" style="display:none">
+    <div class="game-top">
+      <h2>Ping Pong</h2>
+      <button class="btn" id="pongBack" type="button">← Oyunlar</button>
+    </div>
+    <div class="status" id="pongStatus">İlk 5 sayıyı alan kazanır. <b>0 – 0</b></div>
+    <div class="status" id="pongOnline" style="display:none"></div>
+    <div id="pongWrap"><canvas id="pongCanvas"></canvas></div>
+    <p class="pong-hint">Raketini parmağınla veya fareyle sürükle. Bilgisayar karşısında sol raket senin.</p>
+    <div class="btns">
+      <button class="btn primary" id="pongStart" type="button">Başlat</button>
+      <button class="btn" id="pongMode" type="button">Rakip: Bilgisayar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* ================= ekran değiştirme ================= */
+  var screens = {
+    gate: $("gate"),
+    lobby: $("lobby"),
+    list: $("list"),
+    xox: document.querySelector('[data-screen="xox"]'),
+    pong: document.querySelector('[data-screen="pong"]'),
+    battleship: document.querySelector('[data-screen="battleship"]'),
+    kelime: document.querySelector('[data-screen="kelime"]'),
+    simon: document.querySelector('[data-screen="simon"]')
+  };
+
+  function show(name){
+    Object.keys(screens).forEach(function(k){
+      var el = screens[k];
+      if (!el) return;
+      el.style.display = (k === name) ? "block" : "none";
+    });
+    if (name === "list"){ updateListWho(); votesStart(); } else { votesStop(); }
+    if (name === "xox") xoxEnter();
+    if (name === "pong") pongEnter();
+    if (name !== "pong") pongLeave();
+    if (name === "battleship") bsEnter();
+    if (name === "kelime") kelEnter();
+    if (name === "simon") simonEnter();
+    if (name !== "lobby") stopLobby();
+    else if (me) startLobbyLoop();     // döngü yok: yalnızca nabız + dinleyici
+    try{ window.scrollTo(0, 0); }catch(e){}
+  }
+
+  /* ================= giriş + canlı eşleşme ================= */
+  var PASSWORDS = { "fahri728": "fahri", "yagmur728": "yagmur", "yağmur728": "yagmur" };
+  var NAMES = { fahri: "Fahri", yagmur: "Yağmur" };
+  var me = null;              // "fahri" | "yagmur"
+  var db = null, roomRef = null, roomUnsub = null, lobbyTimer = 0;
+  var room = { fahri: null, yagmur: null };   // her oyuncunun son görülme zamanı (ms)
+  var playMode = "online";                    // yalnızca Yağmur'la online
+  var PRESENCE_MS = 30000;    // 30 sn içinde yazan "odada" sayılır (ağ gecikmesine pay)
+
+  try{
+    if (window.firebase && FY_FIREBASE_CONFIG){
+      if (!firebase.apps || !firebase.apps.length) firebase.initializeApp(FY_FIREBASE_CONFIG);
+      db = firebase.firestore();
+    }
+  }catch(e){ db = null; }
+
+  function other(role){ return role === "fahri" ? "yagmur" : "fahri"; }
+
+  var GAME_NAMES = { xox: "XOX", pong: "Ping Pong", battleship: "Amiral Battı", kelime: "Kelime Tahmini", simon: "Sıralı Hafıza" };
+  function gname(k){ return GAME_NAMES[k] || k; }
+
+  function roomDoc(){
+    return db.collection("game").doc("room");
+  }
+
+  function heartbeat(){
+    if (!db || !me) return;
+    var data = {};
+    data[me] = Date.now();
+    try{
+      var p = roomDoc().set(data, { merge: true });
+      if (p && p.catch) p.catch(function(){});
+    }catch(e){}
+  }
+
+  function listenRoom(){
+    if (!db || !me) return;
+    if (roomUnsub) return;          // zaten dinliyoruz
+    try{
+      roomUnsub = roomDoc().onSnapshot(function(snap){
+        var d = snap && snap.exists ? snap.data() : {};
+        room.fahri = d.fahri || null;
+        room.yagmur = d.yagmur || null;
+        renderLobby();
+      }, function(){ renderLobby(); });
+    }catch(e){}
+  }
+
+  function stopLobby(){
+    if (lobbyTimer){ clearInterval(lobbyTimer); lobbyTimer = 0; }
+    if (roomUnsub){ try{ roomUnsub(); }catch(e){} roomUnsub = null; }
+  }
+
+  function isHere(role){
+    return !!(room[role] && (Date.now() - room[role]) < PRESENCE_MS);
+  }
+
+  function renderLobby(){
+    var box = $("lobbyPlayers");
+    if (!box) return;
+    if (box.replaceChildren) box.replaceChildren(); else { box.innerHTML = ""; }
+    ["fahri", "yagmur"].forEach(function(r){
+      var row = document.createElement("div");
+      row.className = "prow";
+      var dot = document.createElement("span");
+      dot.className = "dot" + (isHere(r) ? " on" : "");
+      var nm = document.createElement("span");
+      nm.className = "nm";
+      nm.textContent = NAMES[r] + (r === me ? " (sen)" : "");
+      var st = document.createElement("span");
+      st.className = "st";
+      st.textContent = isHere(r) ? (r === me ? "odada" : "odada · hazır") : "bekleniyor…";
+      row.appendChild(dot); row.appendChild(nm); row.appendChild(st);
+      box.appendChild(row);
+    });
+
+    var o = other(me);
+    var both = isHere(me) && isHere(o);
+    var msg = $("lobbyMsg");
+    if (both){
+      msg.innerHTML = "<b>" + NAMES[o] + "</b> da odada! Hazırsınız.";
+    } else {
+      msg.textContent = NAMES[o] + " bekleniyor… O da şifresiyle girince burada görünecek.";
+    }
+    $("lobbySpin").style.display = both ? "none" : "block";
+    $("lobbyWho").textContent = NAMES[me] + " olarak girdin";
+  }
+
+  function checkRotation(){
+    var portrait = window.innerHeight > window.innerWidth;
+    var w = $("rotWarn");
+    if (w) w.className = "rot-warn" + (portrait ? "" : " hide");
+  }
+  window.addEventListener("resize", checkRotation);
+
+  var ROLE_KEY = "fyGameRole";
+
+  // Lobinin nabzı ve dinleyicisi: tek yerde, tek kez kurulur.
+  function startLobbyLoop(){
+    if (!db || !me) return;
+    heartbeat();
+    listenRoom();
+    if (!lobbyTimer){
+      lobbyTimer = setInterval(function(){ heartbeat(); renderLobby(); }, 3000);
+    }
+  }
+
+  function enterLobby(role){
+    me = role;
+    try{ localStorage.setItem(ROLE_KEY, role); }catch(e){}
+    show("lobby");
+    checkRotation();
+    renderLobby();
+    if (!db){
+      $("lobbyMsg").textContent = "Bağlantı kurulamadı — tek başına oynayabilirsin.";
+      return;
+    }
+    startLobbyLoop();
+  }
+
+  function tryPassword(){
+    var val = ($("pwInput").value || "").trim();
+    var role = PASSWORDS[val];
+    if (role){
+      $("pwErr").textContent = "";
+      enterLobby(role);
+    } else {
+      $("pwErr").textContent = "Şifre yanlış, tekrar dene.";
+      $("pwInput").value = "";
+      $("pwInput").focus();
+    }
+  }
+
+  $("pwGo").addEventListener("click", tryPassword);
+  $("pwInput").addEventListener("keydown", function(e){ if (e.key === "Enter") tryPassword(); });
+  $("backLobby").addEventListener("click", function(){
+    if (me) { show("lobby"); }
+    else { show("gate"); }
+  });
+  $("lobbyGo").addEventListener("click", function(){ applyMode(); show("list"); });
+  /* ---- oylama: ikisi de oy verir, ikisi de aynı oyunu görür ---- */
+  var VOTE_STALE_MS = 20000;      // 20 sn'den eski oy sayılmaz
+  var voteUnsub = null, voteTimer = 0, myVote = null, openedGame = null;
+
+  function voteDoc(){ return db.collection("game").doc("vote"); }
+
+  function vote(d){
+    if (!db || !me){ $("voteNote").textContent = "Oy vermek için şifreyle girmen gerekiyor."; return; }
+    myVote = d;
+    var payload = { round: Date.now(), by: me };
+    payload["v_" + me] = d;
+    payload["t_" + me] = Date.now();
+    try{
+      var pr = voteDoc().set(payload, { merge: true });
+      if (pr && pr.catch) pr.catch(function(){});
+    }catch(e){}
+    renderVotes();
+  }
+
+  function voteFresh(d, who){
+    var t = d["t_" + who];
+    return !!(t && (Date.now() - t) < VOTE_STALE_MS);
+  }
+
+  function renderVotes(d){
+    d = d || {};
+    var fah = voteFresh(d, "fahri") ? d.v_fahri : null;
+    var yag = voteFresh(d, "yagmur") ? d.v_yagmur : null;
+    myVote = (me === "fahri") ? fah : (me === "yagmur") ? yag : myVote;
+
+    Array.prototype.forEach.call(document.querySelectorAll("[data-vote]"), function(c){
+      var g = c.getAttribute("data-vote");
+      var mine = (myVote === g);
+      c.className = "gcard" + (mine ? " voted" : "");
+      var lbl = c.querySelector("[data-votes]");
+      if (lbl){
+        if (mine) lbl.textContent = "Senin oyun: " + gname(g);
+        else lbl.textContent = "Oy ver →";
+      }
+    });
+
+    var note = $("voteNote");
+    var o = other(me);
+    var parts = [];
+    parts.push("Sen: <b>" + (myVote ? gname(myVote) : "—") + "</b>");
+    var ov = (o === "fahri") ? fah : yag;
+    parts.push(NAMES[o] + ": <b>" + (ov ? gname(ov) : "—") + "</b>");
+
+    if (fah && yag && fah === yag){
+      note.innerHTML = parts.join(" · ") + " — ikiniz de aynı oyunu seçtiniz, açılıyor…";
+      if (openedGame !== fah){
+        openedGame = fah;
+        setTimeout(function(){ openVoted(fah); }, 900);
+      }
+    } else if (fah && yag && fah !== yag){
+      note.innerHTML = parts.join(" · ") + " — <b>farklı oylar</b>. Bir oyun üzerinde anlaşın.";
+    } else if (fah || yag){
+      note.innerHTML = parts.join(" · ") + " — diğeri bekleniyor…";
+    } else {
+      note.innerHTML = "İkiniz de oy verin — aynı oyunu seçerseniz kendiliğinden açılır.";
+    }
+  }
+
+  function openVoted(game){
+    applyMode();
+    show(GAME_NAMES[game] ? game : "xox");
+    if (game === "xox"){ xoxOnlineStart(); if (me === "fahri") xoxOnlineWrite(); }
+    if (game === "pong") pongOnlineStart();
+    if (game === "battleship") bsOnlineStart();
+    if (game === "kelime") kelOnlineStart();
+    if (game === "simon") simonOnlineStart();
+  }
+
+  function votesStart(){
+    openedGame = null;
+    if (!db || !me) return;
+    try{
+      var un = voteDoc().onSnapshot(function(snap){
+        currentVotes = (snap && snap.exists) ? snap.data() : {};
+        renderVotes(currentVotes);
+      }, function(){});
+      voteUnsub = (typeof un === "function") ? un : function(){ try{ un.unsubscribe(); }catch(e){} };
+      voteTimer = setInterval(function(){
+        // süresi geçen oylar temizlensin
+        var d = {};
+        d["v_" + me] = myVote || null;
+        d["t_" + me] = myVote ? Date.now() : 0;
+        if (myVote) { try{ var pr = voteDoc().set(d, { merge: true }); if (pr && pr.catch) pr.catch(function(){}); }catch(e){} }
+        renderVotes(currentVotes);
+      }, 8000);
+    }catch(e){}
+  }
+
+  var currentVotes = {};
+
+  function votesStop(){
+    if (voteUnsub){ try{ voteUnsub(); }catch(e){} voteUnsub = null; }
+    if (voteTimer){ clearInterval(voteTimer); voteTimer = 0; }
+  }
+
+  function updateListWho(){
+    var el = $("listWho");
+    if (!el) return;
+    var who = me ? NAMES[me] : "Misafir";
+    el.textContent = who + " · Yağmur'la online · oylama ile oyun seçin";
+  }
+
+  function applyMode(){
+    // Her zaman Yağmur'la online (iki telefon).
+    pong.mode = "online";
+    XOX.mode = "online";
+    var pm = $("pongMode"), xm = $("xoxMode");
+    if (pm) pm.textContent = "Rakip: " + (pong.mode === "two" ? "İki kişi" : pong.mode === "online" ? (NAMES[other(me)] + " (online)") : "Bilgisayar");
+    if (xm) xm.textContent = "Rakip: " + (XOX.mode === "two" ? "İki kişi" : XOX.mode === "online" ? (NAMES[other(me)] + " (online)") : "Bilgisayar");
+  }
+  $("lobbyLeave").addEventListener("click", function(){
+    stopLobby();
+    me = null;
+    try{ localStorage.removeItem(ROLE_KEY); }catch(e){}
+    $("pwInput").value = "";
+    show("gate");
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-vote]"), function(c){
+    c.addEventListener("click", function(){ vote(c.getAttribute("data-vote")); });
+  });
+
+  /* ================= XOX ================= */
+  var XOX = {
+    cells: [],
+    turn: "X",
+    over: false,
+    mode: "ai",          // "ai" | "two" | "online"
+    wins: [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]],
+    onlineUnsub: null,
+    lastWrite: 0,
+    starter: "fahri"     // bu turda kim X (ilk hamleyi yapan) — her yeni oyunda değişir
+  };
+
+  var xoxBoardEl = $("xoxBoard");
+  for (var i = 0; i < 9; i++){
+    (function(idx){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "cell";
+      b.setAttribute("aria-label", "Kare " + (idx + 1));
+      b.addEventListener("click", function(){ xoxPlay(idx); });
+      xoxBoardEl.appendChild(b);
+      XOX.cells.push(b);
+    })(i);
+  }
+
+  function xoxRender(){
+    XOX.cells.forEach(function(c, i){
+      var v = XOX.state ? XOX.state[i] : "";
+      c.textContent = v;
+      c.className = "cell" + (v === "X" ? " x" : v === "O" ? " o" : "");
+      c.disabled = !!v || XOX.over;
+    });
+  }
+
+  function xoxWinner(st){
+    for (var i = 0; i < XOX.wins.length; i++){
+      var w = XOX.wins[i];
+      if (st[w[0]] && st[w[0]] === st[w[1]] && st[w[1]] === st[w[2]]) return { mark: st[w[0]], line: w };
+    }
+    if (st.every(function(v){ return !!v; })) return { mark: "draw", line: null };
+    return null;
+  }
+
+  function xoxSetStatus(html){ $("xoxStatus").innerHTML = html; }
+
+  function xoxNew(){
+    XOX.state = ["","","","","","","","",""];
+    XOX.turn = "X";
+    XOX.over = false;
+    xoxRender();
+    xoxSetStatus("Sıra: <b>X</b>");
+  }
+
+  function xoxPlay(idx){
+    if (XOX.over || XOX.state[idx]) return;
+    if (XOX.mode === "online"){
+      if (xoxMyMark() !== XOX.turn){ xoxSetStatus("Sıra <b>" + XOX.turn + "</b>'de — bekle."); return; }
+      if (Date.now() - (XOX.lastWrite || 0) < 400) return;   // kendi yazmamızın yankısı
+      XOX.state[idx] = XOX.turn;
+      xoxAfterMove();
+      xoxOnlineWrite();          // hamleyi karşı tarafa gönder
+      return;
+    }
+    if (XOX.mode === "ai" && XOX.turn !== "X") return;
+    XOX.state[idx] = XOX.turn;
+    xoxAfterMove();
+  }
+
+  function xoxAfterMove(){
+    var res = xoxWinner(XOX.state);
+    if (res){
+      XOX.over = true;
+      if (res.mark === "draw"){
+        xoxSetStatus("Berabere!");
+      } else {
+        xoxSetStatus("Kazanan: <b>" + res.mark + "</b>");
+        res.line.forEach(function(k){ XOX.cells[k].classList.add("win"); });
+      }
+      xoxRender();
+      return;
+    }
+    XOX.turn = XOX.turn === "X" ? "O" : "X";
+    xoxRender();
+    xoxSetStatus("Sıra: <b>" + XOX.turn + "</b>");
+    if (XOX.mode === "ai" && XOX.turn === "O") setTimeout(xoxAiMove, 320);
+  }
+
+  // Basit ama iyi bir yapay zekâ: kazan → engelle → merkez → köşe → rastgele.
+  function xoxAiMove(){
+    if (XOX.over) return;
+    var st = XOX.state;
+    var empty = [];
+    for (var i = 0; i < 9; i++) if (!st[i]) empty.push(i);
+    if (!empty.length) return;
+
+    function findMove(mark){
+      for (var w = 0; w < XOX.wins.length; w++){
+        var line = XOX.wins[w];
+        var marks = line.filter(function(k){ return st[k] === mark; }).length;
+        var blanks = line.filter(function(k){ return !st[k]; });
+        if (marks === 2 && blanks.length === 1) return blanks[0];
+      }
+      return -1;
+    }
+
+    var pick = findMove("O");
+    if (pick < 0) pick = findMove("X");
+    if (pick < 0 && !st[4]) pick = 4;
+    if (pick < 0){
+      var corners = [0,2,6,8].filter(function(k){ return !st[k]; });
+      if (corners.length) pick = corners[Math.floor(Math.random() * corners.length)];
+    }
+    if (pick < 0) pick = empty[Math.floor(Math.random() * empty.length)];
+
+    st[pick] = "O";
+    xoxAfterMove();
+  }
+
+  /* ---- XOX online (iki telefon) ---- */
+  // Kök neden: xoxMyMark() daima "fahri = X" döndürüyordu, yani X her zaman
+  // ilk hamleyi yapar (bkz. xoxNew: turn="X") ve bu yüzden ilk hamleyi hep
+  // aynı kişi yapıyordu. Artık kimin X olduğu XOX.starter'da tutuluyor ve
+  // Firestore'daki "xox" belgesiyle paylaşılıyor; Yeniden Başlat'a her
+  // basıldığında değişiyor (bkz. xoxRestart tıklaması).
+  function xoxMyMark(){ return me === XOX.starter ? "X" : "O"; }
+
+  function xoxOnlineWrite(){
+    if (!db || !me) return;
+    var nowTs = Date.now();
+    XOX.lastWrite = nowTs;
+    try{
+      var p = db.collection("game").doc("xox").set({
+        state: XOX.state,
+        turn: XOX.turn,
+        over: XOX.over,
+        starter: XOX.starter,
+        by: me,
+        at: nowTs
+      }, { merge: true });
+      if (p && p.catch) p.catch(function(){});
+    }catch(e){}
+  }
+
+  function xoxOnlineRender(d){
+    if (!d || !d.state) return;
+    // başlatıcı bilgisini her zaman senkron tut (yankı korumasından önce bile).
+    if (d.starter === "fahri" || d.starter === "yagmur") XOX.starter = d.starter;
+    // kendi son yazdığımız anın yankısını yok say (tahta titremesin)
+    // yalnızca sıradaki oyuncu değil, kendi yazdığımız eski tahta da uygulanır;
+    // yankı koruması yalnızca kısa süreli (600 ms) tutulur ki hamle kaybolmasın.
+    if (d.by === me && (Date.now() - (d.at || 0)) < 600) return;
+    if (!Array.isArray(d.state)) return;
+    XOX.state = d.state.slice();
+    XOX.turn = d.turn || "X";
+    XOX.over = !!d.over;
+    xoxRender();
+    var res = xoxWinner(XOX.state);
+    if (res){
+      XOX.over = true;
+      if (res.mark === "draw") xoxSetStatus("Berabere!");
+      else {
+        xoxSetStatus("Kazanan: <b>" + res.mark + "</b>");
+        if (res.line) res.line.forEach(function(k){ XOX.cells[k].classList.add("win"); });
+      }
+      return;
+    }
+    xoxSetStatus("Sıra: <b>" + XOX.turn + "</b>" + (XOX.turn === xoxMyMark() ? " · sende" : " · bekle"));
+  }
+
+  function xoxOnlineReset(){
+    if (!db || !me) return;
+    try{
+      var p = db.collection("game").doc("xox").set({
+        state: ["","","","","","","","",""], turn: "X", over: false, starter: XOX.starter, by: me, at: Date.now()
+      }, { merge: true });
+      if (p && p.catch) p.catch(function(){});
+    }catch(e){}
+  }
+
+  function xoxOnlineStart(){
+    var line = $("xoxOnline");
+    if (!db || !me){
+      if (line){ line.style.display = "block"; line.textContent = "Online oyun için şifreyle girmen gerekiyor."; }
+      return;
+    }
+    if (line){
+      line.style.display = "block";
+      line.innerHTML = "Sen <b>" + xoxMyMark() + "</b>'sın · Yağmur " + (xoxMyMark() === "X" ? "O" : "X") + " · karşı taraf bekleniyor…";
+    }
+    if (XOX.onlineUnsub) return;      // dinleyici zaten açık
+    if (me === "fahri" && !XOX.state.some(function(v){ return !!v; }) && !XOX.lastWrite) xoxOnlineReset();
+    try{
+      var un2 = db.collection("game").doc("xox").onSnapshot(function(snap){
+        if (snap && snap.exists) xoxOnlineRender(snap.data());
+      }, function(){});
+      XOX.onlineUnsub = (typeof un2 === "function") ? un2 : function(){ try{ un2.unsubscribe(); }catch(e){} };
+    }catch(e){}
+  }
+
+  function xoxOnlineStop(){
+    if (XOX.onlineUnsub){
+      try{ if (typeof XOX.onlineUnsub === "function") XOX.onlineUnsub(); else if (XOX.onlineUnsub.unsubscribe) XOX.onlineUnsub.unsubscribe(); }catch(e){}
+      XOX.onlineUnsub = null;
+    }
+    var line = $("xoxOnline");
+    if (line) line.style.display = "none";
+  }
+
+  function xoxEnter(){
+    if (!XOX.state) xoxNew();
+    if (XOX.mode === "online") xoxOnlineStart();
+    else xoxOnlineStop();
+  }
+
+  $("xoxBack").addEventListener("click", function(){ show("list"); });
+  $("xoxRestart").addEventListener("click", function(){
+    // her "Yeniden Başlat" ile sıra değişsin — ilk hamleyi sürekli aynı
+    // kişi yapmasın.
+    if (XOX.mode === "online") XOX.starter = (XOX.starter === "fahri") ? "yagmur" : "fahri";
+    xoxNew();
+    if (XOX.mode === "online") xoxOnlineWrite();
+  });
+  $("xoxMode").addEventListener("click", function(){
+    XOX.mode = XOX.mode === "ai" ? "two" : XOX.mode === "two" ? "online" : "ai";
+    $("xoxMode").textContent = "Rakip: " + (XOX.mode === "ai" ? "Bilgisayar" : XOX.mode === "two" ? "İki kişi" : (NAMES[other(me)] + " (online)"));
+    if (XOX.mode === "online"){
+      xoxNew();
+      xoxOnlineStart();
+      // ilk tahtayı biz açalım
+      if (me === "fahri") xoxOnlineWrite();
+    } else {
+      xoxOnlineStop();
+      xoxNew();
+    }
+  });
+
+  /* ================= PING PONG ================= */
+  var pong = {
+    cv: null, ctx: null, raf: 0, running: false, over: false,
+    W: 640, H: 380,
+    ball: { x: 320, y: 190, vx: 260, vy: 150, r: 8 },
+    left: { y: 190, h: 78, w: 12, target: null },
+    right: { y: 190, h: 78, w: 12 },
+    score: { l: 0, r: 0 }, to: 5,
+    mode: "ai",      // "ai" | "two" | "online"
+    dragSide: "left",
+    last: 0,
+    online: false,       // online eşleşme açık mı
+    onlineUnsub: null,
+    pushAt: 0,           // son gönderim (ms)
+    lastApply: 0,        // karşı taraftan son veri (ms)
+    host: false,         // topu yalnızca ev sahibi (fahri) yönetir
+    netAt: 0,            // son ağ paketinin geldiği an
+    netBall: null,
+    remoteLeft: null,    // ağdan gelen raket konumları
+    remoteRight: null
+  };
+
+  function pongSize(){
+    var wrap = $("pongWrap");
+    var w = Math.max(300, wrap.clientWidth || 640);
+    var h = Math.round(w * 0.58);
+    pong.W = w; pong.H = h;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    pong.cv.width = Math.round(w * dpr);
+    pong.cv.height = Math.round(h * dpr);
+    pong.cv.style.height = h + "px";
+    pong.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function pongResetBall(dir){
+    pong.ball.x = pong.W / 2;
+    pong.ball.y = pong.H / 2;
+    var speed = Math.min(430, 250 + (pong.score.l + pong.score.r) * 14);
+    var ang = (Math.random() * 0.6 - 0.3);
+    pong.ball.vx = Math.cos(ang) * speed * (dir || 1);
+    pong.ball.vy = Math.sin(ang) * speed;
+  }
+
+  function pongStatus(){
+    var who = pong.mode === "ai" ? "Bilgisayar" : pong.mode === "online" ? "Yağmur'la online" : "İki kişi";
+    $("pongStatus").innerHTML = "İlk " + pong.to + " sayıyı alan kazanır · " + who + " · <b>" +
+      pong.score.l + " – " + pong.score.r + "</b>";
+  }
+
+  function cssVar(name, fallback){
+    try{
+      var v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      return v || fallback;
+    }catch(e){ return fallback; }
+  }
+
+  function pongDraw(){
+    var c = pong.ctx, W = pong.W, H = pong.H;
+    var colAccent = cssVar("--accent", "#e2835d");
+    var colAccent2 = cssVar("--accent-2", "#8fb3a1");
+    c.clearRect(0, 0, W, H);
+    c.fillStyle = "#0d0c10";
+    c.fillRect(0, 0, W, H);
+
+    // orta çizgi
+    c.strokeStyle = "rgba(255,255,255,.14)";
+    c.lineWidth = 2;
+    c.setLineDash([6, 8]);
+    c.beginPath(); c.moveTo(W / 2, 0); c.lineTo(W / 2, H); c.stroke();
+    c.setLineDash([]);
+
+    // raketler
+    c.fillStyle = colAccent;
+    c.beginPath();
+    c.roundRect ? c.roundRect(10, pong.left.y - pong.left.h / 2, pong.left.w, pong.left.h, 6)
+                : c.rect(10, pong.left.y - pong.left.h / 2, pong.left.w, pong.left.h);
+    c.fill();
+    c.fillStyle = colAccent2;
+    c.beginPath();
+    c.roundRect ? c.roundRect(W - 10 - pong.right.w, pong.right.y - pong.right.h / 2, pong.right.w, pong.right.h, 6)
+                : c.rect(W - 10 - pong.right.w, pong.right.y - pong.right.h / 2, pong.right.w, pong.right.h);
+    c.fill();
+
+    // top
+    c.fillStyle = "#f4f2ee";
+    c.beginPath(); c.arc(pong.ball.x, pong.ball.y, pong.ball.r, 0, Math.PI * 2); c.fill();
+
+    // skor
+    c.fillStyle = "rgba(244,242,238,.30)";
+    c.font = "600 26px Georgia, serif";
+    c.textAlign = "center";
+    c.fillText(String(pong.score.l), W / 2 - 40, 36);
+    c.fillText(String(pong.score.r), W / 2 + 40, 36);
+  }
+
+  function pongStep(dt){
+    var b = pong.ball;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+
+    // üst/alt duvarlar
+    if (b.y - b.r < 0){ b.y = b.r; b.vy = Math.abs(b.vy); }
+    if (b.y + b.r > pong.H){ b.y = pong.H - b.r; b.vy = -Math.abs(b.vy); }
+
+    // sol raket
+    var lx = 10 + pong.left.w;
+    if (b.vx < 0 && b.x - b.r <= lx && b.x + b.r >= 10 &&
+        b.y >= pong.left.y - pong.left.h / 2 - b.r && b.y <= pong.left.y + pong.left.h / 2 + b.r){
+      b.x = lx + b.r;
+      b.vx = Math.abs(b.vx) * 1.04;
+      var offL = (b.y - pong.left.y) / (pong.left.h / 2);
+      b.vy = offL * Math.abs(b.vx) * 0.72;
+    }
+    // sağ raket
+    var rx = pong.W - 10 - pong.right.w;
+    if (b.vx > 0 && b.x + b.r >= rx && b.x - b.r <= pong.W - 10 &&
+        b.y >= pong.right.y - pong.right.h / 2 - b.r && b.y <= pong.right.y + pong.right.h / 2 + b.r){
+      b.x = rx - b.r;
+      b.vx = -Math.abs(b.vx) * 1.04;
+      var offR = (b.y - pong.right.y) / (pong.right.h / 2);
+      b.vy = offR * Math.abs(b.vx) * 0.72;
+    }
+
+    // online: raketler ağdan gelir, burada yapay zekâ yok
+    if (pong.mode === "online"){
+      // hiçbir şey: konumlar ağdan
+    } else if (pong.mode === "ai"){
+      var target = b.vx > 0 ? b.y : pong.H / 2;
+      var diff = target - pong.right.y;
+      var maxStep = 300 * dt;
+      pong.right.y += Math.max(-maxStep, Math.min(maxStep, diff * 0.9));
+    } else if (pong.dragSide !== "right"){
+      // iki kişide sağ raket de dokunmayla sürüklenir (dokunulan yarıya göre)
+    }
+    pong.right.y = Math.max(pong.right.h / 2, Math.min(pong.H - pong.right.h / 2, pong.right.y));
+
+    // sayı
+    if (b.x + b.r < 0){
+      pong.score.r++; pongStatus();
+      if (pong.score.r >= pong.to) return pongEnd("Bilgisayar");
+      pongResetBall(1);
+    } else if (b.x - b.r > pong.W){
+      pong.score.l++; pongStatus();
+      if (pong.score.l >= pong.to) return pongEnd("Sen");
+      pongResetBall(-1);
+    }
+  }
+
+  function pongEnd(winner){
+    pong.running = false;
+    pong.over = true;
+    $("pongStatus").innerHTML = "Oyun bitti · Kazanan: <b>" + winner + "</b> · " +
+      pong.score.l + " – " + pong.score.r;
+    $("pongStart").textContent = "Yeniden oyna";
+  }
+
+  function pongLoop(t){
+    if (!pong.running) return;
+    var dt = pong.last ? Math.min(0.033, (t - pong.last) / 1000) : 0;
+    pong.last = t;
+    if (pong.mode === "online"){
+      if (pong.host){
+        pongStep(dt);                  // topu ev sahibi yönetir
+      } else {
+        pongGuestStep(dt);             // misafir: ağdan gelen konuma yumuşak geçiş
+      }
+    } else {
+      pongStep(dt);
+    }
+    if (pong.mode === "online") pongSmoothRemotes(dt);
+    pongDraw();
+    if (pong.mode === "online" && pong.host) pongOnlineWrite();
+    if (pong.running) pong.raf = requestAnimationFrame(pongLoop);
+  }
+
+  function pongStart(){
+    if (pong.mode === "online" && !pong.host){
+      // misafir: raketini oynatır; topun akması için ev sahibine "başla" der
+      pong.running = true;
+      pong.last = 0;
+      pong.raf = requestAnimationFrame(pongLoop);
+      $("pongStart").textContent = "Duraklat";
+      pongRequestStart();
+      return;
+    }
+    pong.score.l = 0; pong.score.r = 0;
+    pong.over = false;
+    pong.running = true;
+    pong.last = 0;
+    pong.left.y = pong.H / 2;
+    pong.right.y = pong.H / 2;
+    pongResetBall(Math.random() < 0.5 ? -1 : 1);
+    pongStatus();
+    $("pongStart").textContent = "Duraklat";
+    cancelAnimationFrame(pong.raf);
+    pong.raf = requestAnimationFrame(pongLoop);
+  }
+
+  function pongPause(){
+    pong.running = false;
+    cancelAnimationFrame(pong.raf);
+    $("pongStart").textContent = "Devam et";
+  }
+
+  /* ---- Ping Pong online ---- */
+  // Karşı tarafın raketini her karede hedefe doğru yumuşat.
+  function pongSmoothRemotes(dt){
+    var k = Math.min(1, dt * 12);
+    if (me === "fahri"){
+      if (typeof pong.remoteRight === "number") pong.right.y += (pong.remoteRight - pong.right.y) * k;
+    } else {
+      if (typeof pong.remoteLeft === "number") pong.left.y += (pong.remoteLeft - pong.left.y) * k;
+    }
+  }
+
+  // Kök neden (önceki düzeltmeden sonra da titreme sürüyordu): merge:true
+  // ile yazarken iki taraf da leftY+rightY+ball+score gibi TÜM alanları
+  // dolduruyordu. Misafir tarafta bu alanların çoğu zaten sadece tahmin/
+  // yumuşatma sonucuydu (pongSmoothRemotes, pongGuestStep) — yani misafir,
+  // ev sahibinin az önce yazdığı gerçek top/raket verisini kendi tahmini
+  // kopyasıyla eziyordu, bu da sonsuz bir titreme döngüsü yaratıyordu.
+  // Artık her taraf SADECE kendi sahip olduğu alanları yazıyor: ev sahibi
+  // (fahri) top/skor/durum/sol raket, misafir (yagmur) sadece sağ raket.
+  // merge:true sayesinde yazılmayan alanlar olduğu gibi kalır.
+  // Teşhis: ağ yazması/alması tamamen sessizce yutuluyordu (.catch(function(){}))
+  // — bozulursa ne host ne de misafir hiçbir şey görmüyordu. Artık sayaç ve
+  // son hata tutuluyor, pongDiagLine() bunu ekrana basıyor (bkz. aşağıda).
+  function pongOnlineWrite(force){
+    if (!db || !me || !pong.online) return;
+    var now = Date.now();
+    if (!force && now - pong.pushAt < 90) return;   // saniyede ~11 yazma
+    pong.pushAt = now;
+    var doc = { by: me, at: now };
+    if (pong.host){
+      doc.mode = pong.mode;
+      doc.ball = { x: Math.round(pong.ball.x), y: Math.round(pong.ball.y),
+                   vx: Math.round(pong.ball.vx), vy: Math.round(pong.ball.vy) };
+      doc.score = pong.score;
+      doc.running = pong.running;
+      doc.over = pong.over;
+      doc.leftY = Math.round(pong.left.y);
+    } else {
+      doc.rightY = Math.round(pong.right.y);
+    }
+    try{
+      var p = db.collection("game").doc("pong").set(doc, { merge: true });
+      if (p && p.then) p.then(function(){
+        pong.writeOk = (pong.writeOk || 0) + 1;
+        pong.lastWriteOkAt = Date.now();
+      });
+      if (p && p.catch) p.catch(function(err){
+        pong.writeErr = (pong.writeErr || 0) + 1;
+        pong.lastWriteErrMsg = (err && (err.code || err.message)) || "bilinmeyen hata";
+      });
+    }catch(e){
+      pong.writeErr = (pong.writeErr || 0) + 1;
+      pong.lastWriteErrMsg = e.message || "bilinmeyen hata";
+    }
+  }
+
+  // Bağlantı durumunu ekranda görünür yap — konsola bakmadan teşhis edilsin.
+  function pongDiagLine(){
+    var line = $("pongOnline");
+    if (!line || !pong.online) return;
+    var base = pong.host ? "Sen ev sahibisin · Yağmur karşıda" : "Sen misafirsin · Fahri karşıda";
+    var bits = [base];
+    if (pong.writeErr){
+      bits.push("⚠️ yazma hatası ×" + pong.writeErr + " (" + (pong.lastWriteErrMsg || "?") + ")");
+    } else if (pong.writeOk){
+      bits.push("yazma OK ×" + pong.writeOk);
+    }
+    if (!pong.host){
+      var sinceApply = pong.lastApply ? Math.round((Date.now() - pong.lastApply) / 1000) : null;
+      var sinceStart = pong.onlineStartedAt ? (Date.now() - pong.onlineStartedAt) : 0;
+      if (sinceApply === null){
+        // İlk bağlantı kurulması (özellikle mobil veri/4G'de) birkaç saniye
+        // sürebiliyor — bunu hemen "⚠️ hata" gibi göstermek yanıltıcıydı.
+        // 8 saniyeye kadar normal "bağlanıyor" say, ondan sonra uyar.
+        bits.push(sinceStart < 8000 ? "bağlanıyor…" : "⚠️ karşı taraftan hiç veri gelmedi");
+      }
+      else if (sinceApply > 5) bits.push("⚠️ son veri " + sinceApply + " sn önce — bağlantı kopmuş olabilir");
+      else bits.push("veri akıyor (" + sinceApply + " sn önce)");
+    }
+    line.innerHTML = bits.join(" · ");
+  }
+
+  // Misafir tarafı: paketler arasında topu tahmin ederek ilerlet.
+  // Böylece top iki paket arasında durmaz; gelen paket konumu düzeltir.
+  function pongGuestStep(dt){
+    var b = pong.ball, tgt = pong.netBall;
+    if (!tgt) return;
+    // tahmin: son paketteki hızla ilerle
+    b.x += (b.vx || 0) * dt;
+    b.y += (b.vy || 0) * dt;
+    // üst/alt duvar tahmini
+    if (b.y < b.r){ b.y = b.r; b.vy = Math.abs(b.vy || 0); }
+    if (b.y > pong.H - b.r){ b.y = pong.H - b.r; b.vy = -Math.abs(b.vy || 0); }
+
+    // düzeltme: hedefe yaklaş (yumuşak, ışınlanma yok)
+    var k = Math.min(1, dt * 9);
+    var dx = tgt.x - b.x, dy = tgt.y - b.y;
+    if (Math.abs(dx) > 120 || Math.abs(dy) > 120){ b.x = tgt.x; b.y = tgt.y; }  // çok koptuysa toparla
+    else { b.x += dx * k; b.y += dy * k; }
+  }
+
+  function pongOnlineApply(d){
+    if (!d) return;
+    // "by" alanı dokümanı son yazanı söyler; alanları tek tek sahibine göre uygula.
+    pong.lastApply = Date.now();
+    if (d.score){ pong.score.l = d.score.l || 0; pong.score.r = d.score.r || 0; }
+    if (typeof d.running === "boolean"){
+      pong.running = d.running;
+      $("pongStart").textContent = pong.running ? "Duraklat" : "Başlat";
+      if (pong.running && !pong.raf) { pong.last = 0; pong.raf = requestAnimationFrame(pongLoop); }
+    }
+    pong.over = !!d.over;
+    // top: yalnizca ev sahibinin yazdigi ball gecerlidir (misafir tahmin eder)
+    if (d.ball && d.by === "fahri"){
+      pong.netBall = { x: d.ball.x, y: d.ball.y };
+      pong.netAt = Date.now();
+      if (!pong.host){
+        pong.ball.vx = d.ball.vx || 0;
+        pong.ball.vy = d.ball.vy || 0;
+      }
+    }
+    // raketler: sol = fahri, sağ = yağmur. Karşı tarafın raketini hedef al.
+    if (me === "fahri"){
+      if (typeof d.rightY === "number") pong.remoteRight = d.rightY;
+    } else {
+      if (typeof d.leftY === "number") pong.remoteLeft = d.leftY;
+    }
+    // PC (fahri) tarafı kendi raketini yerel tutar; ağdan gelen sol raketi yok say.
+    pongStatus();
+    if (pong.mode === "online") pongOnlineWrite();
+    if (!pong.running) pongDraw();
+  }
+
+  // Misafirin "başla" isteğini ev sahibi karşılar.
+  function pongRequestStart(){
+    if (!db || !me) return;
+    try{
+      var p = db.collection("game").doc("pongReq").set({ start: Date.now(), by: me }, { merge: true });
+      if (p && p.catch) p.catch(function(){});
+    }catch(e){}
+  }
+
+  function pongListenReq(){
+    if (!db || !me) return;
+    try{
+      var un = db.collection("game").doc("pongReq").onSnapshot(function(snap){
+        if (!snap || !snap.exists) return;
+        var d = snap.data();
+        if (d.by === me) return;
+        if (pong.mode !== "online" || !pong.host) return;
+        if (Date.now() - (d.start || 0) > 8000) return;
+        if (pong.running) return;
+        // misafir başlatmak istedi: ev sahibi topu açsın
+        pong.score.l = 0; pong.score.r = 0; pong.over = false;
+        pong.running = true; pong.last = 0;
+        pongResetBall(Math.random() < 0.5 ? -1 : 1);
+        $("pongStart").textContent = "Duraklat";
+        cancelAnimationFrame(pong.raf);
+        pong.raf = requestAnimationFrame(pongLoop);
+        pongStatus();
+      }, function(){});
+      pong.reqUnsub = (typeof un === "function") ? un : function(){ try{ un.unsubscribe(); }catch(e){} };
+    }catch(e){}
+  }
+
+  function pongOnlineStart(){
+    // Kök neden düzeltmesi: bu fonksiyon hem pongEnter() içinden (mod
+    // "online" ise) hem de oylamayla oyun açılırken openVoted() içinden
+    // art arda çağrılıyordu. Önce temizlemeden yeniden abone olunca eski
+    // dinleyici hiç kapanmadan ikinci bir tane açılıyor, her güncelleme iki
+    // kez işlenip iki kez ağa geri yazılıyordu (top/raket titremesi).
+    // Diğer oyunlardaki gibi (bkz. bsOnlineStart) önce temiz tahtaya başla.
+    pongOnlineStop();
+    var line = $("pongOnline");
+    pong.host = (me === "fahri");
+    pong.writeOk = 0; pong.writeErr = 0; pong.lastWriteErrMsg = null;
+    pong.lastApply = null; pong.subErr = null; pong.onlineStartedAt = Date.now();
+    if (!db || !me){
+      if (line){ line.style.display = "block"; line.textContent = "Online oyun için şifreyle girmen gerekiyor."; }
+      return;
+    }
+    pong.online = true;
+    if (line){ line.style.display = "block"; line.textContent = "Bağlanıyor…"; }
+    try{
+      var un1 = db.collection("game").doc("pong").onSnapshot(function(snap){
+        if (snap && snap.exists) pongOnlineApply(snap.data());
+      }, function(err){
+        // Abonelik hatası (ör. izin reddi) önceden tamamen sessizce yutuluyordu.
+        pong.subErr = (err && (err.code || err.message)) || "dinleyici hatası";
+      });
+      pong.onlineUnsub = (typeof un1 === "function") ? un1 : function(){ try{ un1.unsubscribe(); }catch(e){} };
+    }catch(e){ pong.subErr = e.message || "abone olunamadı"; }
+    pongListenReq();
+    // Bağlantı durumunu saniyede bir ekrana yaz (yazma/okuma sessizce
+    // başarısız olursa artık görünür oluyor — bkz. pongDiagLine).
+    pong.diagTimer = setInterval(pongDiagLine, 1000);
+    pongDiagLine();
+  }
+
+  function pongOnlineStop(){
+    pong.online = false;
+    if (pong.reqUnsub){ try{ pong.reqUnsub(); }catch(e){} pong.reqUnsub = null; }
+    pong.netBall = null;
+    if (pong.onlineUnsub){
+      try{ if (typeof pong.onlineUnsub === "function") pong.onlineUnsub(); else if (pong.onlineUnsub.unsubscribe) pong.onlineUnsub.unsubscribe(); }catch(e){}
+      pong.onlineUnsub = null;
+    }
+    if (pong.diagTimer){ clearInterval(pong.diagTimer); pong.diagTimer = null; }
+    var line = $("pongOnline");
+    if (line) line.style.display = "none";
+  }
+
+  function pongEnter(){
+    pong.cv = $("pongCanvas");
+    pong.ctx = pong.cv.getContext("2d");
+    pongBindInput();          // dinleyicileri canvas hazırken bağla
+    pongSize();
+    pong.score.l = 0; pong.score.r = 0;
+    pong.over = false;
+    pong.running = false;
+    pong.left.y = pong.H / 2;
+    pong.right.y = pong.H / 2;
+    pong.netBall = { x: pong.W / 2, y: pong.H / 2 };
+    pongResetBall(1);
+    pongDraw();
+    pongStatus();
+    $("pongStart").textContent = "Başlat";
+    pongOnlineStop();
+    if (pong.mode === "online") pongOnlineStart();
+  }
+
+  function pongLeave(){
+    pong.running = false;
+    cancelAnimationFrame(pong.raf);
+    if (pong.mode === "online") pongOnlineStop();
+  }
+
+  $("pongBack").addEventListener("click", function(){ show("list"); });
+  $("pongStart").addEventListener("click", function(){
+    if (pong.running) pongPause();
+    else pongStart();
+  });
+  $("pongMode").addEventListener("click", function(){
+    pong.mode = pong.mode === "ai" ? "two" : pong.mode === "two" ? "online" : "ai";
+    $("pongMode").textContent = "Rakip: " + (pong.mode === "ai" ? "Bilgisayar" : pong.mode === "two" ? "İki kişi" : (NAMES[other(me)] + " (online)"));
+    pongPause();
+    if (pong.mode === "online") pongOnlineStart(); else pongOnlineStop();
+    pongStatus();
+  });
+
+  // sürükleme: dokunulan yarıya göre sol/sağ raket
+  function pongPointer(e){
+    var r = pong.cv.getBoundingClientRect();
+    var y = ((e.touches ? e.touches[0].clientY : e.clientY) - r.top) * (pong.H / r.height);
+    var x = ((e.touches ? e.touches[0].clientX : e.clientX) - r.left) * (pong.W / r.width);
+    var side;
+    if (pong.mode === "online") side = (me === "yagmur") ? "right" : "left";
+    else side = (pong.mode === "two" && x > pong.W / 2) ? "right" : "left";
+    if (side === "left"){
+      pong.left.y = Math.max(pong.left.h / 2, Math.min(pong.H - pong.left.h / 2, y));
+    } else {
+      pong.right.y = Math.max(pong.right.h / 2, Math.min(pong.H - pong.right.h / 2, y));
+    }
+    if (pong.mode === "online" && pong.online) pongOnlineWrite(true);   // raket anında gitsin
+    if (!pong.running) pongDraw();
+  }
+
+  // NOT: bu satır script yüklenirken çalışır ama pong.cv henüz null'dur
+  // (yalnızca pongEnter() içinde atanır) — bu yüzden dinleyici bağlanmıyordu.
+  // Gerçek bağlama pongBindInput() içinde, canvas hazır olduğunda yapılır.
+  function pongBindInput(){
+    if (!pong.cv || pong.cvBound) return;
+    pong.cvBound = true;
+    var move = function(e){
+      if (e.pointerType === "touch" || e.pointerType === "pen" || e.buttons) pongPointer(e);
+    };
+    pong.cv.addEventListener("pointerdown", function(e){
+      try{ if (pong.cv.setPointerCapture) pong.cv.setPointerCapture(e.pointerId); }catch(err){}
+      pongPointer(e);
+    });
+    pong.cv.addEventListener("pointermove", move);
+    pong.cv.addEventListener("touchmove", function(e){
+      if (e.cancelable) e.preventDefault();
+      pongPointer(e);
+    }, { passive: false });
+    pong.cv.addEventListener("mousemove", function(e){
+      if (e.buttons || pong.mode === "ai" || pong.mode === "two") pongPointer(e);
+    });
+  }
+  document.addEventListener("visibilitychange", function(){
+    if (!document.hidden && me && screens.lobby && screens.lobby.style.display !== "none"){
+      heartbeat(); renderLobby();
+    }
+  });
+
+  window.addEventListener("resize", function(){
+    if (screens.pong.style.display === "none" || !pong.cv) return;
+    var l = pong.left.y / pong.H, r2 = pong.right.y / pong.H;
+    pongSize();
+    pong.left.y = l * pong.H;
+    pong.right.y = r2 * pong.H;
+    pongDraw();
+  });
+
+  /* ================= başlangıç (script sonunda çalışır) ================= */
+  /* ==================== ORTAK: online belge yardımcıları ==================== */
+  function netDoc(id){ return db.collection("game").doc(id); }
+  function netSet(id, data){
+    if (!db || !me) return;
+    data.by = me; data.at = Date.now();
+    try{ var p = netDoc(id).set(data, { merge: true }); if (p && p.catch) p.catch(function(){}); }catch(e){}
+  }
+  function netWatch(id, cb, box, key){
+    if (!db || !me) return;
+    if (box[key]) return;
+    try{
+      var un = netDoc(id).onSnapshot(function(snap){
+        if (snap && snap.exists) cb(snap.data());
+      }, function(){});
+      box[key] = (typeof un === "function") ? un : function(){ try{ un.unsubscribe(); }catch(e){} };
+    }catch(e){}
+  }
+  function netUnwatch(box, key){
+    if (box[key]){ try{ box[key](); }catch(e){} box[key] = null; }
+  }
+
+  /* ==================== AMİRAL BATTI ==================== */
+  var BS = { size: 5, ships: [3, 2], mine: [], shipCells: [], ready: false,
+             foe: [], foeReady: false, turn: "fahri", over: false, unsub: null };
+
+  function bsEmpty(){ var a = []; for (var i = 0; i < BS.size * BS.size; i++) a.push(0); return a; }
+
+  function bsPlaceRandom(){
+    BS.shipCells = [];
+    var ok = false, guard = 0;
+    while (!ok && guard++ < 400){
+      var cells = [], free = bsEmpty();
+      BS.ships.forEach(function(len){
+        var tries = 0, placed = false;
+        while (!placed && tries++ < 200){
+          var horiz = Math.random() < 0.5;
+          var r = Math.floor(Math.random() * (horiz ? BS.size : BS.size - len + 1));
+          var c = Math.floor(Math.random() * (horiz ? BS.size - len + 1 : BS.size));
+          var cand = [];
+          for (var k = 0; k < len; k++) cand.push(horiz ? r * BS.size + c + k : (r + k) * BS.size + c);
+          // komşuluk kontrolü (gemiler değmesin)
+          var clash = cand.some(function(idx){
+            var rr = Math.floor(idx / BS.size), cc = idx % BS.size;
+            for (var dr = -1; dr <= 1; dr++) for (var dc = -1; dc <= 1; dc++){
+              var nr = rr + dr, nc = cc + dc;
+              if (nr < 0 || nc < 0 || nr >= BS.size || nc >= BS.size) continue;
+              if (free[nr * BS.size + nc]) return true;
+            }
+            return false;
+          });
+          if (!clash){ cand.forEach(function(i){ free[i] = 1; }); cells = cells.concat(cand); placed = true; }
+        }
+        if (!placed) return;
+      });
+      ok = true;
+      BS.shipCells = cells;
+    }
+  }
+
+  function bsRender(){
+    var mine = $("bsMine"), foe = $("bsFoe");
+    if (!mine || !foe) return;
+    mine.innerHTML = ""; foe.innerHTML = "";
+    for (var i = 0; i < BS.size * BS.size; i++){
+      var m = document.createElement("div");
+      m.className = "bs-cell" + (BS.shipCells.indexOf(i) >= 0 ? " ship" : "");
+      if (BS.mine[i] === 1){ m.className += " miss"; m.textContent = "·"; }
+      if (BS.mine[i] === 2){ m.className += " hit"; m.textContent = "✕"; }
+      mine.appendChild(m);
+
+      var f = document.createElement("div");
+      f.className = "bs-cell foe";
+      f.setAttribute("data-idx", i);
+      if (BS.foe[i] === 1){ f.className += " miss"; f.textContent = "·"; }
+      if (BS.foe[i] === 2){ f.className += " hit"; f.textContent = "✕"; }
+      if (BS.foe[i] === 3){ f.className += " wait"; f.textContent = "…"; }
+      f.addEventListener("click", (function(idx){
+        return function(){ bsFire(idx); };
+      })(i));
+      foe.appendChild(f);
+    }
+    var st = $("bsStatus");
+    if (st){
+      if (BS.over) st.innerHTML = "Oyun bitti. <b>Yeniden</b>'e bas.";
+      else if (!BS.ready) st.textContent = "Gemini yerleştir, sonra Hazırım'a bas.";
+      else if (!BS.foeReady) st.textContent = "Rakip gemisini yerleştiriyor…";
+      else if (BS.turn === me) st.innerHTML = "<b>Sıra sende</b> — rakip tahtasına ateş et.";
+      else if (BS.foe.indexOf(3) >= 0) st.innerHTML = "Atışın gitti, cevap bekleniyor…";
+      else st.innerHTML = "Sıra <b>" + NAMES[other(me)] + "</b>'de — bekle.";
+    }
+  }
+
+  function bsEnter(){
+    if (!BS.mine.length){ BS.mine = bsEmpty(); BS.foe = bsEmpty(); bsPlaceRandom(); }
+    // Yeni oyunda sıra her zaman fahri'de başlar (iki taraf da aynı kuralı bilir).
+    if (!BS.ready && !BS.over) BS.turn = "fahri";
+    bsRender();
+    bsOnlineStart();
+  }
+
+  function bsFire(idx){
+    if (!db || !me) return;
+    if (!BS.ready || !BS.foeReady || BS.over) return;
+    if (BS.turn !== me) { bsRender(); return; }
+    if (BS.foe[idx] === 1 || BS.foe[idx] === 2 || BS.foe[idx] === 3) return;   // aynı yere iki kez
+    // kendi görünümümüzde "bekliyor" olarak işaretle; sonucu rakip bildirir
+    BS.foe[idx] = 3;
+    bsRender();                    // sıra, atış yazıldıktan sonra devredilir
+    var payload = {};
+    payload[me] = { i: idx, at: Date.now() };
+    netSet("bsAtes", payload);
+  }
+
+  // Kök neden: tek "bs" dokümanında hem tahta hem atış tutuluyordu ve
+  // "by === me" kontrolü, karşı tarafın kendi atışımıza verdiği CEVABI da
+  // yutuyordu. Ayrıca atış tek bir alanda tutulduğu için ikinci atış
+  // birincinin üstüne yazılıyordu. Artık her şey ayrı dokümanlarda:
+  //   bsAteş : { fahri: {i, at}, yagmur: {i, at} }   -> kim nereye attı
+  //   bsCevap: { fahri: {i, hit, sunk, at}, yagmur: {...} } -> cevaplar
+  //   bsHazır: { fahri: {ready, at}, yagmur: {...} }
+  function bsMy(){ return me; }
+
+  function bsApply(){
+    if (!db || !me) return;
+    try{
+      var un1 = db.collection("game").doc("bsHazir").onSnapshot(function(snap){
+        if (!snap || !snap.exists) return;
+        var d = snap.data() || {};
+        var o = other(me);
+        BS.foeReady = !!(d[o] && d[o].ready);
+        if (d.resetAt && d.resetAt !== BS.resetAt){ BS.resetAt = d.resetAt; bsResetLocal(); }
+        bsRender();
+      }, function(){});
+
+      var un2 = db.collection("game").doc("bsAtes").onSnapshot(function(snap){
+        if (!snap || !snap.exists) return;
+        var d = snap.data() || {};
+        var mineShot = d[me], oShot = d[other(me)];
+        // rakibin bize attığı atışı işle
+        if (oShot && oShot.at && oShot.at !== BS.lastIncoming){
+          BS.lastIncoming = oShot.at;
+          bsIncoming(oShot.i);
+        }
+        // Kendi atışımız başarıyla yazıldıysa sıra karşıya geçer.
+        if (mineShot && mineShot.at && mineShot.at !== BS.lastOwnShot){
+          BS.lastOwnShot = mineShot.at;
+          BS.turn = other(me);
+          bsRender();
+        }
+        // kendi atışımızın cevabı geldiyse işaretle
+        bsRender();
+      }, function(){});
+
+      var un3 = db.collection("game").doc("bsCevap").onSnapshot(function(snap){
+        if (!snap || !snap.exists) return;
+        var d = snap.data() || {};
+        // Bizim atışımızın cevabı "cevap_<me>" anahtarında durur.
+        var res = d["cevap_" + me];
+        if (res && res.at && res.at !== BS.lastResult){
+          BS.lastResult = res.at;
+          BS.foe[res.i] = res.hit ? 2 : 1;
+          if (res.next) BS.turn = res.next;   // sıra karşıya geçti
+          if (res.sunk){ BS.over = true; }
+          bsRender();
+          if (BS.over){
+            var st = $("bsStatus");
+            if (st) st.innerHTML = "<b>Kazandın!</b> Rakibin bütün gemilerini batırdın.";
+          }
+        }
+      }, function(){});
+
+      BS.unsubs = [un1, un2, un3];
+    }catch(e){}
+  }
+
+  function bsOnlineStart(){
+    bsOnlineStop();
+    bsApply();
+  }
+
+  function bsOnlineStop(){
+    (BS.unsubs || []).forEach(function(u){ try{ if (typeof u === "function") u(); else if (u && u.unsubscribe) u.unsubscribe(); }catch(e){} });
+    BS.unsubs = [];
+  }
+
+  // Rakibin bize attığı atış: kendi tahtamızda sonucu belirle ve cevap yaz.
+  function bsIncoming(idx){
+    if (typeof idx !== "number") return;
+    if (BS.mine[idx] === 1 || BS.mine[idx] === 2) return;   // tekrar atış
+    var isShip = BS.shipCells.indexOf(idx) >= 0;
+    BS.mine[idx] = isShip ? 2 : 1;
+    var sunk = isShip && BS.shipCells.every(function(c){ return BS.mine[c] === 2; });
+    if (sunk) BS.over = true;
+    BS.turn = me;          // cevabı veren taraf sırayı alır (atışı alan = me)
+    bsRender();
+    var payload = {};
+    // "next": sıra kimde olacak. Atışı alan taraf (biz) bunu belirler.
+    // Anahtar = ATIŞI YAPAN oyuncu ("cevap_fahri" = fahri'nin atışının cevabı).
+    payload["cevap_" + other(me)] = { i: idx, hit: isShip, sunk: !!sunk, next: me, at: Date.now() };
+    netSet("bsCevap", payload);
+    if (BS.over){
+      var st = $("bsStatus");
+      if (st) st.innerHTML = "<b>" + NAMES[other(me)] + "</b> kazandı!";
+    }
+  }
+
+  function bsResetLocal(){
+    BS.mine = bsEmpty(); BS.foe = bsEmpty(); BS.ready = false; BS.foeReady = false;
+    BS.turn = "fahri"; BS.over = false; BS.round = (BS.round || 0) + 1;
+    BS.lastIncoming = 0; BS.lastResult = 0;
+    bsPlaceRandom(); bsRender();
+  }
+
+  /* ==================== KELİME TAHMİNİ ==================== */
+  var KEL_WORDS = ["KİTAP","KALEM","DENİZ","BULUT","ÇİÇEK","GÜNEŞ","ORMAN","MASKE",
+                   "SEVGİ","MUTLU","KÖPEK","MARTI","ÇAYIR","SİMİT","KAVUN","LİMON",
+                   "BALIK","TAVUK","SABAH","AKŞAM","YEŞİL","SICAK","SOĞUK"];
+  var KEL = { secret: "", tries: [], max: 6, done: false, unsub: null, lastSet: 0 };
+
+  function kelPick(){ return KEL_WORDS[Math.floor(Math.random() * KEL_WORDS.length)]; }
+
+  function kelScore(guess, secret){
+    var res = [], used = [];
+    for (var i = 0; i < 5; i++){ res[i] = "no"; }
+    for (var i2 = 0; i2 < 5; i2++){
+      if (guess[i2] === secret[i2]){ res[i2] = "ok"; used[i2] = true; }
+    }
+    for (var i3 = 0; i3 < 5; i3++){
+      if (res[i3] === "ok") continue;
+      for (var j = 0; j < 5; j++){
+        if (used[j] || secret[j] !== guess[i3]) continue;
+        res[i3] = "near"; used[j] = true; break;
+      }
+    }
+    return res;
+  }
+
+  function kelRender(){
+    var g = $("kelGrid");
+    if (!g) return;
+    g.innerHTML = "";
+    for (var t = 0; t < KEL.max; t++){
+      var row = document.createElement("div");
+      row.className = "kel-row";
+      var guess = KEL.tries[t] ? KEL.tries[t].g : "";
+      var marks = KEL.tries[t] ? KEL.tries[t].m : null;
+      for (var c = 0; c < 5; c++){
+        var cell = document.createElement("div");
+        cell.className = "kel-cell" + (marks ? " " + marks[c] : "");
+        cell.textContent = guess[c] || "";
+        row.appendChild(cell);
+      }
+      g.appendChild(row);
+    }
+    var st = $("kelStatus");
+    if (st){
+      if (KEL.done === "win") st.innerHTML = "Buldun! 🎉 Kelime: <b>" + KEL.secret + "</b>";
+      else if (KEL.done === "lose") st.innerHTML = "Hakkın bitti. Kelime: <b>" + KEL.secret + "</b>";
+      else st.textContent = "5 harfli kelimeyi tahmin et. Kalan hak: " + (KEL.max - KEL.tries.length);
+    }
+  }
+
+  function kelEnter(){
+    if (!KEL.secret){ KEL.secret = kelPick(); }
+    kelRender();
+    kelOnlineStart();
+  }
+
+  function kelGuess(word){
+    word = (word || "").toLocaleUpperCase("tr-TR").trim();
+    if (KEL.done) return;
+    if (word.length !== 5){ $("kelStatus").textContent = "5 harfli bir kelime yaz."; return; }
+    if (!/^[A-ZÇĞİÖŞÜI]{5}$/.test(word)){
+      $("kelStatus").textContent = "Sadece harf yaz (5 harf).";
+      return;
+    }
+    word = word.replace(/I/g, "İ");   // noktasız I'yi İ kabul et
+    var m = kelScore(word, KEL.secret);
+    KEL.tries.push({ g: word, m: m });
+    if (word === KEL.secret) KEL.done = "win";
+    else if (KEL.tries.length >= KEL.max) KEL.done = "lose";
+    $("kelInput").value = "";
+    kelRender();
+  }
+
+  // Kelime Tahmini: herkes kendi kelimesini çözer, sıra paylaşılmaz.
+  function kelOnlineStart(){}
+  function kelOnlineStop(){}
+
+  /* ==================== SIRALI HAFIZA ==================== */
+  var SIMON = { seq: [], step: 0, playing: false, showing: false, level: 0, over: false, unsub: null };
+
+  function simonPad(idx, on){
+    var pads = document.querySelectorAll(".simon-pad");
+    var el = pads && pads[idx];
+    if (!el) return;
+    if (on) el.className = "simon-pad lit";
+    else el.className = "simon-pad";
+  }
+
+  function simonFlash(idx, ms){
+    return new Promise(function(res){
+      simonPad(idx, true);
+      setTimeout(function(){ simonPad(idx, false); setTimeout(res, 120); }, ms || 380);
+    });
+  }
+
+  function simonShow(){
+    SIMON.showing = true;
+    var i = 0;
+    (function next(){
+      if (i >= SIMON.seq.length){ SIMON.showing = false; SIMON.step = 0; return; }
+      simonFlash(SIMON.seq[i++], 360).then(next);
+    })();
+    $("simonStatus").textContent = "İzle…";
+  }
+
+  function simonNextRound(){
+    SIMON.seq.push(Math.floor(Math.random() * 4));
+    SIMON.level = SIMON.seq.length;
+    simonShow();
+  }
+
+  function simonEnter(){ simonRender(); simonOnlineStart(); }
+
+  function simonRender(){
+    var st = $("simonStatus");
+    if (!st) return;
+    if (SIMON.over) st.innerHTML = "Yanlış! Ulaşılan seviye: <b>" + SIMON.level + "</b>";
+    else if (SIMON.showing) st.textContent = "İzle…";
+    else if (SIMON.seq.length) st.innerHTML = "Sıra sende — <b>" + SIMON.level + "</b> adımı tekrarla.";
+    else st.textContent = "Başlat'a bas, sırayı izle, sonra tekrarla.";
+  }
+
+  function simonTap(idx){
+    if (SIMON.showing || SIMON.over || !SIMON.seq.length) return;
+    simonFlash(idx, 220);
+    if (SIMON.seq[SIMON.step] === idx){
+      SIMON.step++;
+      if (SIMON.step >= SIMON.seq.length){ simonRender(); setTimeout(simonNextRound, 500); }
+    } else {
+      SIMON.over = true;
+      simonRender();
+      netSet("simon", { level: SIMON.level, over: true, by: me });
+    }
+  }
+
+  function simonStart(){
+    SIMON.seq = []; SIMON.step = 0; SIMON.level = 0; SIMON.over = false;
+    simonRender();
+    simonNextRound();
+  }
+
+  // Sıralı Hafıza: herkes kendi dizisini tekrarlar; sadece "kim kaç seviyeye
+  // ulaştı" paylaşılır, dizi paylaşılmaz.
+  // simonTap() zaten "kim kaç seviyede elendi" bilgisini netSet("simon", ...)
+  // ile yazıyordu, ama onu geri okuyacak bir dinleyici hiç kurulmamıştı —
+  // simonApply() bu yüzden hiç çağrılmıyordu. netWatch/netUnwatch (yukarıda,
+  // Amiral Battı'nın da kullandığı aynı yardımcı) tekrar çağrılsa bile
+  // ikinci bir dinleyici açmaz, SIMON.unsub alanını kullanır.
+  function simonOnlineStart(){ netWatch("simon", simonApply, SIMON, "unsub"); }
+  function simonOnlineStop(){ netUnwatch(SIMON, "unsub"); }
+
+  function simonApply(d){
+    if (!d || d.by === me) return;
+    if (d.over && typeof d.level === "number" && !SIMON.over){
+      var st = $("simonStatus");
+      if (st) st.innerHTML = NAMES[d.by] + " <b>" + d.level + "</b> seviyede elendi. Sıra sende!";
+    }
+  }
+
+  /* ==================== OYUN DÜĞMELERİ ==================== */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-back]"), function(b){
+    b.addEventListener("click", function(){ show("list"); });
+  });
+
+  if ($("bsPlace")) $("bsPlace").addEventListener("click", function(){ bsPlaceRandom(); bsRender(); });
+  if ($("bsReady")) $("bsReady").addEventListener("click", function(){
+    if (!BS.mine.length){ BS.mine = bsEmpty(); BS.foe = bsEmpty(); bsPlaceRandom(); }
+    BS.ready = true; BS.turn = "fahri"; bsRender();
+    var p = {}; p[me] = { ready: true, at: Date.now() };
+    netSet("bsHazir", p);
+  });
+  if ($("bsRestart")) $("bsRestart").addEventListener("click", function(){
+    BS.round = (BS.round || 0) + 1;
+    bsResetLocal();
+    var p = {}; p[me] = { ready: false, at: Date.now() };
+    p.resetAt = Date.now();
+    netSet("bsHazir", p);
+  });
+
+  if ($("kelGo")) $("kelGo").addEventListener("click", function(){ kelGuess($("kelInput").value); });
+  if ($("kelInput")) $("kelInput").addEventListener("keydown", function(e){
+    if (e.key === "Enter") kelGuess($("kelInput").value);
+  });
+  if ($("kelRestart")) $("kelRestart").addEventListener("click", function(){
+    KEL.secret = kelPick(); KEL.tries = []; KEL.done = false; kelRender();
+  });
+
+  if ($("simonStart")) $("simonStart").addEventListener("click", simonStart);
+  Array.prototype.forEach.call(document.querySelectorAll(".simon-pad"), function(p){
+    p.addEventListener("click", function(){ simonTap(parseInt(p.getAttribute("data-pad"), 10)); });
+  });
+
+  // --- açılış: her durumda bir ekran göster, asla beyaz sayfa bırakma ---
+  (function boot(){
+    function toGate(){
+      try{ show("gate"); }catch(e){
+        // show() de patlarsa en azından şifre ekranını elle aç
+        var g = document.getElementById("gate");
+        if (g) g.style.display = "block";
+      }
+    }
+    function openScreen(){
+      try{
+        var saved = null;
+        try{ saved = localStorage.getItem(ROLE_KEY); }catch(e){}
+        if (saved === "fahri" || saved === "yagmur"){
+          try{ enterLobby(saved); }
+          catch(e){ toGate(); }        // lobi kurulamazsa şifre ekranına düş
+          return;
+        }
+        toGate();
+      }catch(e){ toGate(); }
+    }
+    openScreen();
+  })();
+
+  window.FY_GAMES = { show: show, xox: XOX, pong: pong, enterLobby: enterLobby,
+    bs: BS, kel: KEL, simon: SIMON, kelScore: kelScore, bsFire: bsFire, simonStart: simonStart,
+    bsEnter: bsEnter, kelEnter: kelEnter, simonEnter: simonEnter,
+    pongWrite: function(){ pongOnlineWrite(); }, xoxWrite: function(){ xoxOnlineWrite(); } };
+})();
+</script>
+</body>
+</html>

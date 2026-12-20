@@ -1,0 +1,20 @@
+rules_version = '2';
+
+// İkimizin Günlüğü + İkimizin Restoranı
+// Not: bu dosya bilgi amaçlıdır; kurallar Firebase konsolundan yayınlanır.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- mevcut günlük (değiştirilmedi) ---
+    match /entries/{date} { allow read, write: if true; }
+    match /tokens/{role}   { allow read, write: if true; }
+
+    // --- oyun ---
+    // game/session: günlük ortak süre + kimin oyunda olduğu
+    // game/players: iki oyuncunun konumu ve elindeki tabak
+    // game/restaurant: restoranın kalıcı durumu (para, eşyalar, gün, menü)
+    match /game/{doc} {
+      allow read, write: if true;
+    }
+  }
+}

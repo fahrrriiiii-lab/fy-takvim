@@ -1018,7 +1018,7 @@
     margin-top:0;
     margin-left:0;
     transform:translate(-50%,-50%);
-    background:#141518;
+    background:transparent;
     border-radius:14px;
     perspective:1200px;
     -webkit-perspective:1200px;
@@ -1045,6 +1045,18 @@
      it turns (perspective comes from .pcard) */
   .pcard-front{ -webkit-transform:translateZ(.6px); transform:translateZ(.6px); }
   .pcard-back{ -webkit-transform:rotateY(180deg) translateZ(.6px); transform:rotateY(180deg) translateZ(.6px); }
+  /* the edge of the card: a solid layer between the two faces */
+  .pcard-edge{
+    position:absolute;
+    inset:0;
+    border-radius:14px;
+    background:#0b0c0e;
+    -webkit-backface-visibility:hidden;
+    backface-visibility:hidden;
+    transform:translateZ(0);
+    -webkit-transform:translateZ(0);
+    pointer-events:none;
+  }
   /* the front keeps a soft shadow that follows the turn, the back is lit */
   .pcard-inner .pcard-face{ transition:box-shadow .3s ease, border-color .3s ease; }
   .pcard.flipped .pcard-face{ box-shadow:0 30px 60px -30px rgba(0,0,0,1); }
@@ -2465,6 +2477,7 @@
     el.setAttribute("role","group");
     el.innerHTML =
       '<div class="pcard-inner">'+
+        '<div class="pcard-edge"></div>'+
         '<div class="pcard-face pcard-front">'+
           '<div class="pc-logo">fy<span class="dot">.</span></div>'+
           '<div class="pc-dayno"></div>'+

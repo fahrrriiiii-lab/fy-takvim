@@ -1876,6 +1876,15 @@
     78%{ transform:scale(.94) rotate(-2deg); }
     100%{ transform:scale(1) rotate(0deg); opacity:1; }
   }
+  /* the reactions of the note the back is showing, under its text */
+  .pc-back-react{
+    display:flex; align-items:center; flex-wrap:wrap; gap:.4rem;
+    padding:.35rem 1.1rem .1rem;
+    position:relative; z-index:2;
+  }
+  .pc-back-react[hidden]{ display:none; }
+  .pc-back-react .pc-react{ min-width:34px; height:26px; font-size:1rem; }
+
   /* the card gives a small glow when a reaction lands on it */
   .pcard.react-flash .pcard-front{ animation:reactFlash .5s ease-out both; }
   @keyframes reactFlash{
@@ -3062,7 +3071,30 @@
   var cardWho = null;              // "fahri" | "yagmur" while the back is showing
   var cardDates = [];              // every day from START to TODAY
   var cardCountdownTimer = null;
-  var cardReacts = {};             // dateStr -> { fahri: "❤️", yagmur: "😂" }  (who reacted, on the other's day)
+  var cardReacts = {};             // dateStr -> { fahri: "❤️", yagmur: "😂" }  (who reacted, on the other's note)
+  /* Reactions live on the note they were given to: the database keeps them as
+     entries/{date}.reactions.<noteOwner>.<giver> = "emoji".  Older records
+     (entries/{date}.reactions.<giver>) are still read, so nothing already
+     given disappears.  This helper returns one shape for both: the emoji a
+     person gave on that day, plus which note it was given to. */
+  function readReacts(data){
+    var out = {}, src = (data && data.reactions) || {};
+    var owners = ["fahri", "yagmur"];
+    owners.forEach(function(owner){
+      var sub = src[owner];
+      if (sub && typeof sub === "object"){
+        owners.forEach(function(giver){
+          var em = sub[giver];
+          if (typeof em === "string" && em) out[giver] = em;
+        });
+      }
+    });
+    owners.forEach(function(giver){
+      var em = src[giver];
+      if (typeof em === "string" && em && !out[giver]) out[giver] = em;   // old flat record
+    });
+    return out;
+  }
 
   var WEEKDAYS = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
   var MONTHS_SHORT = ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"];
@@ -3169,11 +3201,9 @@
           '<div class="pc-actions">'+
             '<span class="pc-act">'+
               '<button class="pc-btn" type="button" data-who="fahri">Fahri</button>'+
-              '<span class="pc-react" data-react="yagmur" hidden></span>'+
             '</span>'+
             '<span class="pc-act">'+
               '<button class="pc-btn" type="button" data-who="yagmur">Yağmur</button>'+
-              '<span class="pc-react" data-react="fahri" hidden></span>'+
             '</span>'+
           '</div>'+
         '</div>'+
@@ -3185,6 +3215,7 @@
             '<div class="pc-back-rating"></div>'+
           '</div>'+
           '<div class="pc-back-body"></div>'+
+          '<div class="pc-back-react" hidden></div>'+
           '<div class="pc-back-foot">'+
             '<span class="pc-back-meta"></span>'+
             '<button class="pc-back-btn" type="button" data-flip="back">‹ Geri</button>'+
@@ -3209,8 +3240,7 @@
       btnBack: el.querySelector(".pc-back-btn"),
       btnFahri: el.querySelector('.pc-btn[data-who="fahri"]'),
       btnYagmur: el.querySelector('.pc-btn[data-who="yagmur"]'),
-      reactF: el.querySelector('.pc-react[data-react="fahri"]'),
-      reactY: el.querySelector('.pc-react[data-react="yagmur"]'),
+      reactRow: el.querySelector(".pc-back-react"),
       turnTimer: 0,
       sheenEls: el.querySelectorAll(".pc-sheen, .pc-gloss")
     };
@@ -3303,9 +3333,12 @@
       var data = (snap && snap.exists && snap.data()) || {};
       var notes = data.notes || {};
       cardNotes[dateStr] = notes;
-      if (data.reactions) cardReacts[dateStr] = data.reactions;
+      if (data.reactions) cardReacts[dateStr] = readReacts(data);
       var c = CARDS[dateStr];
       if (c){ paintScore(c, notes); paintReacts(c); }
+      // a diary that was already open when the record arrived has to be
+      // repainted, or it keeps showing the empty state it was flipped with
+      if (c && c.el.classList.contains("flipped") && cardWho) paintBack(c, cardWho);
     });
   }
 
@@ -3338,6 +3371,7 @@
       c.body.innerHTML = '<p class="pc-back-empty">Bu güne henüz bir şey yazılmadı.</p>';
       c.meta.textContent = "Henüz yazılmadı";
       c.body.scrollTop = 0;
+      paintReacts(c);
       return;
     }
     var name = who === "yagmur" ? "Yağmur" : "Fahri";
@@ -3352,6 +3386,7 @@
     }
     c.body.scrollTop = 0;
     c.meta.textContent = who === "yagmur" ? "Yağmur’un günlüğü" : "Fahri’nin günlüğü";
+    paintReacts(c);
   }
 
   /* the turn: the card lifts towards the viewer while it rotates, then settles */
@@ -3384,6 +3419,8 @@
     cardFlipped = false;
     cardWho = null;
     c.el.classList.remove("flipped");
+    // the note is no longer open: its reaction row goes away with it
+    if (c.reactRow){ c.reactRow.hidden = true; c.reactRow.innerHTML = ""; c.reactRow.removeAttribute("data-for"); }
     spinCard(c);
   }
 
@@ -3719,7 +3756,7 @@
       var data = (snap && snap.exists && snap.data()) || {};
       var notes = data.notes || {};
       cardNotes[dateStr] = notes;
-      if (data.reactions) cardReacts[dateStr] = data.reactions;
+      if (data.reactions) cardReacts[dateStr] = readReacts(data);
       var c = CARDS[dateStr];
       if (!c) return;
       paintScore(c, notes);
@@ -3940,7 +3977,7 @@
       getEntry(dateStr).then(function(snap){
         if (snap && snap.exists && snap.data() && snap.data().notes){
           cardNotes[dateStr] = snap.data().notes;
-          if (snap.data().reactions) cardReacts[dateStr] = snap.data().reactions;
+          if (snap.data().reactions) cardReacts[dateStr] = readReacts(snap.data());
           if (cardNotes[dateStr].fahri || cardNotes[dateStr].yagmur) el.classList.add("has-entry");
         }
       }).catch(function(){});
@@ -4551,7 +4588,7 @@
   /*   and no duplicate records ever appear.                      */
   /* ========================================================= */
   var REACT_EMOJI = ["❤️","😂","😍","🥰","🔥","👏","🤍","✨"];
-  var reactBarEl = null, reactBarDate = null, reactBarWho = null;
+  var reactBarEl = null, reactBarDate = null, reactBarWho = null, reactBarNote = null;
   var reactTipEl = null, reactTipTimer = 0;
 
   function otherRole(who){ return who === "fahri" ? "yagmur" : (who === "yagmur" ? "fahri" : null); }
@@ -4580,41 +4617,49 @@
     var other = otherRole(me);
     var notes = cardNotes[c.date];
     if (!notes) return null;
-    // the diary open on the card (or, on the front, the note the card shows)
+    // a reaction belongs to a note: only the diary open on the card can be
+    // reacted to, and the front of the card is never a target
     var owner = cardWho || null;
-    if (!owner){
-      // the front: the day is the other's when only the other wrote on it
-      if (notes[other] && !notes[me]) owner = other;
-      else if (notes[other] && notes[me]) owner = other;   // both wrote: the day is still shared, the other's note is there
-      else return null;
-    }
+    if (!owner) return null;
     if (owner === me) return null;                // never react to your own note
     if (!notes[other]) return null;               // nothing written by the other person
     return me;
   }
   function reactAllowed(c){ return !!canReactOn(c); }
 
-  /* ---------- painting a card's reactions ---------- */
+  /* ---------- painting a note's reactions ---------- */
+  /* A reaction belongs to one note, not to the day: it is drawn under that
+     person's diary text on the back of the card, and it is the same for both
+     of them (each one's emoji shows on the note it was given to). */
   function paintReacts(c){
-    if (!c || !c.reactF || !c.reactY) return;
+    if (!c || !c.reactRow) return;
+    // never draw a reaction on the bare front of the card: it belongs to a note
+    if (!c.el.classList.contains("flipped") && !cardWho){ c.reactRow.hidden = true; return; }
+    var who = cardWho || null;                       // the note the back is showing
+    var row = c.reactRow;
     var r = cardReacts[c.date] || {};
-    // Fahri's reaction sits on Yağmur's side, Yağmur's on Fahri's side
-    var map = [["fahri", c.reactY], ["yagmur", c.reactF]];
-    map.forEach(function(pair){
-      var who = pair[0], el = pair[1];
-      var emoji = r[who];
-      if (!emoji){ el.hidden = true; el.textContent = ""; el.removeAttribute("data-emoji"); return; }
-      if (el.dataset.emoji !== emoji){
-        el.textContent = emoji;
-        el.dataset.emoji = emoji;
-        el.classList.remove("pop");
-        void el.offsetWidth;
-        el.classList.add("pop");
-      }
-      el.hidden = false;
-      el.setAttribute("aria-label", roleName(who)+" tepkisi: "+emoji);
-      el.dataset.who = who;
+    // keep the row out of the way when no diary is open
+    if (!who){ row.hidden = true; row.innerHTML = ""; row.removeAttribute("data-for"); return; }
+    // the note the back shows, read from the DOM: the card itself says whose
+    // diary it is, so a stale cardWho can never show another note's emoji
+    var shown = ((c.who && c.who.firstChild && c.who.firstChild.textContent) || "").trim();
+    var noteOwner = /^Yağmur/i.test(shown) ? "yagmur" : (/^Fahri/i.test(shown) ? "fahri" : who);
+    // the row belongs to the note that is open: remember whose it is
+    row.setAttribute("data-note", noteOwner);
+    var html = "";
+    ["fahri", "yagmur"].forEach(function(giver){
+      var emoji = r[giver];
+      if (!emoji) return;
+      html += '<span class="pc-react" data-react="'+giver+'" data-emoji="'+emoji+'" data-who="'+giver+'" '
+           +  'role="button" tabindex="0" aria-label="'+roleName(giver)+' tepkisi: '+emoji+'">'+emoji+'</span>';
     });
+    if (!html){ row.hidden = true; row.innerHTML = ""; row.removeAttribute("data-for"); return; }
+    var changed = row.getAttribute("data-for") !== noteOwner || row.innerHTML !== html;
+    if (changed){
+      row.innerHTML = html;
+      row.setAttribute("data-for", noteOwner);
+    }
+    row.hidden = false;
   }
 
   /* ---------- the tray ---------- */
@@ -4647,10 +4692,12 @@
     reactBarEl.classList.remove("open");
     reactBarEl.classList.add("closing");
     var el = reactBarEl;
+    // the date/who/note the tray was opened for are read by pickReact() when
+    // an emoji is chosen, so they are cleared after the choice, not here
     setTimeout(function(){
       if (!el.classList.contains("open")){ el.hidden = true; el.classList.remove("closing"); }
+      reactBarDate = null; reactBarWho = null; reactBarNote = null;
     }, 180);
-    reactBarDate = null; reactBarWho = null;
   }
 
   function openReactBar(c){
@@ -4658,17 +4705,26 @@
     if (!me) return false;
     if (cardAnimating || calMode !== "card") return false;
     if (c.date !== selectedDateStr) return false;
+    // a reaction belongs to a note: the tray only opens while that person's
+    // diary is open on the card (never on the bare front of the card)
+    if (!cardWho || !c.el.classList.contains("flipped")) return false;
     ensureReactBar();
     reactBarDate = c.date;
     reactBarWho = me;
+    reactBarNote = cardWho;
 
     var cur = (cardReacts[c.date] || {})[me] || "";
     reactBarEl.querySelectorAll(".react-opt").forEach(function(b){
       b.classList.toggle("is-on", b.textContent === cur);
     });
 
-    // the tray floats over the card, in the middle of it — near the thumb
+    // the tray floats just above the note's own reaction row, so it is clear
+    // which note it is for
     var r = c.el.getBoundingClientRect();
+    var anchor = c.reactRow && !c.reactRow.hidden ? c.reactRow.getBoundingClientRect() : null;
+    if (anchor && anchor.height){
+      r = { left: r.left, right: r.right, width: r.width, top: anchor.top - 44, height: 44, bottom: anchor.top };
+    }
     var w = Math.min(320, Math.max(244, r.width - 26));
     reactBarEl.style.width = w + "px";
     reactBarEl.hidden = false;
@@ -4688,13 +4744,14 @@
   }
 
   function pickReact(emoji){
-    var dateStr = reactBarDate, who = reactBarWho;
+    var dateStr = reactBarDate, who = reactBarWho, note = reactBarNote;
     var c = dateStr ? CARDS[dateStr] : null;
     closeReactBar();
-    if (!dateStr || !who) return;
-    setReaction(dateStr, who, emoji);
+    if (!dateStr || !who || !note) return;
+    setReaction(dateStr, who, emoji, note);
     if (c){
-      var slot = who === "fahri" ? c.reactY : c.reactF;
+      // the new emoji pops on the note it belongs to
+      var slot = c.reactRow ? c.reactRow.querySelector('.pc-react[data-react="'+who+'"]') : null;
       if (slot){
         slot.classList.remove("pop");
         void slot.offsetWidth;
@@ -4706,9 +4763,14 @@
   }
 
   /* ---------- saving one reaction (one per person per day) ---------- */
-  function setReaction(dateStr, who, emoji){
+  /* the reaction is stored with the note it was given to: one emoji per person
+     per note, and the same record is what both phones read back, so an emoji
+     given on one side shows on the other side too. */
+  function setReaction(dateStr, who, emoji, note){
     if (!dateStr || !who || !emoji) return;
     if (currentRole() && currentRole() !== who) return;
+    var target = note || cardWho || null;            // whose note gets the emoji
+    if (!target) return;
     var prev = cardReacts[dateStr] || {};
     var next = {};
     Object.keys(prev).forEach(function(k){ next[k] = prev[k]; });
@@ -4718,7 +4780,8 @@
     if (c) paintReacts(c);
 
     var payload = {};
-    payload["reactions." + who] = emoji;
+    // written under the note: entries/{date}.reactions.<noteOwner>.<giver>
+    payload["reactions." + target + "." + who] = emoji;
     if (!db){ return; }
     writeEntry(dateStr, payload).catch(function(){
       // could not reach the database: keep what the person sees, but do not
@@ -4750,7 +4813,11 @@
         fired = true;
         calStageEl.classList.remove("holding");
         if (cardEl) cardEl.classList.remove("press");
-        if (!openReactBar(c)) fired = false;
+        // the press ended: let the card settle back before the tray arrives,
+        // so the tray never lands on a moving card
+        var ok = false;
+        try{ ok = !!openReactBar(c); }catch(err){ ok = false; }
+        if (!ok) fired = false;
       }, HOLD_MS);
     }
     calStageEl.addEventListener("pointerdown", function(e){
@@ -4762,7 +4829,15 @@
       // diary text on a flipped card is for reading: holding it must never
       // start a reaction (nor turn the card)
       if (e.target.closest("button")) return;
-      if (e.target.closest(".pc-back-body, .pc-back-text, .pc-back-head")) return;
+      // the reaction row is part of the note: a tap on it says who gave the
+      // emoji, a hold opens the tray for this note
+      if (e.target.closest(".pc-back-react .pc-react")) return;
+      // the note itself: holding the diary (head, text or the empty space of
+      // the card) opens the tray for this note
+      var canHere = false;
+      try{ canHere = !!canReactOn(CARDS[card.dataset.date]); }catch(err){ canHere = false; }
+      if (!canHere && !(e.target.closest && e.target.closest(".pc-back-react"))) return;
+      // the tray opens while the note is open, so the press starts from it
       cancel();
       pid = e.pointerId; sx = e.clientX; sy = e.clientY; cardEl = card;
       card.classList.add("press");

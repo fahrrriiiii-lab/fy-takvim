@@ -1830,6 +1830,112 @@
     .cal-grid-view .month-grid{ transform:none; }
     .cal-stage .pcard{ animation:none !important; }
   }
+
+  /* ========================================================= */
+  /* ---------- emoji reactions ---------- */
+  /* ========================================================= */
+  /* the name + the other person's reaction, as one little column */
+  .pc-act{
+    flex:1 1 0; min-width:0;
+    display:flex; flex-direction:column; align-items:center; gap:.34rem;
+  }
+  .pc-act .pc-btn{ width:100%; flex:0 0 auto; }
+  .pc-react{
+    display:inline-flex; align-items:center; justify-content:center;
+    min-width:30px; height:24px; padding:0 .4rem;
+    font-size:.92rem; line-height:1;
+    border-radius:999px;
+    background:rgba(255,255,255,.07);
+    border:1px solid rgba(var(--accent-rgb),.34);
+    box-shadow:0 6px 14px -8px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.12);
+    cursor:pointer;
+    transition:transform .2s var(--c-ease-back), border-color .2s ease, background .2s ease;
+  }
+  .pc-react[hidden]{ display:none; }
+  .pc-react:hover{ border-color:rgba(var(--accent-rgb),.7); background:rgba(var(--accent-rgb),.14); }
+  .pc-react:active{ transform:scale(.9); }
+  .pc-react.pop{ animation:reactPop .52s cubic-bezier(.28,1.5,.42,1) both; }
+  @keyframes reactPop{
+    0%{ transform:scale(.2) rotate(-14deg); opacity:0; }
+    55%{ transform:scale(1.28) rotate(5deg); opacity:1; }
+    78%{ transform:scale(.94) rotate(-2deg); }
+    100%{ transform:scale(1) rotate(0deg); opacity:1; }
+  }
+  /* the card gives a small glow when a reaction lands on it */
+  .pcard.react-flash .pcard-front{ animation:reactFlash .5s ease-out both; }
+  @keyframes reactFlash{
+    0%{ box-shadow:inset 0 1px 0 rgba(255,255,255,.10), inset 0 0 0 1px rgba(0,0,0,.35), 0 26px 48px -26px rgba(0,0,0,.95), 0 0 0 0 rgba(var(--accent-rgb),0); }
+    35%{ box-shadow:inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(0,0,0,.35), 0 26px 48px -26px rgba(0,0,0,.95), 0 0 34px 4px rgba(var(--accent-rgb),.42); }
+    100%{ box-shadow:inset 0 1px 0 rgba(255,255,255,.10), inset 0 0 0 1px rgba(0,0,0,.35), 0 26px 48px -26px rgba(0,0,0,.95), 0 0 0 0 rgba(var(--accent-rgb),0); }
+  }
+
+  /* holding the card: it lifts a touch, so the press is felt before the tray */
+  .cal-stage.holding .pcard.is-center .pcard-inner{ transition:transform .22s ease-out; transform:scale(.985); }
+  .cal-stage.holding .pcard.is-center .pcard-front{ filter:brightness(1.06); }
+
+  /* the horizontal emoji tray */
+  .react-bar{
+    position:fixed; z-index:9999;
+    display:flex; align-items:center; justify-content:space-between; gap:.1rem;
+    padding:.42rem .5rem;
+    border-radius:999px;
+    background:linear-gradient(180deg, rgba(38,36,42,.96), rgba(16,15,19,.97));
+    border:1px solid rgba(255,255,255,.16);
+    box-shadow:
+      0 22px 46px -18px rgba(0,0,0,.95),
+      0 0 0 1px rgba(0,0,0,.4),
+      inset 0 1px 0 rgba(255,255,255,.14);
+    -webkit-backdrop-filter:blur(16px) saturate(1.2); backdrop-filter:blur(16px) saturate(1.2);
+    transform-origin:50% 50%;
+    opacity:0; transform:translateY(10px) scale(.86);
+    transition:opacity .18s ease, transform .22s cubic-bezier(.3,1.4,.45,1);
+    pointer-events:none;
+  }
+  .react-bar.open{ opacity:1; transform:translateY(0) scale(1); pointer-events:auto; }
+  .react-bar.closing{ opacity:0; transform:translateY(6px) scale(.9); }
+  .react-opt{
+    appearance:none; background:transparent; border:0; cursor:pointer;
+    width:34px; height:34px; border-radius:50%;
+    display:inline-flex; align-items:center; justify-content:center;
+    font-size:1.42rem; line-height:1;
+    transform:scale(.4) translateY(6px); opacity:0;
+    transition:transform .34s cubic-bezier(.26,1.6,.4,1), opacity .2s ease, background .16s ease;
+    transition-delay:calc(var(--i,0) * 26ms);
+  }
+  .react-bar.open .react-opt{ transform:scale(1) translateY(0); opacity:1; }
+  .react-opt:hover, .react-opt:focus-visible{ background:rgba(255,255,255,.10); outline:none; }
+  .react-opt:active{ transform:scale(.84) translateY(0); }
+  .react-opt.is-on{
+    background:rgba(var(--accent-rgb),.22);
+    box-shadow:inset 0 0 0 1px rgba(var(--accent-rgb),.75), 0 0 16px -4px rgba(var(--accent-rgb),.8);
+  }
+
+  /* the little label that names who gave a reaction */
+  .react-tip{
+    position:fixed; z-index:10000;
+    padding:.34rem .6rem;
+    border-radius:999px;
+    font-family:'Inter',sans-serif; font-size:.6rem; font-weight:500;
+    letter-spacing:.12em; text-transform:uppercase;
+    color:var(--pc-ink);
+    background:linear-gradient(180deg, rgba(40,38,44,.98), rgba(18,17,21,.98));
+    border:1px solid rgba(255,255,255,.18);
+    box-shadow:0 14px 30px -14px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.12);
+    opacity:0; transform:translateY(4px) scale(.94);
+    transition:opacity .16s ease, transform .2s var(--c-ease-back);
+    pointer-events:none;
+  }
+  .react-tip.open{ opacity:1; transform:translateY(0) scale(1); }
+
+  @media (max-width:360px){
+    .react-opt{ width:30px; height:30px; font-size:1.24rem; }
+    .react-bar{ padding:.36rem .4rem; }
+  }
+  @media (prefers-reduced-motion:reduce){
+    .react-bar, .react-bar.open, .react-bar.closing{ transition:opacity .12s linear; transform:none; }
+    .react-opt{ transition:opacity .12s linear; transform:none; }
+    .pc-react.pop, .pcard.react-flash .pcard-front{ animation:none; }
+  }
 </style>
 </head>
 <body>
@@ -2899,6 +3005,7 @@
   var cardWho = null;              // "fahri" | "yagmur" while the back is showing
   var cardDates = [];              // every day from START to TODAY
   var cardCountdownTimer = null;
+  var cardReacts = {};             // dateStr -> { fahri: "❤️", yagmur: "😂" }  (who reacted, on the other's day)
 
   var WEEKDAYS = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
   var MONTHS_SHORT = ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"];
@@ -3003,8 +3110,14 @@
             '<span class="pc-rule"></span>'+
           '</div>'+
           '<div class="pc-actions">'+
-            '<button class="pc-btn" type="button" data-who="fahri">Fahri</button>'+
-            '<button class="pc-btn" type="button" data-who="yagmur">Yağmur</button>'+
+            '<span class="pc-act">'+
+              '<button class="pc-btn" type="button" data-who="fahri">Fahri</button>'+
+              '<span class="pc-react" data-react="yagmur" hidden></span>'+
+            '</span>'+
+            '<span class="pc-act">'+
+              '<button class="pc-btn" type="button" data-who="yagmur">Yağmur</button>'+
+              '<span class="pc-react" data-react="fahri" hidden></span>'+
+            '</span>'+
           '</div>'+
         '</div>'+
         '<div class="pcard-face pcard-back">'+
@@ -3039,6 +3152,8 @@
       btnBack: el.querySelector(".pc-back-btn"),
       btnFahri: el.querySelector('.pc-btn[data-who="fahri"]'),
       btnYagmur: el.querySelector('.pc-btn[data-who="yagmur"]'),
+      reactF: el.querySelector('.pc-react[data-react="fahri"]'),
+      reactY: el.querySelector('.pc-react[data-react="yagmur"]'),
       turnTimer: 0,
       sheenEls: el.querySelectorAll(".pc-sheen, .pc-gloss")
     };
@@ -3128,10 +3243,12 @@
     if (cardNotes[dateStr]) return;
     getEntry(dateStr).then(function(snap){
       if (cardNotes[dateStr]) return;
-      var notes = (snap && snap.exists && snap.data() && snap.data().notes) || {};
+      var data = (snap && snap.exists && snap.data()) || {};
+      var notes = data.notes || {};
       cardNotes[dateStr] = notes;
+      if (data.reactions) cardReacts[dateStr] = data.reactions;
       var c = CARDS[dateStr];
-      if (c){ paintScore(c, notes); }
+      if (c){ paintScore(c, notes); paintReacts(c); }
     });
   }
 
@@ -3523,11 +3640,14 @@
     if (prefetched[dateStr]) return;
     prefetched[dateStr] = true;
     getEntry(dateStr).then(function(snap){
-      var notes = (snap && snap.exists && snap.data() && snap.data().notes) || {};
+      var data = (snap && snap.exists && snap.data()) || {};
+      var notes = data.notes || {};
       cardNotes[dateStr] = notes;
+      if (data.reactions) cardReacts[dateStr] = data.reactions;
       var c = CARDS[dateStr];
       if (!c) return;
       paintScore(c, notes);
+      paintReacts(c);
       if (c.el.classList.contains("flipped") && cardWho) paintBack(c, cardWho);
     }).catch(function(){ prefetched[dateStr] = false; });
   }
@@ -3744,6 +3864,7 @@
       getEntry(dateStr).then(function(snap){
         if (snap && snap.exists && snap.data() && snap.data().notes){
           cardNotes[dateStr] = snap.data().notes;
+          if (snap.data().reactions) cardReacts[dateStr] = snap.data().reactions;
           if (cardNotes[dateStr].fahri || cardNotes[dateStr].yagmur) el.classList.add("has-entry");
         }
       }).catch(function(){});
@@ -4344,6 +4465,279 @@
     if (calEl.hidden || calMode !== "card") return;
     measureStage();
     layoutStage(0);
+  });
+
+  /* ========================================================= */
+  /* ---------- emoji reactions (WhatsApp style) ---------- */
+  /*   Yağmur reacts to Fahri's day, Fahri reacts to Yağmur's.    */
+  /*   The reaction lives in the same entries/{date} document     */
+  /*   under reactions.{who}, so one reaction per person per day  */
+  /*   and no duplicate records ever appear.                      */
+  /* ========================================================= */
+  var REACT_EMOJI = ["❤️","😂","😍","🥰","🔥","👏","🤍","✨"];
+  var reactBarEl = null, reactBarDate = null, reactBarWho = null;
+  var reactTipEl = null, reactTipTimer = 0;
+
+  function otherRole(who){ return who === "fahri" ? "yagmur" : (who === "yagmur" ? "fahri" : null); }
+  function roleName(who){ return who === "yagmur" ? "Yağmur" : "Fahri"; }
+
+  // who is looking at the screen right now (the password gate sets it)
+  function currentRole(){
+    try{ return (typeof role === "string" && role) ? role : null; }catch(e){ return null; }
+  }
+
+  // the reaction a person may react with: only on the other person's day
+  function canReactOn(c){
+    var me = currentRole();
+    if (!me || !c) return null;
+    var other = otherRole(me);
+    var notes = cardNotes[c.date];
+    if (!notes || !notes[other]) return null;     // nothing written by the other person
+    return me;
+  }
+
+  /* ---------- painting a card's reactions ---------- */
+  function paintReacts(c){
+    if (!c || !c.reactF || !c.reactY) return;
+    var r = cardReacts[c.date] || {};
+    // Fahri's reaction sits on Yağmur's side, Yağmur's on Fahri's side
+    var map = [["fahri", c.reactY], ["yagmur", c.reactF]];
+    map.forEach(function(pair){
+      var who = pair[0], el = pair[1];
+      var emoji = r[who];
+      if (!emoji){ el.hidden = true; el.textContent = ""; el.removeAttribute("data-emoji"); return; }
+      if (el.dataset.emoji !== emoji){
+        el.textContent = emoji;
+        el.dataset.emoji = emoji;
+        el.classList.remove("pop");
+        void el.offsetWidth;
+        el.classList.add("pop");
+      }
+      el.hidden = false;
+      el.setAttribute("aria-label", roleName(who)+" tepkisi: "+emoji);
+      el.dataset.who = who;
+    });
+  }
+
+  /* ---------- the tray ---------- */
+  function ensureReactBar(){
+    if (reactBarEl) return reactBarEl;
+    reactBarEl = document.createElement("div");
+    reactBarEl.className = "react-bar";
+    reactBarEl.hidden = true;
+    reactBarEl.setAttribute("role","dialog");
+    reactBarEl.setAttribute("aria-label","Tepki seç");
+    REACT_EMOJI.forEach(function(em, k){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "react-opt";
+      b.style.setProperty("--i", k);
+      b.textContent = em;
+      b.setAttribute("aria-label", em);
+      b.addEventListener("click", function(e){
+        e.stopPropagation();
+        pickReact(em);
+      });
+      reactBarEl.appendChild(b);
+    });
+    document.body.appendChild(reactBarEl);
+    return reactBarEl;
+  }
+
+  function closeReactBar(){
+    if (!reactBarEl || reactBarEl.hidden) return;
+    reactBarEl.classList.remove("open");
+    reactBarEl.classList.add("closing");
+    var el = reactBarEl;
+    setTimeout(function(){
+      if (!el.classList.contains("open")){ el.hidden = true; el.classList.remove("closing"); }
+    }, 180);
+    reactBarDate = null; reactBarWho = null;
+  }
+
+  function openReactBar(c){
+    var me = canReactOn(c);
+    if (!me) return false;
+    if (cardAnimating || calMode !== "card") return false;
+    if (c.date !== selectedDateStr) return false;
+    ensureReactBar();
+    reactBarDate = c.date;
+    reactBarWho = me;
+
+    var cur = (cardReacts[c.date] || {})[me] || "";
+    reactBarEl.querySelectorAll(".react-opt").forEach(function(b){
+      b.classList.toggle("is-on", b.textContent === cur);
+    });
+
+    // the tray floats over the card, in the middle of it — near the thumb
+    var r = c.el.getBoundingClientRect();
+    var w = Math.min(320, Math.max(244, r.width - 26));
+    reactBarEl.style.width = w + "px";
+    reactBarEl.hidden = false;
+    reactBarEl.classList.remove("closing");
+    var bw = reactBarEl.offsetWidth || w;
+    var bh = reactBarEl.offsetHeight || 56;
+    var left = r.left + r.width / 2 - bw / 2;
+    left = Math.max(10, Math.min(window.innerWidth - bw - 10, left));
+    var top = r.top + r.height * .5 - bh / 2;
+    top = Math.max(14, Math.min(window.innerHeight - bh - 14, top));
+    reactBarEl.style.left = Math.round(left) + "px";
+    reactBarEl.style.top = Math.round(top) + "px";
+    void reactBarEl.offsetWidth;
+    reactBarEl.classList.add("open");
+    if (navigator.vibrate) { try{ navigator.vibrate(12); }catch(e){} }
+    return true;
+  }
+
+  function pickReact(emoji){
+    var dateStr = reactBarDate, who = reactBarWho;
+    var c = dateStr ? CARDS[dateStr] : null;
+    closeReactBar();
+    if (!dateStr || !who) return;
+    setReaction(dateStr, who, emoji);
+    if (c){
+      var slot = who === "fahri" ? c.reactY : c.reactF;
+      if (slot){
+        slot.classList.remove("pop");
+        void slot.offsetWidth;
+        slot.classList.add("pop");
+      }
+      c.el.classList.add("react-flash");
+      setTimeout(function(){ c.el.classList.remove("react-flash"); }, 520);
+    }
+  }
+
+  /* ---------- saving one reaction (one per person per day) ---------- */
+  function setReaction(dateStr, who, emoji){
+    if (!dateStr || !who || !emoji) return;
+    if (currentRole() && currentRole() !== who) return;
+    var prev = cardReacts[dateStr] || {};
+    var next = {};
+    Object.keys(prev).forEach(function(k){ next[k] = prev[k]; });
+    next[who] = emoji;
+    cardReacts[dateStr] = next;
+    var c = CARDS[dateStr];
+    if (c) paintReacts(c);
+
+    var payload = {};
+    payload["reactions." + who] = emoji;
+    if (!db){ return; }
+    writeEntry(dateStr, payload).catch(function(){
+      // could not reach the database: keep what the person sees, but do not
+      // pretend it is stored for the other phone
+    });
+  }
+
+  /* ---------- long press: hold a card to react ---------- */
+  (function(){
+    if (!calStageEl) return;
+    var HOLD_MS = 520, MOVE_PX = 12;
+    var timer = 0, pid = null, sx = 0, sy = 0, cardEl = null, fired = false;
+
+    function cancel(){
+      if (timer){ clearTimeout(timer); timer = 0; }
+      pid = null; cardEl = null; fired = false;
+      if (calStageEl) calStageEl.classList.remove("holding");
+    }
+    function arm(card, x, y, id){
+      timer = setTimeout(function(){
+        timer = 0;
+        if (!card || !card.isConnected) { cancel(); return; }
+        if (calMode !== "card" || cardAnimating) { cancel(); return; }
+        var ds = card.dataset.date;
+        var c = ds ? CARDS[ds] : null;
+        if (!c || c.date !== selectedDateStr) { cancel(); return; }
+        fired = true;
+        calStageEl.classList.remove("holding");
+        if (!openReactBar(c)) fired = false;
+      }, HOLD_MS);
+    }
+    calStageEl.addEventListener("pointerdown", function(e){
+      if (e.button != null && e.button !== 0) return;
+      if (calMode !== "card" || cardAnimating) return;
+      var card = e.target && e.target.closest ? e.target.closest(".pcard") : null;
+      if (!card) return;
+      // the card's own buttons keep their normal tap behaviour
+      if (e.target.closest("button")) return;
+      cancel();
+      pid = e.pointerId; sx = e.clientX; sy = e.clientY; cardEl = card;
+      calStageEl.classList.add("holding");
+      arm(card, e.clientX, e.clientY, e.pointerId);
+    });
+    calStageEl.addEventListener("pointermove", function(e){
+      if (!timer || e.pointerId !== pid) return;
+      if (Math.abs(e.clientX - sx) > MOVE_PX || Math.abs(e.clientY - sy) > MOVE_PX) cancel();
+    });
+    calStageEl.addEventListener("pointerup", function(e){
+      if (e.pointerId !== pid) return;
+      var wasFired = fired;
+      cancel();
+      // the finger that opened the tray must not also tap it shut: the click
+      // that follows this pointerup is swallowed once, the tray stays open
+      if (wasFired){
+        if (e.cancelable) e.preventDefault();
+        var swallow = function(ev){ ev.stopPropagation(); ev.preventDefault(); };
+        document.addEventListener("click", swallow, true);
+        setTimeout(function(){ document.removeEventListener("click", swallow, true); }, 420);
+      }
+    });
+    calStageEl.addEventListener("pointercancel", cancel);
+    calStageEl.addEventListener("pointerleave", function(e){ if (!fired) cancel(); });
+    // iOS Safari: the long press must not open the text-selection callout
+    calStageEl.addEventListener("touchstart", function(e){
+      if (e.touches && e.touches.length > 1) cancel();
+    }, {passive:true});
+    calStageEl.addEventListener("contextmenu", function(e){
+      if (e.target.closest && e.target.closest(".pcard")) e.preventDefault();
+    });
+  })();
+
+  /* ---------- a tap on a reaction says who gave it ---------- */
+  function ensureReactTip(){
+    if (reactTipEl) return reactTipEl;
+    reactTipEl = document.createElement("div");
+    reactTipEl.className = "react-tip";
+    reactTipEl.hidden = true;
+    document.body.appendChild(reactTipEl);
+    return reactTipEl;
+  }
+  function hideReactTip(){
+    if (reactTipTimer){ clearTimeout(reactTipTimer); reactTipTimer = 0; }
+    if (reactTipEl) reactTipEl.classList.remove("open");
+    if (reactTipEl) reactTipEl.hidden = true;
+  }
+  function showReactTip(slot){
+    var who = slot.dataset.who;
+    var emoji = slot.dataset.emoji;
+    if (!who || !emoji) return;
+    ensureReactTip();
+    reactTipEl.textContent = roleName(who) + " · " + emoji;
+    reactTipEl.hidden = false;
+    var r = slot.getBoundingClientRect();
+    var w = reactTipEl.offsetWidth || 120, h = reactTipEl.offsetHeight || 30;
+    var left = r.left + r.width / 2 - w / 2;
+    left = Math.max(10, Math.min(window.innerWidth - w - 10, left));
+    var top = r.top - h - 8;
+    if (top < 8) top = r.bottom + 8;
+    reactTipEl.style.left = Math.round(left) + "px";
+    reactTipEl.style.top = Math.round(top) + "px";
+    void reactTipEl.offsetWidth;
+    reactTipEl.classList.add("open");
+    if (reactTipTimer) clearTimeout(reactTipTimer);
+    reactTipTimer = setTimeout(hideReactTip, 1900);
+  }
+  document.addEventListener("click", function(e){
+    var slot = e.target && e.target.closest ? e.target.closest(".pc-react") : null;
+    if (slot){
+      e.stopPropagation();
+      showReactTip(slot);
+      return;
+    }
+    if (reactBarEl && !reactBarEl.hidden && !e.target.closest(".react-bar")) closeReactBar();
+    if (reactTipEl && !reactTipEl.hidden && !e.target.closest(".react-tip")) hideReactTip();
+  });
+  document.addEventListener("keydown", function(e){
+    if (e.key === "Escape"){ closeReactBar(); hideReactTip(); }
   });
 })();
 </script>

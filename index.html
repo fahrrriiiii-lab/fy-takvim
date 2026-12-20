@@ -873,7 +873,7 @@
   #calendarScreen{ overscroll-behavior:contain; }
   /* the calendar is one fixed screen: nothing scrolls under it, nothing
      bounces when a swipe overshoots */
-  html.cal-lock, html.cal-lock body{ overflow:hidden; height:100%; overscroll-behavior:none; }
+  html.cal-lock, html.cal-lock body{ overflow:hidden; height:100%; overscroll-behavior:none; touch-action:none; }
   html.cal-lock body{ position:fixed; inset:0; width:100%; }
   html.cal-lock .stage{ height:100%; min-height:0; padding-block:0; overflow:hidden; }
   html.cal-lock #calendarScreen{ height:100%; padding-bottom:max(.5rem, env(safe-area-inset-bottom,0px)); }
@@ -1002,7 +1002,12 @@
     align-items:center;
     justify-content:center;
     overflow:hidden;
+    /* a horizontal drag belongs to the cards, a vertical one to the page:
+       the browser hands the horizontal movement over without the ~8px wait
+       it keeps back for panning, so the card tracks the finger at once */
     touch-action:pan-y;
+    -webkit-user-select:none;
+    user-select:none;
     padding:1rem 0 .8rem;
   }
   .cal-stage[hidden]{ display:none; }
@@ -1032,6 +1037,8 @@
     -webkit-perspective:1200px;
     user-select:none;
     -webkit-user-select:none;
+    -webkit-touch-callout:none;
+    touch-action:pan-y;
     cursor:grab;
     -webkit-tap-highlight-color:transparent;
   }
@@ -1206,6 +1213,10 @@
     overflow-y:auto;
     padding:.4rem 1.1rem;
     -webkit-overflow-scrolling:touch;
+    /* a horizontal swipe over the diary changes the day (the swipe handler
+       on the stage reads it), a vertical one scrolls the text */
+    touch-action:pan-y;
+    overscroll-behavior:contain;
   }
   .pc-back-text{
     margin:0;
@@ -1543,6 +1554,7 @@
 
   .pcard-face{
     border-radius:16px;
+    -webkit-touch-callout:none;
     -webkit-backface-visibility:hidden; backface-visibility:hidden;
     border:1px solid rgba(255,255,255,.16);
     background:
@@ -1854,18 +1866,20 @@
     flex:1 1 0; min-width:0;
     display:flex; flex-direction:column; align-items:center; gap:.34rem;
   }
-  .pc-act .pc-btn{ width:100%; flex:0 0 auto; }
+  .pc-act .pc-btn{ width:100%; flex:0 0 auto; touch-action:manipulation; }
   .pc-react{
     display:inline-flex; align-items:center; justify-content:center;
-    min-width:30px; height:24px; padding:0 .4rem;
-    font-size:.92rem; line-height:1;
+    min-width:34px; height:26px; padding:0 .5rem;
+    font-size:1.02rem; line-height:1;
     border-radius:999px;
-    background:rgba(255,255,255,.07);
-    border:1px solid rgba(var(--accent-rgb),.34);
+    background:rgba(255,255,255,.08);
+    border:1px solid rgba(var(--accent-rgb),.42);
     box-shadow:0 6px 14px -8px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.12);
     cursor:pointer;
+    touch-action:manipulation;
     transition:transform .2s var(--c-ease-back), border-color .2s ease, background .2s ease;
   }
+  .pc-react[data-emoji]{ background:rgba(var(--accent-rgb),.12); }
   .pc-react[hidden]{ display:none; }
   .pc-react:hover{ border-color:rgba(var(--accent-rgb),.7); background:rgba(var(--accent-rgb),.14); }
   .pc-react:active{ transform:scale(.9); }
@@ -1893,20 +1907,21 @@
     100%{ box-shadow:inset 0 1px 0 rgba(255,255,255,.10), inset 0 0 0 1px rgba(0,0,0,.35), 0 26px 48px -26px rgba(0,0,0,.95), 0 0 0 0 rgba(var(--accent-rgb),0); }
   }
 
-  /* holding the card: it lifts a touch, so the press is felt before the tray */
-  .cal-stage.holding .pcard.is-center .pcard-inner{ transition:transform .22s ease-out; transform:scale(.985); }
-  .cal-stage.holding .pcard.is-center .pcard-front{ filter:brightness(1.06); }
+  /* holding the card: the face brightens a touch, so the press is felt before
+     the tray — no transform is written on the card while the hold counts, so
+     the swipe and the flip are never disturbed by it */
+  .cal-stage.holding .pcard.is-center .pcard-front{ filter:brightness(1.06); transition:filter .2s ease; }
 
   /* the press itself: the card sinks and shrinks under the finger, its face
      warms up and a ring of light closes around it until the tray opens */
   .pcard.press{ z-index:5; }
+  /* the press only scales the card's inner box: it never writes a rotate, so
+     holding the card can never turn it over — the face stays where it is */
   .pcard.press .pcard-inner{
     transition:transform .26s cubic-bezier(.22,.9,.28,1);
-    transform:scale(.955);
   }
-  .pcard.press.flipped .pcard-inner{
-    transform:rotateY(180deg) scale(.955);
-  }
+  .pcard.press:not(.flipped) .pcard-inner{ transform:scale(.955); }
+  .pcard.press.flipped .pcard-inner{ transform:rotateY(180deg) scale(.955); }
   .pcard.press .pcard-front,
   .pcard.press .pcard-back{
     transition:filter .24s ease, box-shadow .3s ease;
@@ -3080,6 +3095,7 @@
   function readReacts(data){
     var out = {}, src = (data && data.reactions) || {};
     var owners = ["fahri", "yagmur"];
+    // the current shape: entries/{date}.reactions.<noteOwner>.<giver>
     owners.forEach(function(owner){
       var sub = src[owner];
       if (sub && typeof sub === "object"){
@@ -3089,9 +3105,12 @@
         });
       }
     });
+    // the flat record (reactions.<giver>) only fills in an emoji that has no
+    // note-shaped record: an older entry read this way, or an emoji written
+    // by the first version of the system, so nothing already given is lost
     owners.forEach(function(giver){
       var em = src[giver];
-      if (typeof em === "string" && em && !out[giver]) out[giver] = em;   // old flat record
+      if (typeof em === "string" && em && !out[giver]) out[giver] = em;
     });
     return out;
   }
@@ -3201,9 +3220,11 @@
           '<div class="pc-actions">'+
             '<span class="pc-act">'+
               '<button class="pc-btn" type="button" data-who="fahri">Fahri</button>'+
+              '<span class="pc-react" data-react="yagmur" hidden></span>'+
             '</span>'+
             '<span class="pc-act">'+
               '<button class="pc-btn" type="button" data-who="yagmur">Yağmur</button>'+
+              '<span class="pc-react" data-react="fahri" hidden></span>'+
             '</span>'+
           '</div>'+
         '</div>'+
@@ -3240,20 +3261,24 @@
       btnBack: el.querySelector(".pc-back-btn"),
       btnFahri: el.querySelector('.pc-btn[data-who="fahri"]'),
       btnYagmur: el.querySelector('.pc-btn[data-who="yagmur"]'),
+      reactF: el.querySelector('.pc-react[data-react="fahri"]'),
+      reactY: el.querySelector('.pc-react[data-react="yagmur"]'),
       reactRow: el.querySelector(".pc-back-react"),
       turnTimer: 0,
       sheenEls: el.querySelectorAll(".pc-sheen, .pc-gloss")
     };
 
+    // the names on the front are the reaction targets: a tap picks an emoji
+    // for the other person, it never turns the card over
     c.btnFahri.addEventListener("click", function(e){
       e.stopPropagation();
       if (c.date !== selectedDateStr) return;
-      openBack(c, "fahri");
+      openReactBar(c, "fahri");
     });
     c.btnYagmur.addEventListener("click", function(e){
       e.stopPropagation();
       if (c.date !== selectedDateStr) return;
-      openBack(c, "yagmur");
+      openReactBar(c, "yagmur");
     });
     c.btnBack.addEventListener("click", function(e){ e.stopPropagation(); closeBack(c); });
     // the back only closes with its own button: a stray tap on the diary
@@ -3272,6 +3297,7 @@
     if (!CARDS[dateStr]) {
       CARDS[dateStr] = buildCard(dateStr);
       paintFront(CARDS[dateStr]);
+      paintReacts(CARDS[dateStr]);
     }
     return CARDS[dateStr];
   }
@@ -3405,6 +3431,9 @@
   }
   function openBack(c, who){
     if (c.date !== selectedDateStr) return;
+    // an open emoji tray, or a press that is still counting down, belongs to
+    // the front of the card: the card must not turn under it
+    if (reactBarEl && !reactBarEl.hidden) return;
     if (!cardNotes[c.date]){
       loadNotes(c.date);
       // flip anyway; meanwhile the back shows the loading text
@@ -3434,14 +3463,15 @@
     return cardIndex(c.date) - i;
   }
 
-  function place(c, offset, drag){
+  function place(c, offset, drag, ms){
     var s = c.el.style;
     if (!drag && c.el.style.getPropertyValue("--try")){
       c.el.style.removeProperty("--try");
       setTimeout(function(){ if (!c.el.style.getPropertyValue("--try")) c.el.classList.remove("tilting"); }, 180);
     }
     if (!drag){
-      s.transition = "transform "+SLIDE_MS+"ms cubic-bezier(.22,.86,.26,1), opacity "+SLIDE_MS+"ms cubic-bezier(.22,.86,.26,1)";
+      var dur = (typeof ms === "number") ? ms : SLIDE_MS;
+      s.transition = "transform "+dur+"ms cubic-bezier(.22,.86,.26,1), opacity "+dur+"ms cubic-bezier(.22,.86,.26,1)";
     }
     // a drag writes the position without a tween, and the tween has to be
     // switched back on in the same style write as the new transform, otherwise
@@ -3504,6 +3534,13 @@
       c.offset = j - t;                           // continuous: moves with the finger
       place(c, c.offset, !!dragPx);
     });
+
+    // a card that left the stage mid-drag is never left with a stale offset:
+    // its slot is forgotten so the next layout builds it at its real place
+    Object.keys(CARDS).forEach(function(ds){
+      var c = CARDS[ds];
+      if (c.el.parentNode !== calTrackEl) c.offset = undefined;
+    });
   }
 
   /* cinematic accents: a light sweep across the stage and a soft flash when the day changes */
@@ -3527,40 +3564,37 @@
 
   // animate from the finger position to a new centre day, then settle
   // opts.noDrag: start the glide from the resting layout (arrows, keys, grid tap)
+  // opts.ms: the glide length in ms (a short snap for the spring-back of a drag
+  //          that did not travel far enough to change the day)
   function slideTo(targetIdx, dragPx, opts){
     opts = opts || {};
+    var token = ++slideToken;
     var dates = buildCardDates();
     if (targetIdx < 0 || targetIdx >= dates.length) { layoutStage(0); return; }
     var i = cardIndex(selectedDateStr || TODAY);
     if (targetIdx === i) return;
     var dir = targetIdx > i ? 1 : -1;
+    var ms = (typeof opts.ms === "number") ? opts.ms : SLIDE_MS;
     cardAnimating = true;
     clearTimeout(settleTimer);
+    clearTimeout(glideTimer);
     // close any open diary on the way out so the flip never mixes with the slide
     Object.keys(CARDS).forEach(function(ds){ if (CARDS[ds].el.classList.contains("flipped")) closeBack(CARDS[ds]); });
 
     var from = opts.noDrag ? 0 : (dragPx || 0);
     var span = STAGE.w * .66 + STAGE.gap;
-    // the card the finger was on is the reference: its continuous offset
-    // (offset = index - t) says where the stage really is right now, which is
-    // not always "selected day minus drag" when the drag began mid-glide
-    var t0 = i - from / span;          // continuous index under the finger right now
+    // where the stage really is right now, in card units.  The card under the
+    // finger knows it: its offset is (index - t) at the moment the drag ended,
+    // which already includes the distance the finger travelled from wherever
+    // the cards were drawn.
+    var t0 = i - from / span;
     if (!opts.noDrag && i >= 0){
-      // the selected card knows where the stage really is: its offset is
-      // (index - t) at the moment the drag ended, which already includes the
-      // distance the finger travelled from wherever the cards were drawn
       var ref = CARDS[dates[i]];
       if (ref && typeof ref.offset === "number" && ref.el.parentNode === calTrackEl){
         t0 = i - ref.offset;
       }
     }
     var t1 = targetIdx;                // where the centre has to land
-    // mid-flight: freeze the cards where they are drawn right now, so a second
-    // swipe continues from the visible position instead of jumping
-    var frozen = null;
-    if (cardAnimatingPrev) frozen = freezeCards(t0);
-    if (frozen !== null) t0 = frozen;
-    cardAnimatingPrev = true;
 
     // the cards that take part in the move: both ends and the neighbours of the path
     var a = Math.floor(Math.min(t0, t1)) - 1;
@@ -3573,7 +3607,7 @@
       if (c.el.parentNode !== calTrackEl) calTrackEl.appendChild(c.el);
       keep[ds] = true;
       prefetchCard(ds);
-      // 1) put every card exactly where it is now, with no transition (invisible reset)
+      // put every card exactly where it is now, with no transition
       c.el.style.transition = "none";
       c.el.style.removeProperty("--try");
       c.el.classList.remove("tilting");
@@ -3604,31 +3638,38 @@
       c.el.style.zIndex = "1";
     });
 
-    // 2) the cards are painted once in the reset position above (no tween),
-    // and then move to their new slots with ONE transition per card.  A fixed
-    // delay is used instead of requestAnimationFrame: on a phone the frame
-    // callback can fire in the same paint as the reset, so the browser saw no
-    // change to tween and the card jumped straight to the end.
-    setTimeout(function(){
-        // the hover-tilt / sheen work on the centre card would fight the glide:
-        // freeze it for the length of the slide so the move is one clean tween
-        calStageEl.classList.add("sliding");
-        // the browser must be able to start the tween from the values painted
-        // right now: read them back once so the "from" state is committed
-        void calTrackEl.offsetWidth;
-        // 2a) every card that moves gets its final transition in one style write
-        // together with the new transform: nothing else may touch the card
-        // between the reset above and this point, or the tween is cancelled
-        // mid-flight and the card stops, then jumps into place (the stall the
-        // phone was showing)
-        list.forEach(function(item){
-          item.c.el.classList.add("gliding");
-          item.c.el.style.willChange = "transform, opacity";
-        });
-        list.forEach(function(item){
-          item.c.offset = item.j - t1;
-          place(item.c, item.c.offset, false);
-        });
+    // The glide: the cards are painted once in the reset position above (no
+    // tween), and then move to their new slots with ONE transition per card.
+    // A fixed delay is used instead of requestAnimationFrame: on a phone the
+    // frame callback can fire in the same paint as the reset, so the browser
+    // saw no change to tween and the card jumped straight to the end.  No card
+    // is frozen or re-read mid-flight any more — the tween starts from the
+    // exact position the finger left the card in and eases to the slot.
+    glideTimer = setTimeout(function(){
+      if (!calTrackEl) return;
+      // the hover-tilt / sheen work on the centre card would fight the glide:
+      // freeze it for the length of the slide so the move is one clean tween
+      calStageEl.classList.add("sliding");
+      // the browser must be able to start the tween from the values painted
+      // right now: read them back once so the "from" state is committed
+      void calTrackEl.offsetWidth;
+      // every card that moves gets its final transition in one style write
+      // together with the new transform: nothing else may touch the card
+      // between the reset above and this point, or the tween is cancelled
+      // mid-flight and the card stops, then jumps into place
+      list.forEach(function(item){
+        item.c.el.classList.add("gliding");
+        item.c.el.style.willChange = "transform, opacity";
+      });
+      list.forEach(function(item){
+        item.c.offset = item.j - t1;
+        place(item.c, item.c.offset, false, ms);
+      });
+      // the card that is becoming the centre must be drawn in front of the
+      // one it replaces: the two overlap for a moment while they cross-fade,
+      // and an equal z-index would let the leaving card paint over it
+      var now = CARDS[dates[targetIdx]];
+      if (now) now.el.style.zIndex = "4";
     }, 24);
 
     // The card that comes to the centre is already gliding there with the
@@ -3644,6 +3685,7 @@
     buildDock(false);
     settleTimer = setTimeout(function(){
       if (selectedDateStr !== dates[targetIdx]) return;
+      if (slideToken !== token) return;      // a newer slide or drag took over
       cardAnimating = false;
       cardAnimatingPrev = false;
       if (calStageEl) calStageEl.classList.remove("sliding");
@@ -3672,7 +3714,7 @@
         }
       });
       layoutStage(0);          // settle exactly on the selected day
-    }, SLIDE_MS + 90);
+    }, ms + 90);
   }
 
   // how far from the centre a card is drawn right now, in card units.
@@ -3830,6 +3872,7 @@
     }
     calStageEl.addEventListener("pointermove", function(e){
       if (e.pointerType === "touch") return;
+      if (reactBarEl && !reactBarEl.hidden) return;
       var r = calStageEl.getBoundingClientRect();
       set(((e.clientX - r.left) / r.width - .5) * 2, ((e.clientY - r.top) / r.height - .5) * 2);
     });
@@ -3844,9 +3887,15 @@
       b.style.setProperty("--my", ((e.clientY - r.top) / r.height * 100)+"%");
     }, {passive:true});
     // a phone held in the hand: the scene shifts a little as the phone tilts
+    // the phone's tilt is only used while no finger is on the cards and no
+    // slide is running: the tilt transition on the inner box would fight the
+    // swipe and the glide
     window.addEventListener("deviceorientation", function(e){
       if (e.gamma == null || e.beta == null) return;
       if (calEl.hidden || calMode !== "card") return;
+      if (calStageEl.classList.contains("dragging") || calStageEl.classList.contains("holding")) return;
+      if (calStageEl.classList.contains("sliding") || cardAnimating) return;
+      if (reactBarEl && !reactBarEl.hidden) return;
       set(e.gamma / 28, (e.beta - 45) / 40);
     });
     window.addEventListener("blur", clear);
@@ -4149,6 +4198,8 @@
 
   var cardAnimating = false;
   var settleTimer = 0;
+  var glideTimer = 0;
+  var slideToken = 0;
   function goToIndex(j, dir){
     if (j === cardIndex(selectedDateStr || TODAY)) return;
     slideTo(j, 0, { noDrag: true });
@@ -4167,19 +4218,62 @@
     });
   }
 
-  /* ---------- swipe / drag the stage ---------- */
+  /* ---------- swipe / drag the stage ----------
+     The drag is the finger's own movement and nothing else: the card follows
+     it on every frame (one write per frame, no transition), and when the
+     finger lifts the cards glide to their slot with a single eased tween.
+     The drag never reads a transform back, never waits for a tween and never
+     runs a second animation beside it, so a fast swipe or a swipe that lands
+     mid-glide continues from exactly where the cards are drawn. */
   (function(){
     if (!calStageEl) return;
     var sx = 0, sy = 0, dx = 0, dragging = false, pid = null, axis = null;
     var span = 0;
+    var raf = 0, pending = 0, queued = false;      // drag position for the next frame
+    var vx = 0, lastX = 0, lastT = 0;              // finger velocity, px/ms
+    var startedAt = 0;
+
+    function frame(){
+      raf = 0;
+      if (!queued) return;
+      queued = false;
+      var d = pending;
+      if (!calTrackEl) return;
+      // the cards follow the finger: one write per card per frame, no tween
+      calTrackEl.querySelectorAll(".pcard").forEach(function(el){ el.style.transition = "none"; });
+      layoutStage(d);
+      dockParallax(d);
+    }
+    function schedule(d){
+      pending = d;
+      queued = true;
+      if (!raf) raf = requestAnimationFrame(frame);
+    }
 
     function down(e){
       if (e.target.closest && e.target.closest("button")) return;
       if (e.target.closest && e.target.closest(".pc-back-body")) return;
+      if (e.target.closest && e.target.closest(".react-bar")) return;
       if (calMode !== "card") return;
       if (cardFlipped && e.target.closest && e.target.closest(".pcard.flipped")) return;
+      // the emoji tray is open: the finger belongs to the tray, not to the cards
+      if (reactBarEl && !reactBarEl.hidden) return;
+      // the finger that just opened the tray must not swipe the cards either
+      if (Date.now() - reactJustOpenedAt < 500) return;
+      // a second finger while one is already dragging is not a new drag
+      if (dragging) return;
       dragging = true; pid = e.pointerId; sx = e.clientX; sy = e.clientY; dx = 0; axis = null;
-      if (cardAnimating){ clearTimeout(settleTimer); cardAnimating = false; cardAnimatingPrev = false; }
+      vx = 0; lastX = e.clientX; lastT = Date.now(); startedAt = lastT;
+      if (cardAnimating){
+        // a glide was running: the cards stay exactly where they are drawn,
+        // the drag picks the carousel up from that picture (no jump)
+        clearTimeout(settleTimer);
+        clearTimeout(glideTimer);
+        slideToken++;
+        cardAnimating = false; cardAnimatingPrev = false;
+        if (calStageEl) calStageEl.classList.remove("sliding");
+        Object.keys(CARDS).forEach(function(ds){ CARDS[ds].el.style.willChange = ""; });
+      }
       span = STAGE.w * .66 + STAGE.gap;
       // no capture yet: a tap must reach the card as a click
     }
@@ -4193,8 +4287,11 @@
       if (axis !== "x") return;
       if (!calStageEl.classList.contains("dragging")){
         try{ calStageEl.setPointerCapture(pid); }catch(err){}
+        calStageEl.classList.add("dragging");
+        // the hover tilt and the press are dropped for the length of the drag
+        if (calStageEl.classList.contains("holding")) calStageEl.classList.remove("holding");
+        calTrackEl.querySelectorAll(".pcard.press").forEach(function(el){ el.classList.remove("press"); });
       }
-      calStageEl.classList.add("dragging");
       // the centre card turns its face slightly towards the drag, as if the
       // whole carousel were a physical ring of cards
       var cur = CARDS[selectedDateStr || TODAY];
@@ -4202,19 +4299,31 @@
         cur.el.classList.add("tilting");
         cur.el.style.setProperty("--try", Math.max(-16, Math.min(16, -dx / 18)).toFixed(2)+"deg");
       }
-      calTrackEl.querySelectorAll(".pcard").forEach(function(el){ el.style.transition = "none"; });
-      layoutStage(Math.max(-span, Math.min(span, dx)));
-      dockParallax(dx);
+      var now = Date.now();
+      if (now - lastT > 0){
+        vx = (e.clientX - lastX) / (now - lastT);
+        lastX = e.clientX; lastT = now;
+      }
+      schedule(Math.max(-span, Math.min(span, dx)));
       e.preventDefault();
     }
     function up(e){
       if (!dragging) return;
+      if (e.pointerId != null && pid != null && e.pointerId !== pid) return;
       dragging = false;
+      if (raf){ cancelAnimationFrame(raf); raf = 0; }
+      queued = false;
       calStageEl.classList.remove("dragging");
       dockParallaxEnd();
+      // the finger may have been still for a while before it lifted: a
+      // velocity that old is not a flick
+      if (Date.now() - lastT > 120) vx = 0;
       var i = cardIndex(selectedDateStr || TODAY);
       var moved = axis === "x" ? dx : 0;
-      if (Math.abs(dx) <= 8 && Math.abs(e.clientY - sy) <= 8){
+      var cur = CARDS[selectedDateStr || TODAY];
+      if (cur){ cur.el.classList.remove("tilting"); cur.el.style.removeProperty("--try"); }
+
+      if (axis !== "x" && Math.abs(dx) <= 8 && Math.abs(e.clientY - sy) <= 8){
         // a tap (no drag): a side card comes to the centre
         var tgt = e.target.closest ? e.target.closest(".pcard") : null;
         if (tgt && tgt.dataset.date && tgt.dataset.date !== selectedDateStr){
@@ -4224,20 +4333,28 @@
         axis = null;
         return;
       }
-      if (Math.abs(moved) > 60){
-        var dir = moved < 0 ? 1 : -1;   // swipe left -> next day, right -> previous
+      // a flick counts even when the finger stopped short: the direction the
+      // finger was moving decides, and a slow drag needs a quarter of the span
+      var threshold = Math.min(110, span * .25);
+      var quick = Date.now() - startedAt < 260;
+      var dir = 0;
+      if (Math.abs(moved) > threshold) dir = moved < 0 ? 1 : -1;
+      else if (quick && Math.abs(vx) > 0.5 && Math.abs(moved) > 24) dir = vx < 0 ? 1 : -1;
+      if (dir){
         var j = i + dir;
-        var ok = j >= 0 && j < buildCardDates().length;
-        if (ok){
-          // a second swipe that lands while the first is still gliding is the
-          // common case on a phone: carry on from where the cards are drawn,
-          // and if anything in there fails, still land on the day
-          slideTo(j, moved);              // continue from the finger, no jump
+        if (j >= 0 && j < buildCardDates().length){
+          // continue from the finger's own position: the glide starts where
+          // the card is drawn and eases to the next slot (no jump)
+          slideTo(j, moved);
           axis = null;
           return;
         }
       }
-      layoutStage(0);   // spring back
+      // not far enough: ease back to the day that is selected (a short, soft
+      // tween from the position the finger left the cards in)
+      if (axis === "x"){
+        slideTo(i, moved, { ms: 340 });
+      }
       axis = null;
     }
     calStageEl.addEventListener("pointerdown", down);
@@ -4604,62 +4721,74 @@
     }catch(e){ return null; }
   }
 
-  // the reaction a person may react with: only on the other person's day.
-  // Fahri (fahri728) reacts to Yağmur's note, Yağmur (yağmur728) to Fahri's —
-  // never to their own.
-  // who owns the note this card is showing?  The back of a card is one
-  // person's diary, so the day belongs to whoever wrote the note on it.
-  // Fahri (fahri728) may react to Yağmur's note, Yağmur (yağmur728) to
-  // Fahri's — never to their own.
-  function canReactOn(c){
+  // the reaction a person may react with: only the OTHER person's name.
+  // Fahri (fahri728) reacts to Yağmur's name on the front of the card,
+  // Yağmur (yağmur728) to Fahri's — never to their own.
+  function canReactOn(c, who){
     var me = currentRole();
     if (!me || !c) return null;
     var other = otherRole(me);
     var notes = cardNotes[c.date];
     if (!notes) return null;
-    // a reaction belongs to a note: only the diary open on the card can be
-    // reacted to, and the front of the card is never a target
-    var owner = cardWho || null;
-    if (!owner) return null;
-    if (owner === me) return null;                // never react to your own note
+    // the target is the other person's name: when the caller names it, it has
+    // to be the other one, so nobody can ever react to themselves
+    if (who && who !== other) return null;
     if (!notes[other]) return null;               // nothing written by the other person
     return me;
   }
-  function reactAllowed(c){ return !!canReactOn(c); }
+  function reactAllowed(c, who){ return !!canReactOn(c, who); }
 
-  /* ---------- painting a note's reactions ---------- */
-  /* A reaction belongs to one note, not to the day: it is drawn under that
-     person's diary text on the back of the card, and it is the same for both
-     of them (each one's emoji shows on the note it was given to). */
+  /* ---------- painting a card's reactions ---------- */
+  /* Fahri's emoji sits under Yağmur's name, Yağmur's emoji under Fahri's:
+     it is shown on the FRONT of the card, so each of them sees the emoji the
+     other one left for them without turning anything over.  The same record
+     is what both phones read back, so it survives a reload and an app
+     restart.  The reaction row on the back of the card still lists them too. */
   function paintReacts(c){
-    if (!c || !c.reactRow) return;
-    // never draw a reaction on the bare front of the card: it belongs to a note
-    if (!c.el.classList.contains("flipped") && !cardWho){ c.reactRow.hidden = true; return; }
-    var who = cardWho || null;                       // the note the back is showing
-    var row = c.reactRow;
+    if (!c) return;
     var r = cardReacts[c.date] || {};
-    // keep the row out of the way when no diary is open
-    if (!who){ row.hidden = true; row.innerHTML = ""; row.removeAttribute("data-for"); return; }
-    // the note the back shows, read from the DOM: the card itself says whose
-    // diary it is, so a stale cardWho can never show another note's emoji
-    var shown = ((c.who && c.who.firstChild && c.who.firstChild.textContent) || "").trim();
-    var noteOwner = /^Yağmur/i.test(shown) ? "yagmur" : (/^Fahri/i.test(shown) ? "fahri" : who);
-    // the row belongs to the note that is open: remember whose it is
-    row.setAttribute("data-note", noteOwner);
-    var html = "";
-    ["fahri", "yagmur"].forEach(function(giver){
+    // the front: Fahri's reaction sits on Yağmur's side, Yağmur's on Fahri's
+    var map = [["fahri", c.reactY], ["yagmur", c.reactF]];
+    map.forEach(function(pair){
+      var giver = pair[0], el = pair[1];
+      if (!el) return;
       var emoji = r[giver];
-      if (!emoji) return;
-      html += '<span class="pc-react" data-react="'+giver+'" data-emoji="'+emoji+'" data-who="'+giver+'" '
-           +  'role="button" tabindex="0" aria-label="'+roleName(giver)+' tepkisi: '+emoji+'">'+emoji+'</span>';
+      if (!emoji){ el.hidden = true; el.textContent = ""; el.removeAttribute("data-emoji"); el.removeAttribute("data-who"); return; }
+      if (el.dataset.emoji !== emoji){
+        el.textContent = emoji;
+        el.dataset.emoji = emoji;
+        el.classList.remove("pop");
+        void el.offsetWidth;
+        el.classList.add("pop");
+      }
+      el.hidden = false;
+      el.dataset.who = giver;
+      el.setAttribute("aria-label", roleName(giver)+" tepkisi: "+emoji);
     });
-    if (!html){ row.hidden = true; row.innerHTML = ""; row.removeAttribute("data-for"); return; }
-    var changed = row.getAttribute("data-for") !== noteOwner || row.innerHTML !== html;
-    if (changed){
-      row.innerHTML = html;
-      row.setAttribute("data-for", noteOwner);
+
+    // the back: the reactions of the note that is open, under its text
+    if (c.reactRow){
+      var row = c.reactRow;
+      var who = cardWho || null;
+      if (!who){ row.hidden = true; row.innerHTML = ""; row.removeAttribute("data-for"); row.removeAttribute("data-note"); return; }
+      var shown = ((c.who && c.who.firstChild && c.who.firstChild.textContent) || "").trim();
+      var noteOwner = /^Yağmur/i.test(shown) ? "yagmur" : (/^Fahri/i.test(shown) ? "fahri" : who);
+      row.setAttribute("data-note", noteOwner);
+      var html = "";
+      ["fahri", "yagmur"].forEach(function(giver){
+        var emoji = r[giver];
+        if (!emoji) return;
+        html += '<span class="pc-react" data-react="'+giver+'" data-emoji="'+emoji+'" data-who="'+giver+'" '
+             +  'role="button" tabindex="0" aria-label="'+roleName(giver)+' tepkisi: '+emoji+'">'+emoji+'</span>';
+      });
+      if (!html){ row.hidden = true; row.innerHTML = ""; row.removeAttribute("data-for"); return; }
+      var changed = row.getAttribute("data-for") !== noteOwner || row.innerHTML !== html;
+      if (changed){
+        row.innerHTML = html;
+        row.setAttribute("data-for", noteOwner);
+      }
+      row.hidden = false;
     }
-    row.hidden = false;
   }
 
   /* ---------- the tray ---------- */
@@ -4700,41 +4829,46 @@
     }, 180);
   }
 
-  function openReactBar(c){
-    var me = canReactOn(c);
+  function openReactBar(c, who){
+    var me = canReactOn(c, who);
     if (!me) return false;
     if (cardAnimating || calMode !== "card") return false;
     if (c.date !== selectedDateStr) return false;
-    // a reaction belongs to a note: the tray only opens while that person's
-    // diary is open on the card (never on the bare front of the card)
-    if (!cardWho || !c.el.classList.contains("flipped")) return false;
     ensureReactBar();
     reactBarDate = c.date;
     reactBarWho = me;
-    reactBarNote = cardWho;
+    reactBarNote = otherRole(me);          // whose note the emoji is for
 
     var cur = (cardReacts[c.date] || {})[me] || "";
     reactBarEl.querySelectorAll(".react-opt").forEach(function(b){
       b.classList.toggle("is-on", b.textContent === cur);
     });
 
-    // the tray floats just above the note's own reaction row, so it is clear
-    // which note it is for
+    // the tray floats over the card, just above the name it is for — near the
+    // thumb, and always inside the screen
     var r = c.el.getBoundingClientRect();
-    var anchor = c.reactRow && !c.reactRow.hidden ? c.reactRow.getBoundingClientRect() : null;
-    if (anchor && anchor.height){
-      r = { left: r.left, right: r.right, width: r.width, top: anchor.top - 44, height: 44, bottom: anchor.top };
-    }
     var w = Math.min(320, Math.max(244, r.width - 26));
     reactBarEl.style.width = w + "px";
     reactBarEl.hidden = false;
     reactBarEl.classList.remove("closing");
     var bw = reactBarEl.offsetWidth || w;
     var bh = reactBarEl.offsetHeight || 56;
+    var slot = me === "fahri" ? c.reactY : c.reactF;   // the other person's side
+    var anchor = slot && slot.getBoundingClientRect ? slot.getBoundingClientRect() : null;
+    var top;
+    if (anchor && anchor.height){
+      top = anchor.top - bh - 10;                      // just above that name
+    } else {
+      top = r.top + r.height * .5 - bh / 2;
+    }
     var left = r.left + r.width / 2 - bw / 2;
     left = Math.max(10, Math.min(window.innerWidth - bw - 10, left));
-    var top = r.top + r.height * .5 - bh / 2;
     top = Math.max(14, Math.min(window.innerHeight - bh - 14, top));
+    // the tray sits above the name when there is room: a card that fills the
+    // screen would otherwise push it off the top edge
+    if (anchor && anchor.height && top + bh > anchor.top - 2){
+      top = Math.min(window.innerHeight - bh - 14, anchor.bottom + 10);
+    }
     reactBarEl.style.left = Math.round(left) + "px";
     reactBarEl.style.top = Math.round(top) + "px";
     void reactBarEl.offsetWidth;
@@ -4747,11 +4881,11 @@
     var dateStr = reactBarDate, who = reactBarWho, note = reactBarNote;
     var c = dateStr ? CARDS[dateStr] : null;
     closeReactBar();
-    if (!dateStr || !who || !note) return;
+    if (!dateStr || !who) return;
     setReaction(dateStr, who, emoji, note);
     if (c){
-      // the new emoji pops on the note it belongs to
-      var slot = c.reactRow ? c.reactRow.querySelector('.pc-react[data-react="'+who+'"]') : null;
+      // the new emoji pops where it is shown: under the other person's name
+      var slot = who === "fahri" ? c.reactY : c.reactF;
       if (slot){
         slot.classList.remove("pop");
         void slot.offsetWidth;
@@ -4782,6 +4916,9 @@
     var payload = {};
     // written under the note: entries/{date}.reactions.<noteOwner>.<giver>
     payload["reactions." + target + "." + who] = emoji;
+    // and the flat record the first version of the reaction wrote, so both
+    // phones read the same emoji back whatever version they are running
+    payload["reactions." + who] = emoji;
     if (!db){ return; }
     writeEntry(dateStr, payload).catch(function(){
       // could not reach the database: keep what the person sees, but do not
@@ -4790,6 +4927,7 @@
   }
 
   /* ---------- long press: hold a card to react ---------- */
+  var reactJustOpenedAt = 0;
   (function(){
     if (!calStageEl) return;
     var HOLD_MS = 520, MOVE_PX = 12;
@@ -4813,8 +4951,8 @@
         fired = true;
         calStageEl.classList.remove("holding");
         if (cardEl) cardEl.classList.remove("press");
-        // the press ended: let the card settle back before the tray arrives,
-        // so the tray never lands on a moving card
+        // the tray opens for the other person's name on the FRONT of the card:
+        // the hold never turns the card, it only picks an emoji for them
         var ok = false;
         try{ ok = !!openReactBar(c); }catch(err){ ok = false; }
         if (!ok) fired = false;
@@ -4823,21 +4961,23 @@
     calStageEl.addEventListener("pointerdown", function(e){
       if (e.button != null && e.button !== 0) return;
       if (calMode !== "card" || cardAnimating) return;
+      // the tray is open: the finger is choosing an emoji, not pressing a card
+      if (reactBarEl && !reactBarEl.hidden) return;
+      if (Date.now() - reactJustOpenedAt < 500) return;
       var card = e.target && e.target.closest ? e.target.closest(".pcard") : null;
       if (!card) return;
-      // the card's own buttons keep their normal tap behaviour, and the
-      // diary text on a flipped card is for reading: holding it must never
-      // start a reaction (nor turn the card)
+      // the card's own buttons keep their normal tap behaviour
       if (e.target.closest("button")) return;
-      // the reaction row is part of the note: a tap on it says who gave the
-      // emoji, a hold opens the tray for this note
-      if (e.target.closest(".pc-back-react .pc-react")) return;
-      // the note itself: holding the diary (head, text or the empty space of
-      // the card) opens the tray for this note
+      // the emoji chips on the front say who gave it: a tap on one shows that,
+      // a hold there is not a reaction
+      if (e.target.closest(".pc-react")) return;
+      // the diary on the back is for reading: holding it must never start a
+      // reaction (nor turn the card)
+      if (e.target.closest(".pc-back-body, .pc-back-text, .pc-back-head")) return;
+      if (card.classList.contains("flipped")) return;
       var canHere = false;
       try{ canHere = !!canReactOn(CARDS[card.dataset.date]); }catch(err){ canHere = false; }
-      if (!canHere && !(e.target.closest && e.target.closest(".pc-back-react"))) return;
-      // the tray opens while the note is open, so the press starts from it
+      if (!canHere) return;
       cancel();
       pid = e.pointerId; sx = e.clientX; sy = e.clientY; cardEl = card;
       card.classList.add("press");
@@ -4851,9 +4991,12 @@
     calStageEl.addEventListener("pointerup", function(e){
       if (e.pointerId !== pid) return;
       var wasFired = fired;
+      if (wasFired) reactJustOpenedAt = Date.now();
       cancel();
-      // the finger that opened the tray must not also tap it shut: the click
-      // that follows this pointerup is swallowed once, the tray stays open
+      // the finger that opened the tray must not also tap it shut, and it must
+      // not be read as a swipe or a tap on the card: the click that follows
+      // this pointerup is swallowed once, the tray stays open, the card stays
+      // exactly as it is (front face, no turn)
       if (wasFired){
         if (e.cancelable) e.preventDefault();
         var swallow = function(ev){ ev.stopPropagation(); ev.preventDefault(); };

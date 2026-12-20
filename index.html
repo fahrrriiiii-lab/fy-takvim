@@ -5062,6 +5062,66 @@
   document.addEventListener("keydown", function(e){
     if (e.key === "Escape"){ closeReactBar(); hideReactTip(); }
   });
+
+  /* ---------- test harness (opened only with #fytest) ----------
+     Lets the fixes be checked on a real phone: which emoji is drawn on the
+     front, whether a hold turned the card, and whether the drag follows the
+     finger.  Nothing is written to the database. */
+  if (location.hash === "#fytest"){
+    (function(){
+      // the gate and the intro are skipped for the check only: the role is set
+      // the same way the password gate sets it, and the calendar opens directly.
+      // The splash animation puts the gate's visibility back when it ends, so
+      // the gate is also taken out of the flow for this run.
+      role = "fahri";
+      try{ window.__fyRole = "fahri"; }catch(e){}
+      try{
+        passwordScreen.hidden = true;
+        passwordScreen.style.display = "none";
+        passwordScreen.style.visibility = "hidden";
+        var sp = document.getElementById("splash");
+        if (sp && sp.parentNode) sp.parentNode.removeChild(sp);
+        introEl.hidden = true;
+        counterEl.hidden = true;
+        openCalendar();
+      }catch(e){ if (window.console) console.error(e); }
+    })();
+    window.__fyTest = {
+      state: function(){
+        var c = CARDS[selectedDateStr || TODAY] || null;
+        return {
+          role: currentRole(),
+          date: selectedDateStr,
+          flipped: !!(c && c.el.classList.contains("flipped")),
+          hasBack: !!(c && c.reactRow),
+          reactF: c && c.reactF ? (c.reactF.hidden ? "" : c.reactF.textContent) : null,
+          reactY: c && c.reactY ? (c.reactY.hidden ? "" : c.reactY.textContent) : null,
+          notes: Object.keys(cardNotes).length,
+          animating: !!cardAnimating,
+          dragging: !!(calStageEl && calStageEl.classList.contains("dragging")),
+          reactOpen: !!(reactBarEl && !reactBarEl.hidden)
+        };
+      },
+      select: function(ds){ selectDay(ds); layoutStage(0); },
+      seed: function(ds){
+        // pretend the other person wrote that day, so the tray is allowed
+        if (!cardNotes[ds]) cardNotes[ds] = {};
+        cardNotes[ds][otherRole(currentRole())] = { text: "test", rating: 8 };
+        var c = CARDS[ds]; if (c) paintFront(c);
+        return true;
+      },
+      reacts: function(ds){ return cardReacts[ds] || {}; },
+      tapName: function(who){
+        var c = CARDS[selectedDateStr || TODAY]; if (!c) return false;
+        (who === "fahri" ? c.btnFahri : c.btnYagmur).click();
+        return !!(reactBarEl && !reactBarEl.hidden);
+      },
+      pick: function(emoji){ pickReact(emoji); },
+      drag: function(px){ layoutStage(px); },
+      slide: function(delta){ stepDay(delta); }
+    };
+  }
+
 })();
 </script>
 </body>

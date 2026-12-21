@@ -2191,6 +2191,8 @@
 
 <div class="stage">
 
+  <script src="intro.js"></script>
+
   <!-- ================= AÇILIŞ ANİMASYONU ================= -->
   <div id="splash" aria-hidden="true">
     <div class="splash-text"><span id="splashText"></span><span class="splash-caret"></span></div>
@@ -2722,7 +2724,8 @@
       }
     }catch(e){}
 
-    setTimeout(next, 120);
+    // göz introsu (intro.js) bittikten sonra yazmaya başla
+    (window.fyIntroDone || Promise.resolve()).then(function(){ setTimeout(next, 120); });
   })();
 
   /* ---------------- Yağmur'un özel ekranı ----------------

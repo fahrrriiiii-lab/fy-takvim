@@ -2725,7 +2725,10 @@
     }catch(e){}
 
     // göz introsu (intro.js) bittikten sonra yazmaya başla
-    (window.fyIntroDone || Promise.resolve()).then(function(){ setTimeout(next, 120); });
+    (window.fyIntroDone || Promise.resolve()).then(function(shown){
+      if (shown) w = 1;   // "fy." introda gösterildi, doğrudan "foryou."
+      setTimeout(next, 120);
+    });
   })();
 
   /* ---------------- Yağmur'un özel ekranı ----------------

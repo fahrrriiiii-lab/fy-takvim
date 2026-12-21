@@ -1093,7 +1093,7 @@
       radial-gradient(120% 60% at 50% -8%, rgba(190,205,255,.07), transparent 58%),
       radial-gradient(90% 55% at 105% 108%, rgba(255,120,190,.05), transparent 60%),
       radial-gradient(80% 50% at -8% 100%, rgba(90,255,220,.04), transparent 62%),
-      linear-gradient(163deg, rgba(8,9,11,.985) 0%, rgba(5,6,8,.99) 46%, rgba(2,3,4,.995) 100%);
+      linear-gradient(163deg, rgba(6,7,9,.99) 0%, rgba(4,5,7,.99) 46%, rgba(1,2,3,.995) 100%);
     /* the silver frame: a light hairline plus a darker inner line, so the
        edge reads as metal and not as a plain 1px border */
     border:1px solid rgba(214,220,232,.5);
@@ -1604,6 +1604,14 @@
     background:linear-gradient(105deg, rgba(var(--accent-rgb),.0) calc(var(--gx,50%) - 18%), rgba(var(--accent-rgb),.09) var(--gx,50%), rgba(255,255,255,.05) calc(var(--gx,50%) + 4%), rgba(var(--accent-rgb),0) calc(var(--gx,50%) + 20%));
     opacity:0; transition:opacity .4s ease;
   }
+  /* the front of the card is a little dimmer than the back: its own sheen and
+     coloured gloss are pulled back, so the black reads deeper and the rim
+     light stays the only bright thing on it */
+  .pcard-front .pc-sheen{ background:
+      radial-gradient(240px 190px at var(--hx,30%) var(--hy,20%), rgba(255,255,255,.09), transparent 62%),
+      linear-gradient(118deg, transparent 34%, rgba(255,255,255,.05) 46%, transparent 56%);
+  }
+  .pcard-front .pc-gloss{ opacity:.6; }
   .pcard.is-center.is-lit .pc-gloss{ opacity:1; }
   .pcard.is-center.flipped .pcard-back .pc-gloss{ opacity:1; }
   .pcard.is-center:not(.is-lit) .pc-gloss{ opacity:0; }

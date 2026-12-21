@@ -3268,19 +3268,31 @@
       sheenEls: el.querySelectorAll(".pc-sheen, .pc-gloss")
     };
 
-    // the names on the front are the reaction targets: a tap picks an emoji
-    // for the other person, it never turns the card over
+    // the names on the front open that person's diary on the back of the
+    // card: Fahri -> Fahri's note, Yağmur -> Yağmur's note.  They never open
+    // the emoji tray and never start a swipe.
     c.btnFahri.addEventListener("click", function(e){
       e.stopPropagation();
       if (c.date !== selectedDateStr) return;
-      openReactBar(c, "fahri");
+      openBack(c, "fahri");
     });
     c.btnYagmur.addEventListener("click", function(e){
       e.stopPropagation();
       if (c.date !== selectedDateStr) return;
-      openReactBar(c, "yagmur");
+      openBack(c, "yagmur");
     });
     c.btnBack.addEventListener("click", function(e){ e.stopPropagation(); closeBack(c); });
+    // the emoji chip under a name opens the tray for that side: this is how a
+    // reaction is given now that the names themselves open the diary
+    ["fahri", "yagmur"].forEach(function(giver){
+      var chip = giver === "fahri" ? c.reactF : c.reactY;
+      if (!chip) return;
+      chip.addEventListener("click", function(e){
+        e.stopPropagation();
+        if (c.date !== selectedDateStr) return;
+        openReactBar(c, giver);
+      });
+    });
     // the back only closes with its own button: a stray tap on the diary
     // text must not send the card away
     // tapping the front of a side card brings that day to the centre
@@ -3344,6 +3356,11 @@
 
     var notes = cardNotes[dateStr];
     if (!notes){
+      if (notesChecked[dateStr]){
+        // already read from the database and there is nothing there
+        paintScore(c, {});
+        return;
+      }
       c.score.innerHTML = '<span class="pc-none">·</span>';
       c.sub.textContent = "Yükleniyor";
       loadNotes(dateStr);
@@ -3352,8 +3369,13 @@
     paintScore(c, notes);
   }
 
+  // days whose record was already read from the database, empty or not: a day
+  // with no diary must not be fetched again on every paint (that is what left
+  // the card on "Yükleniyor")
+  var notesChecked = {};
   function loadNotes(dateStr){
-    if (cardNotes[dateStr]) return;
+    if (cardNotes[dateStr] || notesChecked[dateStr]) return;
+    notesChecked[dateStr] = true;
     getEntry(dateStr).then(function(snap){
       if (cardNotes[dateStr]) return;
       var data = (snap && snap.exists && snap.data()) || {};
@@ -3365,7 +3387,7 @@
       // a diary that was already open when the record arrived has to be
       // repainted, or it keeps showing the empty state it was flipped with
       if (c && c.el.classList.contains("flipped") && cardWho) paintBack(c, cardWho);
-    });
+    }).catch(function(){ notesChecked[dateStr] = false; });
   }
 
   function paintScore(c, notes){
@@ -3431,8 +3453,8 @@
   }
   function openBack(c, who){
     if (c.date !== selectedDateStr) return;
-    // an open emoji tray, or a press that is still counting down, belongs to
-    // the front of the card: the card must not turn under it
+    // an open emoji tray belongs to the front of the card: the card must not
+    // turn under it (choosing an emoji first, or a tap elsewhere, closes it)
     if (reactBarEl && !reactBarEl.hidden) return;
     if (!cardNotes[c.date]){
       loadNotes(c.date);
@@ -4976,7 +4998,7 @@
       if (e.target.closest(".pc-back-body, .pc-back-text, .pc-back-head")) return;
       if (card.classList.contains("flipped")) return;
       var canHere = false;
-      try{ canHere = !!canReactOn(CARDS[card.dataset.date]); }catch(err){ canHere = false; }
+      try{ canHere = !!currentRole(); }catch(err){ canHere = false; }
       if (!canHere) return;
       cancel();
       pid = e.pointerId; sx = e.clientX; sy = e.clientY; cardEl = card;

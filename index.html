@@ -2102,6 +2102,212 @@
 </style>
 </head>
 <body>
+<div id="fy-intro" style="position:fixed;inset:0;width:100vw;height:100dvh;background:#050505;z-index:9999;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;transition:opacity 0.6s ease;">
+  <canvas id="fy-eye-cv" style="display:block;width:100%;height:100%;"></canvas>
+</div>
+
+<script>
+(function () {
+  const wrap = document.getElementById("fy-intro");
+  if (!wrap) return;
+
+  // Sadece mobilde çalışsın (masaüstünde introyu hemen kaldır)
+  if (window.innerWidth > 768) {
+    wrap.remove();
+    return;
+  }
+
+  const cv = document.getElementById("fy-eye-cv");
+  const ctx = cv.getContext("2d");
+
+  const RAMP = " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+  const NR = RAMP.length - 1;
+
+  let W, H, SCALE, CW, CH, COLS, ROWS;
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    cv.width = W;
+    cv.height = H;
+    // Dikey telefon ekranında gözün taşmadan tam ortalanması için ölçek
+    SCALE = Math.min(W * 1.15, H);
+    const fontSize = Math.max(7, Math.min(9, Math.floor(W / 48)));
+    ctx.font = `bold ${fontSize}px "Cascadia Mono", Consolas, "Courier New", monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    CW = ctx.measureText("M").width || fontSize * 0.6;
+    CH = fontSize * 1.15;
+    COLS = Math.ceil(W / CW);
+    ROWS = Math.ceil(H / CH);
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  const NS = 220;
+  const stars = Array.from({ length: NS }, () => ({
+    x: (Math.random() * 2 - 1) * 1.3,
+    y: (Math.random() * 2 - 1) * 1.3,
+    d: 0.1 + Math.random() * 0.9,
+    b: 0.25 + Math.random() * 0.75
+  }));
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function ease(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+  function ss(a, b, x) { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+
+  // 5 saniyelik sıkıştırılmış zaman çizelgesi
+  function blinkCurve(t) {
+    const d = t - 1.25;
+    if (d < 0 || d > 0.24) return 0;
+    if (d < 0.06) return ease(d / 0.06);
+    if (d < 0.09) return 1;
+    return 1 - ease((d - 0.09) / 0.15);
+  }
+
+  function lidOpen(t) {
+    const k = ease((t - 0.15) / 0.75);
+    return Math.min(1, k * (1 + 0.03 * Math.sin(Math.PI * k))) * (1 - 0.98 * blinkCurve(t));
+  }
+
+  function getTypedText(t) {
+    const start = 2.55;
+    if (t < start) return "";
+    const dt = t - start;
+    const cursor = Math.floor(t * 4.0) % 2 === 0 ? "_" : " ";
+
+    if (dt < 0.20) return "F" + cursor;
+    if (dt < 0.65) return "FY" + cursor;
+    if (dt < 0.80) return "F" + cursor;
+    if (dt < 0.95) return cursor;
+    const word = "FOR YOU";
+    const typed = Math.min(word.length, Math.floor((dt - 0.95) / 0.10));
+    if (typed < word.length) return word.slice(0, typed) + cursor;
+    return word + (dt < 2.35 ? cursor : "");
+  }
+
+  const t0 = performance.now();
+  let lastT = 0;
+  let done = false;
+
+  function finish() {
+    if (done) return;
+    done = true;
+    wrap.style.opacity = "0";
+    setTimeout(() => wrap.remove(), 600);
+  }
+
+  function frame(now) {
+    if (done) return;
+    const t = (now - t0) / 1000;
+    const dt = Math.min(0.08, Math.max(0, t - lastT));
+    lastT = t;
+
+    if (t > 5.0) {
+      finish();
+      return;
+    }
+
+    const prog = ease((t - 1.55) / 1.65);
+    const z = Math.exp(Math.log(14) * prog) * (1 + 0.04 * ease(t / 1.55));
+    const ou = lidOpen(t);
+    const WO = 0.78, HU = 0.30, HL = 0.20, RI = 0.27;
+    const Rp = 0.098 * (0.8 + 0.2 * ease((t - 0.4) / 1.1)) * (1 + 0.3 * prog);
+    const starAmt = ease((t - 1.8) / 0.9);
+
+    const vf = 0.08 + 0.50 * prog;
+    for (const s of stars) {
+      s.d -= vf * dt;
+      if (s.d < 0.06) {
+        s.d += 0.94;
+        s.x = (Math.random() * 2 - 1) * 1.3;
+        s.y = (Math.random() * 2 - 1) * 1.3;
+      }
+    }
+
+    ctx.fillStyle = "#050505";
+    ctx.fillRect(0, 0, W, H);
+
+    const fullSpace = Rp * z * 0.72 > 1.02;
+    if (!fullSpace) {
+      for (let r = 0; r < ROWS; r++) {
+        const y = ((r + 0.5) * CH - H / 2) / SCALE;
+        for (let c = 0; c < COLS; c++) {
+          const x = ((c + 0.5) * CW - W / 2) / SCALE;
+          const u = x / z;
+          const v = y / z;
+
+          const s = u / WO;
+          const sa = clamp(s, -1.3, 1.3);
+          const wu = sa < -0.12 ? 0.88 : 1.12;
+          const cu = Math.pow(Math.max(0, 1 - Math.pow((sa + 0.12) / wu, 2)), 0.8);
+          const cl = Math.pow(Math.max(0, 1 - Math.pow(sa - 0.08, 2)), 0.9);
+          const vt = v + 0.055 * s;
+          const vc = 0.03 * cl;
+          const vl = vc + (HL * cl - vc) * (0.35 + 0.65 * ou);
+          const vu = vl + (-HU * cu - vl) * ou;
+
+          let lum = 0;
+          if (vt >= vu && vt <= vl) {
+            const rad = Math.hypot(u, v);
+            if (rad < Rp) {
+              lum = 0.02;
+            } else if (rad < RI) {
+              const ang = Math.atan2(v, u);
+              const rn = (rad - Rp) / (RI - Rp);
+              const fib = 0.5 + 0.5 * Math.sin(ang * 28 + Math.sin(ang * 7) * 1.4);
+              lum = (0.28 + 0.52 * fib) * (1 - 0.75 * ss(0.65, 1.0, rn));
+            } else {
+              lum = 0.72 * (0.55 + 0.45 * ss(0, 0.18, vt - vu)) * (1 - 0.28 * ss(0.45, 0.95, Math.abs(s)));
+            }
+            if (Math.hypot(u - 0.075, v + 0.04) < 0.032 * (1 - 0.5 * prog)) lum = 1.0;
+          } else {
+            const du = Math.max(vu - vt, 0);
+            const dl = Math.max(vt - vl, 0);
+            const line = Math.exp(-Math.pow(du / 0.015, 2)) * (vt < vu ? 0.5 : 0);
+            const eb = Math.exp(-Math.pow((vt + 0.42 + 0.1 * s * s) / 0.045, 2)) * clamp(1 - Math.abs(s), 0, 1);
+            lum = Math.max(0.06, 0.16 * (1 - ss(0, 0.28, Math.min(du, dl))) + line * 0.18 + eb * 0.45);
+          }
+
+          const g = Math.floor(clamp(lum, 0, 1) * 235);
+          if (g > 18) {
+            const idx = Math.floor(clamp(lum, 0, 1) * NR);
+            ctx.fillStyle = `rgb(${g},${g},${g})`;
+            ctx.fillText(RAMP[idx], (c + 0.5) * CW, (r + 0.5) * CH);
+          }
+        }
+      }
+    }
+
+    if (starAmt > 0.01) {
+      for (const s of stars) {
+        const px = W / 2 + (s.x / s.d) * SCALE * 0.45;
+        const py = H / 2 + (s.y / s.d) * SCALE * 0.45;
+        if (px < 0 || px > W || py < 0 || py > H) continue;
+        const b = clamp(s.b * starAmt * (1.1 - s.d * 0.7), 0, 1);
+        const g = Math.floor(b * 255);
+        ctx.fillStyle = `rgb(${g},${g},${g})`;
+        ctx.fillText(b > 0.65 ? "*" : b > 0.35 ? "+" : ".", px, py);
+      }
+    }
+
+    const text = getTypedText(t);
+    if (text) {
+      ctx.save();
+      const size = Math.max(28, Math.min(44, Math.floor(W * 0.10)));
+      ctx.font = `700 ${size}px "Cascadia Mono", Consolas, monospace`;
+      ctx.fillStyle = "#ffffff";
+      ctx.shadowColor = "rgba(255,255,255,0.65)";
+      ctx.shadowBlur = 18;
+      ctx.fillText(text, W / 2, H / 2);
+      ctx.restore();
+    }
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+
 
 <!-- Firebase (shared storage for both people's notes/ratings + push reminders) -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>

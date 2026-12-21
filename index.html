@@ -91,24 +91,6 @@
   }
   .btn[disabled]{opacity:.45;cursor:not-allowed}
 
-  /* ---------- açılış animasyonu: fy. -> foryou. ---------- */
-  #splash{
-    position:fixed;inset:0;z-index:9000;display:grid;place-items:center;
-    background:var(--bg);transition:opacity .45s ease;
-  }
-  #splash.gone{opacity:0;pointer-events:none}
-  .splash-text{
-    font-family:'Fraunces',Georgia,serif;
-    font-size:clamp(2.6rem,13vw,4.2rem);
-    font-weight:600;letter-spacing:-.02em;line-height:1;color:var(--fg);
-    display:flex;align-items:center;
-  }
-  .splash-caret{
-    display:inline-block;width:3px;height:.92em;margin-left:.05em;
-    background:var(--accent);animation:splashBlink .9s steps(1) infinite;
-  }
-  @keyframes splashBlink{ 0%,49%{opacity:1} 50%,100%{opacity:0} }
-
   /* ---------- scene: intro (same quiet page as the password screen) ---------- */
   #intro{
     position:fixed;
@@ -2395,11 +2377,6 @@
 
 <div class="stage">
 
-  <!-- ================= AÇILIŞ ANİMASYONU ================= -->
-  <div id="splash" aria-hidden="true">
-    <div class="splash-text"><span id="splashText"></span><span class="splash-caret"></span></div>
-  </div>
-
   <!-- ================= YAĞMUR'A ÖZEL EKRAN ================= -->
   <!-- shown only to the yagmur role, right after the password and before the
        intro; the page is the user's own file, untouched, in a full-bleed frame -->
@@ -2876,57 +2853,31 @@
     }
   }
 
-  /* ---------------- açılış animasyonu: fy. -> silinir -> foryou. ---------------- */
-  (function playSplash(){
-    var box = document.getElementById("splash");
-    var txt = document.getElementById("splashText");
+  /* ---------------- açılış animasyonu: ASCII göz introsu ----------------
+     Eski "fy. -> foryou." yazı animasyonunun yerini alır.  Intro mobilde
+     (<=768px) en üst katmanda çalışır ve 5 saniyede kendini kaldırır;
+     masaüstünde hiç görünmez.  Şifre ekranı animasyon boyunca arkada
+     gizli bekler, intro bitince görünür. */
+  (function splashHandoff(){
+    var wrap = document.getElementById("fy-intro");
     var gateEl = document.getElementById("passwordScreen");
-    if (!box || !txt){ return; }
-
-    // Animasyon boyunca şifre ekranı görünmesin (arkada hazır bekliyor)
-    if (gateEl) gateEl.style.visibility = "hidden";
-
-    var WORDS = ["fy.", "foryou."];
-    var TYPE_MS = 90, ERASE_MS = 60, HOLD_MS = 420, GAP_MS = 180;
-    var w = 0;
-
-    function finish(){
-      box.className = "gone";
-      if (gateEl) gateEl.style.visibility = "";
-      setTimeout(function(){ if (box.parentNode) box.parentNode.removeChild(box); }, 460);
+    if (!wrap || !gateEl){ return; }
+    gateEl.style.visibility = "hidden";
+    var shown = false;
+    function reveal(){
+      if (shown) return;
+      shown = true;
+      gateEl.style.visibility = "";
     }
-
-    function typeWord(word, cb){
-      var i = 0;
-      (function step(){
-        txt.textContent = word.slice(0, i);
-        if (i >= word.length){ setTimeout(cb, HOLD_MS); return; }
-        i++; setTimeout(step, TYPE_MS);
-      })();
-    }
-    function eraseWord(word, cb){
-      var i = word.length;
-      (function step(){
-        txt.textContent = word.slice(0, i);
-        if (i <= 0){ setTimeout(cb, GAP_MS); return; }
-        i--; setTimeout(step, ERASE_MS);
-      })();
-    }
-    function next(){
-      if (w >= WORDS.length){ finish(); return; }
-      var word = WORDS[w++];
-      typeWord(word, function(){ eraseWord(word, function(){ next(); }); });
-    }
-
-    // hareket azaltma tercihi: animasyonsuz geç
+    // intro DOM'dan silindiğinde şifre ekranını geri getir
     try{
-      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches){
-        finish();
-        return;
-      }
+      var mo = new MutationObserver(function(){
+        if (!document.getElementById("fy-intro")){ reveal(); mo.disconnect(); }
+      });
+      mo.observe(document.body, { childList: true });
     }catch(e){}
-
-    setTimeout(next, 120);
+    // emniyet: her durumda 6.5 sn sonra şifre ekranı görünür olsun
+    setTimeout(reveal, 6500);
   })();
 
   /* ---------------- Yağmur'un özel ekranı ----------------

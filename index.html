@@ -2275,11 +2275,11 @@
     const text = getTypedText(t);
     if (text) {
       ctx.save();
-      const size = Math.max(28, Math.min(44, Math.floor(W * 0.10)));
-      ctx.font = `700 ${size}px "Cascadia Mono", Consolas, monospace`;
-      ctx.fillStyle = "#ffffff";
-      ctx.shadowColor = "rgba(255,255,255,0.65)";
-      ctx.shadowBlur = 18;
+      const size = Math.max(30, Math.min(46, Math.floor(W * 0.11)));
+      ctx.font = `600 ${size}px "Fraunces", Georgia, serif`;
+      ctx.fillStyle = "#e8e8e8";
+      ctx.shadowColor = "rgba(0,0,0,0)";
+      ctx.shadowBlur = 0;
       ctx.fillText(text, W / 2, H / 2);
       ctx.restore();
     }

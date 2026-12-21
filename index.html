@@ -2491,6 +2491,9 @@
   function entryRef(dateStr){
     return db ? db.collection("entries").doc(dateStr) : null;
   }
+  function reactRef(dateStr, giver){
+    return db ? db.collection("reactions").doc(dateStr + "__" + giver) : null;
+  }
 
   async function writeEntry(dateStr, payload){
     // set(..., {merge:true}) deep-merges nested maps, so writing notes.fahri
@@ -3087,6 +3090,7 @@
   var cardDates = [];              // every day from START to TODAY
   var cardCountdownTimer = null;
   var cardReacts = {};             // dateStr -> { fahri: "❤️", yagmur: "😂" }  (who reacted, on the other's note)
+  var reactDocs = {};              // dateStr -> { giver: record } as read from the reactions collection
   var lastReactData = {};          // dateStr -> the raw reactions record last read
   /* Reactions live on the note they were given to: the database keeps them as
      entries/{date}.reactions.<noteOwner>.<giver> = "emoji".  Older records
@@ -3335,6 +3339,7 @@
     if (!db || !dateStr || dayWatch[dateStr]) return;
     var ref = entryRef(dateStr);
     if (!ref) return;
+    watchReactDocs(dateStr);
     try{
       dayWatch[dateStr] = ref.onSnapshot({ includeMetadataChanges: true }, function(snap){
         if (!snap) return;
@@ -3359,6 +3364,57 @@
     }catch(e){ delete dayWatch[dateStr]; }
   }
 
+  // One document per person per day in the `reactions` collection is the
+  // record that counts: it is what the two phones read, live.
+  var reactWatch = {};
+  function watchReactDocs(dateStr){
+    if (!db || !dateStr || reactWatch[dateStr]) return;
+    var offs = [];
+    reactWatch[dateStr] = offs;
+    ["fahri", "yagmur"].forEach(function(giver){
+      var ref = reactRef(dateStr, giver);
+      if (!ref) return;
+      try{
+        offs.push(ref.onSnapshot(function(snap){
+          if (!snap) return;
+          var d = snap.exists && snap.data ? snap.data() : null;
+          var docs = reactDocs[dateStr] || {};
+          if (d && d.emoji){ docs[giver] = d; }
+          else { delete docs[giver]; }
+          reactDocs[dateStr] = docs;
+          applyReactDocs(dateStr);
+        }, function(){
+          try{ if (reactWatch[dateStr]) reactWatch[dateStr].forEach(function(f){ try{ f(); }catch(e){} }); }catch(e){}
+          delete reactWatch[dateStr];
+          setTimeout(function(){ watchReactDocs(dateStr); }, 4000);
+        }));
+      }catch(e){}
+    });
+  }
+
+  // the reactions collection wins when it has a record; a day with none falls
+  // back to the copy in the entry, so nothing given earlier is lost
+  var reactDocsSeen = {};          // dateStr -> the collection answered for it
+  function applyReactDocs(dateStr){
+    var docs = reactDocs[dateStr] || {};
+    var next = {};
+    var fallback = cardReacts[dateStr] || {};
+    var fromEntry = lastReactData[dateStr] && lastReactData[dateStr].reactions;
+    ["fahri", "yagmur"].forEach(function(giver){
+      if (docs[giver] && docs[giver].emoji) next[giver] = docs[giver].emoji;
+      // nothing in the collection for this person: only a record written
+      // before the collection existed (in the entry) is still shown
+      else if (!reactDocsSeen[dateStr] && fromEntry && fallback[giver]) next[giver] = fallback[giver];
+    });
+    reactDocsSeen[dateStr] = true;
+    cardReacts[dateStr] = next;
+    var c = CARDS[dateStr];
+    if (c){
+      paintReacts(c);
+      if (c.el.classList.contains("flipped") && cardWho) paintBack(c, cardWho);
+    }
+  }
+
   // the connection itself: when it comes back, re-read the days on screen so
   // anything missed while offline is picked up
   (function watchConnection(){
@@ -3367,6 +3423,11 @@
       db.collection("entries").limit(1).onSnapshot(function(){}, function(){});
     }catch(e){}
     function reattach(){
+      Object.keys(reactWatch).forEach(function(ds){
+        try{ (reactWatch[ds] || []).forEach(function(f){ try{ f(); }catch(e){} }); }catch(e){}
+        delete reactWatch[ds];
+        watchReactDocs(ds);
+      });
       Object.keys(dayWatch).forEach(function(ds){
         try{ dayWatch[ds](); }catch(e){}
         delete dayWatch[ds];
@@ -5075,29 +5136,31 @@
         date: dateStr,
         at: new Date().toISOString()
       };
-      // the whole reactions map is rebuilt from what is there now: the new
-      // record goes under the note it was given to, and the flat record the
-      // first version wrote is kept in step.  Replacing the map (not merging
-      // into a dotted path) is what makes the write always land, even when the
-      // field it replaces held a plain string before.
-      var rx = {};
-      var old = (lastReactData[dateStr] && lastReactData[dateStr].reactions) || {};
-      Object.keys(old).forEach(function(k){ rx[k] = old[k]; });
-      rx[target] = (rx[target] && typeof rx[target] === "object") ? rx[target] : {};
-      rx[target][who] = rec;
-      rx[who] = { emoji: emoji, giver: who, for: target, date: dateStr, at: rec.at };
-      var payload = { reactions: rx };
+      // The record goes to its own document in the `reactions` collection:
+      // one document per person per day, written with set() (a full replace,
+      // never a merge), so no older shape in entries can make the write fail.
+      var rref = reactRef(dateStr, who);
+      if (!rref) return resolve({ ok: false, reason: "db" });
 
       // the emoji only shows as given once the database confirmed it: a write
       // that failed must never look like a stored reaction, or it is gone on
       // the next reload and the other phone never sees it
-      writeEntry(dateStr, payload).then(function(){
+      withTimeout(rref.set(rec), 8000).then(function(){
+        // the older shape is mirrored into the day's entry too, but only as a
+        // best-effort copy: its failure must not undo a reaction that is
+        // already safely stored in `reactions`
+        try{
+          writeEntry(dateStr, { reactions: buildReactionsMirror(dateStr, target, who, rec) }).catch(function(){});
+        }catch(e){}
+
         var prev = cardReacts[dateStr] || {};
         var next = {};
         Object.keys(prev).forEach(function(k){ next[k] = prev[k]; });
         next[who] = emoji;
         cardReacts[dateStr] = next;
-        lastReactData[dateStr] = { reactions: rx };
+        var docs = reactDocs[dateStr] || {};
+        docs[who] = rec;
+        reactDocs[dateStr] = docs;
         var c = CARDS[dateStr];
         if (c) paintReacts(c);
         resolve({ ok: true, record: rec });
@@ -5106,6 +5169,18 @@
         resolve({ ok: false, reason: "write", error: err });
       });
     });
+  }
+
+  // the older shape of the record (entries/{date}.reactions), rebuilt for the
+  // mirror write: it keeps whatever was read before and adds this reaction
+  function buildReactionsMirror(dateStr, target, who, rec){
+    var rx = {};
+    var old = (lastReactData[dateStr] && lastReactData[dateStr].reactions) || {};
+    Object.keys(old).forEach(function(k){ rx[k] = old[k]; });
+    rx[target] = (rx[target] && typeof rx[target] === "object") ? rx[target] : {};
+    rx[target][who] = rec;
+    rx[who] = { emoji: rec.emoji, giver: who, for: target, date: dateStr, at: rec.at };
+    return rx;
   }
 
   /* ---------- long press: hold a card to react ---------- */

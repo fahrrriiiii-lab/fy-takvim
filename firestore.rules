@@ -9,6 +9,10 @@ service cloud.firestore {
     match /entries/{date} { allow read, write: if true; }
     match /tokens/{role}   { allow read, write: if true; }
 
+    // --- emoji tepkileri: gün + kişi başına bir belge ---
+    // reactions/{tarih}__{fahri|yagmur} = { emoji, giver, for, date, at }
+    match /reactions/{doc} { allow read, write: if true; }
+
     // --- oyun ---
     // game/session: günlük ortak süre + kimin oyunda olduğu
     // game/players: iki oyuncunun konumu ve elindeki tabak

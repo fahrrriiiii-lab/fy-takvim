@@ -4943,7 +4943,9 @@
     ensureReactBar();
     reactBarDate = c.date;
     reactBarWho = me;
-    reactBarNote = otherRole(me);          // whose note the emoji is for
+    // whose note the emoji is for: the diary that is open on the back, and
+    // never the person giving it
+    reactBarNote = (who && who !== me) ? who : otherRole(me);
 
     var cur = (cardReacts[c.date] || {})[me] || "";
     reactBarEl.querySelectorAll(".react-opt").forEach(function(b){
@@ -5049,6 +5051,8 @@
       if (currentRole() && currentRole() !== who) return resolve({ ok: false, reason: "role" });
       var target = note || cardWho || null;          // whose note gets the emoji
       if (!target) return resolve({ ok: false, reason: "note" });
+      // a reaction is always for the OTHER person's note, never one's own
+      if (target === who) return resolve({ ok: false, reason: "self" });
       if (!db) return resolve({ ok: false, reason: "db" });
 
       // one record per person per note: who gave it, to whose note, on which

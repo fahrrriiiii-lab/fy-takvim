@@ -3282,17 +3282,8 @@
       openBack(c, "yagmur");
     });
     c.btnBack.addEventListener("click", function(e){ e.stopPropagation(); closeBack(c); });
-    // the emoji chip under a name opens the tray for that side: this is how a
-    // reaction is given now that the names themselves open the diary
-    ["fahri", "yagmur"].forEach(function(giver){
-      var chip = giver === "fahri" ? c.reactF : c.reactY;
-      if (!chip) return;
-      chip.addEventListener("click", function(e){
-        e.stopPropagation();
-        if (c.date !== selectedDateStr) return;
-        openReactBar(c, giver);
-      });
-    });
+    // the emoji chips on the front only show who gave what: a reaction is
+    // given on the BACK of the card (hold the diary), never from here
     // the back only closes with its own button: a stray tap on the diary
     // text must not send the card away
     // tapping the front of a side card brings that day to the centre
@@ -4875,8 +4866,22 @@
     reactBarEl.classList.remove("closing");
     var bw = reactBarEl.offsetWidth || w;
     var bh = reactBarEl.offsetHeight || 56;
-    var slot = me === "fahri" ? c.reactY : c.reactF;   // the other person's side
-    var anchor = slot && slot.getBoundingClientRect ? slot.getBoundingClientRect() : null;
+    // where the tray sits: over the diary that is open (the back face) — its
+    // reaction row when there is one, otherwise the middle of the back
+    var anchor = null;
+    if (c.el.classList.contains("flipped")){
+      var row = c.reactRow && !c.reactRow.hidden ? c.reactRow.getBoundingClientRect() : null;
+      if (row && row.height){
+        anchor = { top: row.top, bottom: row.bottom, height: row.height, left: row.left, width: row.width };
+      } else {
+        var back = c.el.querySelector(".pcard-back");
+        var br = back && back.getBoundingClientRect ? back.getBoundingClientRect() : null;
+        if (br && br.height) anchor = { top: br.top + br.height * .5, bottom: br.top + br.height * .5, height: 0, left: br.left, width: br.width };
+      }
+    } else {
+      var slot = me === "fahri" ? c.reactY : c.reactF;   // the other person's side
+      anchor = slot && slot.getBoundingClientRect ? slot.getBoundingClientRect() : null;
+    }
     var top;
     if (anchor && anchor.height){
       top = anchor.top - bh - 10;                      // just above that name
@@ -4973,10 +4978,10 @@
         fired = true;
         calStageEl.classList.remove("holding");
         if (cardEl) cardEl.classList.remove("press");
-        // the tray opens for the other person's name on the FRONT of the card:
-        // the hold never turns the card, it only picks an emoji for them
+        // the tray opens for the note that is open on the back: holding it
+        // never turns the card, it only picks an emoji for that note
         var ok = false;
-        try{ ok = !!openReactBar(c); }catch(err){ ok = false; }
+        try{ ok = !!openReactBar(c, cardWho); }catch(err){ ok = false; }
         if (!ok) fired = false;
       }, HOLD_MS);
     }
@@ -4993,10 +4998,11 @@
       // the emoji chips on the front say who gave it: a tap on one shows that,
       // a hold there is not a reaction
       if (e.target.closest(".pc-react")) return;
-      // the diary on the back is for reading: holding it must never start a
-      // reaction (nor turn the card)
-      if (e.target.closest(".pc-back-body, .pc-back-text, .pc-back-head")) return;
-      if (card.classList.contains("flipped")) return;
+      // the reaction belongs to the diary on the BACK of the card: only a
+      // flipped card can be held for an emoji, and never over its buttons
+      if (!card.classList.contains("flipped")) return;
+      // the back's own buttons (‹ Geri) keep their tap behaviour
+      if (e.target.closest(".pc-back-btn, .pc-back-react")) return;
       var canHere = false;
       try{ canHere = !!currentRole(); }catch(err){ canHere = false; }
       if (!canHere) return;

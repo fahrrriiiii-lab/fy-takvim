@@ -1076,6 +1076,8 @@
   .pcard-inner .pcard-face{ transition:box-shadow .3s ease, border-color .3s ease; }
   .pcard.flipped .pcard-face{ box-shadow:0 30px 60px -30px rgba(0,0,0,1); }
   .pcard.flipped .pcard-back{ border-color:rgba(255,255,255,.24); }
+  /* ---- premium black-glass card: a metal frame, a glassy surface and a
+     holographic rim that catches the light ---- */
   .pcard-face{
     position:absolute;
     inset:0;
@@ -1085,11 +1087,27 @@
     backface-visibility:hidden;
     display:flex;
     flex-direction:column;
-    background:linear-gradient(160deg,#191a1e 0%,#101114 55%,#0c0d0f 100%);
-    border:1px solid rgba(255,255,255,.18);
-    box-shadow:0 22px 44px -26px rgba(0,0,0,.95);
+    /* the surface: near-black, slightly translucent, a faint cool glow at the
+       top and a warm one at the bottom so it reads as a slab of dark glass */
+    background:
+      radial-gradient(120% 60% at 50% -8%, rgba(190,205,255,.13), transparent 58%),
+      radial-gradient(90% 55% at 105% 108%, rgba(255,120,190,.10), transparent 60%),
+      radial-gradient(80% 50% at -8% 100%, rgba(90,255,220,.08), transparent 62%),
+      linear-gradient(163deg, rgba(22,23,28,.94) 0%, rgba(10,11,14,.96) 46%, rgba(4,5,7,.98) 100%);
+    /* the silver frame: a light hairline plus a darker inner line, so the
+       edge reads as metal and not as a plain 1px border */
+    border:1px solid rgba(214,220,232,.42);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.34),
+      inset 0 0 0 1px rgba(0,0,0,.55),
+      inset 0 0 22px rgba(160,180,255,.07),
+      0 30px 56px -28px rgba(0,0,0,.98),
+      0 0 0 1px rgba(255,255,255,.05),
+      0 0 26px -10px rgba(150,170,255,.22);
     color:var(--pc-ink);
     font-family:'Inter','Space Grotesk',system-ui,sans-serif;
+    -webkit-backdrop-filter:blur(6px) saturate(1.15);
+    backdrop-filter:blur(6px) saturate(1.15);
   }
   .pcard-front{ transform:translateZ(0); }
   .pcard-back{ -webkit-transform:rotateY(180deg); transform:rotateY(180deg); }
@@ -1117,7 +1135,23 @@
     gap:.35rem;
     padding:2.2rem 1.1rem .6rem;
     text-align:center;
+    position:relative;
   }
+  /* the engraving: fine white line art that sits behind the number */
+  .pc-art{
+    position:absolute; left:50%; top:50%; z-index:0; pointer-events:none;
+    width:clamp(120px, 62%, 210px); max-width:none; height:auto;
+    transform:translate(-50%,-52%);
+    opacity:.30; mix-blend-mode:screen;
+    filter:drop-shadow(0 0 6px rgba(180,210,255,.35));
+  }
+  .pc-art path, .pc-art circle, .pc-art line, .pc-art ellipse{
+    fill:none; stroke:#fff; stroke-width:.7; vector-effect:non-scaling-stroke;
+  }
+  .pc-art .thin{ stroke-width:.4; opacity:.7; }
+  .pc-art .dot{ fill:#fff; stroke:none; }
+  /* the number itself: a bright silver gradient that reads as foil */
+  .pc-center > *{ position:relative; z-index:1; }
   .pc-score{
     display:flex;
     align-items:baseline;
@@ -1594,6 +1628,66 @@
   /* a flipped card always shows its back face, the sheen follows the pointer there */
   .pcard.is-center.flipped .pcard-back .pc-sheen{ opacity:0; }
   .pcard.is-center.flipped.is-lit .pcard-back .pc-sheen{ opacity:1; }
+  /* ---- the holographic light of the card: a rainbow rim, a sweeping beam,
+     a drifting reflection and a fine grain, all under the content ---- */
+  .pc-holo{
+    position:absolute; inset:0; z-index:1; pointer-events:none; border-radius:inherit;
+    background:
+      conic-gradient(from var(--holo-a,0deg) at 50% 50%,
+        rgba(255,255,255,0) 0deg, rgba(255,90,160,.55) 24deg, rgba(255,190,90,.55) 48deg,
+        rgba(120,255,200,.55) 72deg, rgba(120,190,255,.6) 96deg, rgba(190,140,255,.55) 120deg,
+        rgba(255,255,255,0) 150deg, rgba(255,255,255,0) 210deg, rgba(120,190,255,.5) 236deg,
+        rgba(190,140,255,.5) 260deg, rgba(255,120,200,.5) 284deg, rgba(255,255,255,0) 310deg);
+    /* only the rim is lit: the middle of the card stays black glass */
+    -webkit-mask:radial-gradient(120% 120% at 50% 50%, transparent 58%, #000 72%, #000 100%);
+    mask:radial-gradient(120% 120% at 50% 50%, transparent 58%, #000 72%, #000 100%);
+    opacity:.42; mix-blend-mode:screen;
+    filter:blur(.4px) saturate(1.2);
+  }
+  /* the angle of the holographic light: the pointer sets it, a slow drift
+     keeps the card alive when nobody touches it */
+  .pcard{ --holo-a:0deg; }
+  @keyframes holoDrift{ from{ --holo-a:0deg; } to{ --holo-a:360deg; } }
+  .pcard.is-center .pc-holo{ animation:holoDrift 9s linear infinite; }
+  @media (prefers-reduced-motion: reduce){
+    .pc-holo,.pc-beam,.pc-prism{ animation:none; }
+  }
+  /* the sweeping light beam that crosses the glass */
+  .pc-beam{
+    position:absolute; inset:-40% -60%; z-index:1; pointer-events:none;
+    background:linear-gradient(112deg, transparent 34%, rgba(255,255,255,.16) 44%,
+      rgba(150,220,255,.20) 48%, rgba(255,170,230,.16) 52%, transparent 62%);
+    -webkit-mask:linear-gradient(#000, #000);
+    opacity:.55; mix-blend-mode:screen;
+    transform:translateX(-22%);
+    animation:pcBeam 7.5s linear infinite;
+  }
+  @keyframes pcBeam{
+    0%{ transform:translateX(-34%) rotate(.001deg); opacity:0; }
+    12%{ opacity:.5; }
+    55%{ opacity:.5; }
+    100%{ transform:translateX(34%) rotate(.001deg); opacity:0; }
+  }
+  /* a soft prismatic reflection that drifts across the surface */
+  .pc-prism{
+    position:absolute; inset:0; z-index:1; pointer-events:none; border-radius:inherit;
+    background:
+      radial-gradient(42% 26% at 18% 16%, rgba(255,255,255,.16), transparent 70%),
+      radial-gradient(38% 22% at 84% 12%, rgba(170,210,255,.16), transparent 72%),
+      radial-gradient(46% 26% at 76% 88%, rgba(255,160,215,.14), transparent 72%);
+    opacity:.5; mix-blend-mode:screen;
+    animation:pcPrism 11s ease-in-out infinite alternate;
+  }
+  @keyframes pcPrism{
+    0%{ transform:translate3d(-2%,-1%,0) scale(1.02); opacity:.42; }
+    100%{ transform:translate3d(2%,1.5%,0) scale(1.06); opacity:.6; }
+  }
+  /* a very fine grain so the glass is not a flat gradient */
+  .pc-grain{
+    position:absolute; inset:0; z-index:1; pointer-events:none; border-radius:inherit;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix type='saturate' values='0'/></filter><rect width='120' height='120' filter='url(%23n)' opacity='.5'/></svg>");
+    background-size:120px 120px; opacity:.06; mix-blend-mode:overlay;
+  }
   /* a thin specular rim along the top edge, catching the light */
   .pcard-face::before{
     content:""; position:absolute; left:10%; right:10%; top:0; height:1px; z-index:2; pointer-events:none;
@@ -1607,9 +1701,40 @@
     border-radius:0 0 16px 16px;
   }
   /* a frame line inside the face: the card's own border, inset */
+  /* the outer rim: a brushed-silver edge drawn on top of the face's own
+     border, brighter at the top-left and fading round the card */
+  .pcard-face > .pc-rim{
+    position:absolute; inset:0; z-index:3; pointer-events:none; border-radius:inherit;
+    padding:1px;
+    background:linear-gradient(140deg,
+      rgba(255,255,255,.75) 0%, rgba(196,204,220,.35) 18%, rgba(255,255,255,.06) 38%,
+      rgba(140,160,200,.30) 62%, rgba(255,255,255,.55) 82%, rgba(255,255,255,.08) 100%);
+    -webkit-mask:linear-gradient(#000,#000) content-box, linear-gradient(#000,#000);
+    -webkit-mask-composite:xor; mask:linear-gradient(#000,#000) content-box, linear-gradient(#000,#000);
+    mask-composite:exclude;
+    opacity:.9;
+  }
+  /* the engraved inner frame: a hairline of silver light with a rainbow
+     glint, the way a foil-stamped card is printed */
   .pc-frame{
-    position:absolute; inset:6px; border-radius:11px; z-index:1; pointer-events:none;
-    border:1px solid rgba(255,255,255,.06);
+    position:absolute; inset:7px; border-radius:10px; z-index:2; pointer-events:none;
+    border:1px solid rgba(226,232,244,.20);
+    box-shadow:
+      inset 0 0 0 1px rgba(0,0,0,.45),
+      inset 0 1px 0 rgba(255,255,255,.14),
+      0 0 12px -4px rgba(150,190,255,.25);
+  }
+  /* the foil glint that runs around the inner frame */
+  .pc-frame::after{
+    content:""; position:absolute; inset:-1px; border-radius:inherit; pointer-events:none;
+    background:conic-gradient(from var(--holo-a,0deg),
+      rgba(255,255,255,0) 0deg, rgba(255,120,200,.85) 30deg, rgba(255,225,140,.85) 62deg,
+      rgba(130,255,220,.85) 94deg, rgba(140,190,255,.9) 126deg, rgba(200,150,255,.85) 158deg,
+      rgba(255,255,255,0) 190deg, rgba(255,255,255,0) 360deg);
+    -webkit-mask:linear-gradient(#000,#000) content-box, linear-gradient(#000,#000);
+    -webkit-mask-composite:xor; mask:linear-gradient(#000,#000) content-box, linear-gradient(#000,#000);
+    mask-composite:exclude;
+    padding:1px; opacity:.55; mix-blend-mode:screen;
   }
 
   /* front face pieces */
@@ -1621,8 +1746,9 @@
     text-shadow:0 10px 24px rgba(0,0,0,.6);
   }
   .pc-score b{
-    background:linear-gradient(180deg, #ffffff 10%, rgba(255,255,255,.72) 100%);
+    background:linear-gradient(180deg, #ffffff 4%, rgba(232,238,255,.92) 42%, rgba(255,255,255,.62) 100%);
     -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 1px 0 rgba(255,255,255,.18)) drop-shadow(0 6px 14px rgba(0,0,0,.55));
   }
   .pc-score .pc-den{ background:none; -webkit-background-clip:border-box; background-clip:border-box; color:var(--pc-dim); }
   .pc-score .pc-none{ background:none; -webkit-background-clip:border-box; background-clip:border-box; color:var(--pc-dim); }
@@ -1695,7 +1821,13 @@
   .pc-back-btn:active{ transform:scale(.96); }
 
   /* --- neighbours: they sit deeper in the scene, dimmer, slightly turned --- */
-  .pcard.is-side .pcard-front, .pcard.is-side .pcard-back{ filter:saturate(.85); }
+  .pcard.is-side .pcard-front, .pcard.is-side .pcard-back{ filter:saturate(.8) brightness(.86); }
+  .pcard.is-side .pc-holo{ opacity:.22; }
+  .pcard.is-side .pc-beam{ opacity:.28; }
+  /* the centre card is the bright one: its glass is the most alive */
+  .pcard.is-center .pc-holo{ opacity:.5; }
+  .pcard.is-center .pc-beam{ opacity:.62; }
+  .pcard.is-center .pc-prism{ opacity:.58; }
   .pcard.is-side:not(.flipped) .pcard-front{ border-color:rgba(255,255,255,.12); }
 
   /* --- the month map: 30 day tiles in 3D, a mirror of the cards --- */
@@ -3238,11 +3370,14 @@
         '<div class="pcard-edge e1"></div>'+
         '<div class="pcard-edge"></div>'+
         '<div class="pcard-face pcard-front">'+
+          '<span class="pc-holo"></span><span class="pc-beam"></span><span class="pc-prism"></span><span class="pc-grain"></span>'+
+          '<span class="pc-rim"></span>'+
           '<span class="pc-frame"></span>'+
           '<span class="pc-sheen"></span><span class="pc-gloss"></span>'+
           '<div class="pc-logo">fy<span class="dot">.</span></div>'+
           '<div class="pc-dayno"></div>'+
           '<div class="pc-center">'+
+            '<svg class="pc-art" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="82"/><circle cx="100" cy="100" r="66" class="thin"/><circle cx="100" cy="100" r="44" class="thin"/><ellipse cx="100" cy="100" rx="82" ry="30" class="thin"/><ellipse cx="100" cy="100" rx="30" ry="82" class="thin"/><line x1="100" y1="10" x2="100" y2="190" class="thin"/><line x1="10" y1="100" x2="190" y2="100" class="thin"/><path d="M100 12 L106 94 L188 100 L106 106 L100 188 L94 106 L12 100 L94 94 Z"/><path d="M100 34 L112 88 L166 100 L112 112 L100 166 L88 112 L34 100 L88 88 Z" class="thin"/><circle class="dot" cx="100" cy="20" r="2.2"/><circle class="dot" cx="180" cy="100" r="2.2"/><circle class="dot" cx="100" cy="180" r="2.2"/><circle class="dot" cx="20" cy="100" r="2.2"/><circle class="dot" cx="44" cy="44" r="1.6"/><circle class="dot" cx="156" cy="44" r="1.6"/><circle class="dot" cx="44" cy="156" r="1.6"/><circle class="dot" cx="156" cy="156" r="1.6"/><path d="M100 100 m-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0" class="thin"/></svg>'+
             '<div class="pc-score"></div>'+
             '<p class="pc-sub"></p>'+
             '<div class="pc-date"></div>'+
@@ -3260,6 +3395,8 @@
           '</div>'+
         '</div>'+
         '<div class="pcard-face pcard-back">'+
+          '<span class="pc-holo"></span><span class="pc-beam"></span><span class="pc-prism"></span><span class="pc-grain"></span>'+
+          '<span class="pc-rim"></span>'+
           '<span class="pc-frame"></span>'+
           '<span class="pc-sheen"></span><span class="pc-gloss"></span>'+
           '<div class="pc-back-head">'+
@@ -4017,6 +4154,9 @@
       c.el.style.setProperty("--try", ry+"deg");
       c.el.classList.add("tilting");
       c.el.style.transform = "";
+      // the holographic light leans with the pointer: the rainbow runs round
+      // the rim as the card is tilted, the way foil catches a moving light
+      c.el.style.setProperty("--holo-a", ((cx * 120) + 180).toFixed(1) + "deg");
       c.sheenEls.forEach(function(s){
         s.style.setProperty("--hx", ((.5 + cx * .5) * 100).toFixed(1)+"%");
         s.style.setProperty("--hy", ((.5 + cy * .5) * 100).toFixed(1)+"%");

@@ -3087,6 +3087,7 @@
   var cardDates = [];              // every day from START to TODAY
   var cardCountdownTimer = null;
   var cardReacts = {};             // dateStr -> { fahri: "❤️", yagmur: "😂" }  (who reacted, on the other's note)
+  var lastReactData = {};          // dateStr -> the raw reactions record last read
   /* Reactions live on the note they were given to: the database keeps them as
      entries/{date}.reactions.<noteOwner>.<giver> = "emoji".  Older records
      (entries/{date}.reactions.<giver>) are still read, so nothing already
@@ -3095,13 +3096,17 @@
   function readReacts(data){
     var out = {}, src = (data && data.reactions) || {};
     var owners = ["fahri", "yagmur"];
-    // the current shape: entries/{date}.reactions.<noteOwner>.<giver>
+    // the current shape: entries/{date}.reactions.<noteOwner>.<giver>, where
+    // the value is either the emoji alone (written by the first version) or a
+    // record { emoji, giver, for, date, at } that says who gave it, to whose
+    // note, on which day and when.
     owners.forEach(function(owner){
       var sub = src[owner];
       if (sub && typeof sub === "object"){
         owners.forEach(function(giver){
           var em = sub[giver];
           if (typeof em === "string" && em) out[giver] = em;
+          else if (em && typeof em === "object" && typeof em.emoji === "string" && em.emoji) out[giver] = em.emoji;
         });
       }
     });
@@ -3110,9 +3115,31 @@
     // by the first version of the system, so nothing already given is lost
     owners.forEach(function(giver){
       var em = src[giver];
+      if (typeof em === "object" && em && typeof em.emoji === "string") em = em.emoji;
       if (typeof em === "string" && em && !out[giver]) out[giver] = em;
     });
     return out;
+  }
+
+  // the full record of one reaction, for whoever needs the details (who gave
+  // it, whose note it is for, which day, when it was written)
+  function readReactRecord(data, giver){
+    var src = (data && data.reactions) || {};
+    var owners = ["fahri", "yagmur"];
+    var rec = null;
+    owners.forEach(function(owner){
+      var sub = src[owner];
+      if (rec || !sub || typeof sub !== "object") return;
+      var em = sub[giver];
+      if (em && typeof em === "object" && em.emoji) rec = em;
+      else if (typeof em === "string" && em) rec = { emoji: em, giver: giver, for: owner };
+    });
+    if (!rec){
+      var flat = src[giver];
+      if (flat && typeof flat === "object" && flat.emoji) rec = flat;
+      else if (typeof flat === "string" && flat) rec = { emoji: flat, giver: giver };
+    }
+    return rec;
   }
 
   var WEEKDAYS = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
@@ -3296,11 +3323,70 @@
     return c;
   }
 
+  /* ---------- keeping a day in step with the database ----------
+     Every day the user looks at is listened to with onSnapshot: an emoji given
+     on one phone reaches the other one at once (the record itself is the
+     source of truth, so the emoji showed is only ever what was stored), and a
+     dropped connection reconnects on its own and re-reads what was missed. */
+  var dayWatch = {};        // dateStr -> unsubscribe function
+  var watchConnected = true;
+
+  function watchDay(dateStr){
+    if (!db || !dateStr || dayWatch[dateStr]) return;
+    var ref = entryRef(dateStr);
+    if (!ref) return;
+    try{
+      dayWatch[dateStr] = ref.onSnapshot({ includeMetadataChanges: true }, function(snap){
+        if (!snap) return;
+        var data = snap.exists && snap.data ? (snap.data() || {}) : {};
+        var notes = data.notes || {};
+        cardNotes[dateStr] = notes;
+        notesChecked[dateStr] = true;
+        if (data.reactions){ lastReactData[dateStr] = data; cardReacts[dateStr] = readReacts(data); }
+        var c = CARDS[dateStr];
+        if (c){
+          paintFront(c);
+          paintScore(c, notes);
+          paintReacts(c);
+          if (c.el.classList.contains("flipped") && cardWho) paintBack(c, cardWho);
+        }
+      }, function(){
+        // the listener could not stay attached: let the next visit retry
+        try{ if (dayWatch[dateStr]) dayWatch[dateStr](); }catch(e){}
+        delete dayWatch[dateStr];
+        setTimeout(function(){ watchDay(dateStr); }, 4000);
+      });
+    }catch(e){ delete dayWatch[dateStr]; }
+  }
+
+  // the connection itself: when it comes back, re-read the days on screen so
+  // anything missed while offline is picked up
+  (function watchConnection(){
+    if (!db) return;
+    try{
+      db.collection("entries").limit(1).onSnapshot(function(){}, function(){});
+    }catch(e){}
+    function reattach(){
+      Object.keys(dayWatch).forEach(function(ds){
+        try{ dayWatch[ds](); }catch(e){}
+        delete dayWatch[ds];
+        watchDay(ds);
+      });
+      var c = CARDS[selectedDateStr || TODAY];
+      if (c){ loadNotes(selectedDateStr || TODAY); }
+    }
+    window.addEventListener("online", function(){ setTimeout(reattach, 400); });
+    document.addEventListener("visibilitychange", function(){
+      if (!document.hidden) setTimeout(reattach, 400);
+    });
+  })();
+
   function cardFor(dateStr){
     if (!CARDS[dateStr]) {
       CARDS[dateStr] = buildCard(dateStr);
       paintFront(CARDS[dateStr]);
       paintReacts(CARDS[dateStr]);
+      watchDay(dateStr);
     }
     return CARDS[dateStr];
   }
@@ -3365,6 +3451,7 @@
   // the card on "Yükleniyor")
   var notesChecked = {};
   function loadNotes(dateStr){
+    if (dayWatch[dateStr]) return;
     if (cardNotes[dateStr] || notesChecked[dateStr]) return;
     notesChecked[dateStr] = true;
     getEntry(dateStr).then(function(snap){
@@ -3372,7 +3459,7 @@
       var data = (snap && snap.exists && snap.data()) || {};
       var notes = data.notes || {};
       cardNotes[dateStr] = notes;
-      if (data.reactions) cardReacts[dateStr] = readReacts(data);
+      if (data.reactions){ lastReactData[dateStr] = data; cardReacts[dateStr] = readReacts(data); }
       var c = CARDS[dateStr];
       if (c){ paintScore(c, notes); paintReacts(c); }
       // a diary that was already open when the record arrived has to be
@@ -3451,6 +3538,7 @@
       loadNotes(c.date);
       // flip anyway; meanwhile the back shows the loading text
     }
+    watchDay(c.date);
     cardWho = who;
     cardFlipped = true;
     paintBack(c, who);
@@ -3810,8 +3898,9 @@
     getEntry(dateStr).then(function(snap){
       var data = (snap && snap.exists && snap.data()) || {};
       var notes = data.notes || {};
-      cardNotes[dateStr] = notes;
-      if (data.reactions) cardReacts[dateStr] = readReacts(data);
+      if (!dayWatch[dateStr]) cardNotes[dateStr] = notes;
+      notesChecked[dateStr] = true;
+      if (data.reactions && !dayWatch[dateStr]){ lastReactData[dateStr] = data; cardReacts[dateStr] = readReacts(data); }
       var c = CARDS[dateStr];
       if (!c) return;
       paintScore(c, notes);
@@ -4038,9 +4127,10 @@
       // mark days that have a diary entry
       getEntry(dateStr).then(function(snap){
         if (snap && snap.exists && snap.data() && snap.data().notes){
-          cardNotes[dateStr] = snap.data().notes;
-          if (snap.data().reactions) cardReacts[dateStr] = readReacts(snap.data());
-          if (cardNotes[dateStr].fahri || cardNotes[dateStr].yagmur) el.classList.add("has-entry");
+          if (!dayWatch[dateStr]) cardNotes[dateStr] = snap.data().notes;
+          if (snap.data().reactions && !dayWatch[dateStr]){ lastReactData[dateStr] = snap.data(); cardReacts[dateStr] = readReacts(snap.data()); }
+          notesChecked[dateStr] = true;
+          if (snap.data().notes.fahri || snap.data().notes.yagmur) el.classList.add("has-entry");
         }
       }).catch(function(){});
     });
@@ -4776,6 +4866,9 @@
       }
       el.hidden = false;
       el.dataset.who = giver;
+      if (el.dataset.at) el.removeAttribute("data-at");
+      var rec = readReactRecord(lastReactData[c.date], giver);
+      if (rec && rec.at) el.dataset.at = rec.at;
       el.setAttribute("aria-label", roleName(giver)+" tepkisi: "+emoji);
     });
 
@@ -4909,8 +5002,13 @@
     var c = dateStr ? CARDS[dateStr] : null;
     closeReactBar();
     if (!dateStr || !who) return;
-    setReaction(dateStr, who, emoji, note);
-    if (c){
+    setReaction(dateStr, who, emoji, note).then(function(res){
+      if (!res || !res.ok){
+        // not stored: say so instead of pretending it was given
+        try{ toastReactFail(dateStr); }catch(e){}
+        return;
+      }
+      if (!c) return;
       // the new emoji pops where it is shown: under the other person's name
       var slot = who === "fahri" ? c.reactY : c.reactF;
       if (slot){
@@ -4920,7 +5018,25 @@
       }
       c.el.classList.add("react-flash");
       setTimeout(function(){ c.el.classList.remove("react-flash"); }, 520);
-    }
+    });
+  }
+
+  // a short note on the card saying the emoji could not be saved
+  function toastReactFail(dateStr){
+    var c = CARDS[dateStr || selectedDateStr] || null;
+    ensureReactTip();
+    reactTipEl.textContent = "Emoji kaydedilemedi, tekrar dene";
+    reactTipEl.hidden = false;
+    var r = c ? c.el.getBoundingClientRect() : { left: 20, top: 90, width: 320, bottom: 90 };
+    var w = reactTipEl.offsetWidth || 180, h = reactTipEl.offsetHeight || 30;
+    var left = Math.max(10, Math.min(window.innerWidth - w - 10, r.left + r.width / 2 - w / 2));
+    var top = Math.max(8, r.top + 16);
+    reactTipEl.style.left = Math.round(left) + "px";
+    reactTipEl.style.top = Math.round(top) + "px";
+    void reactTipEl.offsetWidth;
+    reactTipEl.classList.add("open");
+    if (reactTipTimer) clearTimeout(reactTipTimer);
+    reactTipTimer = setTimeout(hideReactTip, 2200);
   }
 
   /* ---------- saving one reaction (one per person per day) ---------- */
@@ -4928,28 +5044,51 @@
      per note, and the same record is what both phones read back, so an emoji
      given on one side shows on the other side too. */
   function setReaction(dateStr, who, emoji, note){
-    if (!dateStr || !who || !emoji) return;
-    if (currentRole() && currentRole() !== who) return;
-    var target = note || cardWho || null;            // whose note gets the emoji
-    if (!target) return;
-    var prev = cardReacts[dateStr] || {};
-    var next = {};
-    Object.keys(prev).forEach(function(k){ next[k] = prev[k]; });
-    next[who] = emoji;
-    cardReacts[dateStr] = next;
-    var c = CARDS[dateStr];
-    if (c) paintReacts(c);
+    return new Promise(function(resolve){
+      if (!dateStr || !who || !emoji) return resolve({ ok: false, reason: "record" });
+      if (currentRole() && currentRole() !== who) return resolve({ ok: false, reason: "role" });
+      var target = note || cardWho || null;          // whose note gets the emoji
+      if (!target) return resolve({ ok: false, reason: "note" });
+      if (!db) return resolve({ ok: false, reason: "db" });
 
-    var payload = {};
-    // written under the note: entries/{date}.reactions.<noteOwner>.<giver>
-    payload["reactions." + target + "." + who] = emoji;
-    // and the flat record the first version of the reaction wrote, so both
-    // phones read the same emoji back whatever version they are running
-    payload["reactions." + who] = emoji;
-    if (!db){ return; }
-    writeEntry(dateStr, payload).catch(function(){
-      // could not reach the database: keep what the person sees, but do not
-      // pretend it is stored for the other phone
+      // one record per person per note: who gave it, to whose note, on which
+      // day and when.  It is written under the note it was given to.
+      var rec = {
+        emoji: emoji,
+        giver: who,
+        for: target,
+        date: dateStr,
+        at: new Date().toISOString()
+      };
+      var payload = {};
+      // the current shape: entries/{date}.reactions.<noteOwner>.<giver>
+      payload["reactions." + target + "." + who] = rec;
+      // and the flat record the first version wrote ({ emoji, giver } keeps
+      // older readers working), so nothing already given is lost either way
+      payload["reactions." + who] = { emoji: emoji, giver: who, for: target, date: dateStr, at: rec.at };
+
+      // the emoji only shows as given once the database confirmed it: a write
+      // that failed must never look like a stored reaction, or it is gone on
+      // the next reload and the other phone never sees it
+      writeEntry(dateStr, payload).then(function(){
+        var prev = cardReacts[dateStr] || {};
+        var next = {};
+        Object.keys(prev).forEach(function(k){ next[k] = prev[k]; });
+        next[who] = emoji;
+        cardReacts[dateStr] = next;
+        var data = lastReactData[dateStr] || {};
+        var rx = {};
+        Object.keys(data.reactions || {}).forEach(function(k){ rx[k] = data.reactions[k]; });
+        rx[target] = rx[target] && typeof rx[target] === "object" ? rx[target] : {};
+        rx[target][who] = rec;
+        rx[who] = { emoji: emoji, giver: who, for: target, date: dateStr, at: rec.at };
+        lastReactData[dateStr] = { reactions: rx };
+        var c = CARDS[dateStr];
+        if (c) paintReacts(c);
+        resolve({ ok: true, record: rec });
+      }, function(){
+        resolve({ ok: false, reason: "write" });
+      });
     });
   }
 
@@ -5062,7 +5201,18 @@
     var emoji = slot.dataset.emoji;
     if (!who || !emoji) return;
     ensureReactTip();
-    reactTipEl.textContent = roleName(who) + " · " + emoji;
+    var when = slot.dataset.at || "";
+    if (when){
+      var d = new Date(when);
+      if (!isNaN(d.getTime())){
+        try{
+          var hh = String(d.getHours()).padStart(2, "0");
+          var mm = String(d.getMinutes()).padStart(2, "0");
+          when = hh + ":" + mm;
+        }catch(e){ when = ""; }
+      } else { when = ""; }
+    }
+    reactTipEl.textContent = roleName(who) + " · " + emoji + (when ? " · " + when : "");
     reactTipEl.hidden = false;
     var r = slot.getBoundingClientRect();
     var w = reactTipEl.offsetWidth || 120, h = reactTipEl.offsetHeight || 30;

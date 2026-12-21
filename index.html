@@ -1886,6 +1886,62 @@
   }
 
   /* ========================================================= */
+  /* ---------- Yağmur'un özel ekranı (sadece yagmur rolü) ---------- */
+  /* ========================================================= */
+  #yagmurScreen{
+    position:fixed; inset:0; z-index:9998;
+    background:#050506;
+    display:flex; flex-direction:column;
+    opacity:1; transition:opacity .55s ease;
+    overscroll-behavior:contain;
+  }
+  #yagmurScreen[hidden]{ display:none; }
+  #yagmurScreen.leaving{ opacity:0; pointer-events:none; }
+  #yagmurScreen .yg-stage{
+    position:relative; flex:1 1 auto; min-height:0;
+    background:#050506;
+  }
+  #yagmurScreen .yg-stage iframe{
+    position:absolute; inset:0; width:100%; height:100%;
+    border:0; display:block; background:#050506;
+  }
+  /* the two choices sit under the page, never over it */
+  #yagmurScreen .yg-bar{
+    flex:0 0 auto;
+    display:flex; gap:.6rem; align-items:center; justify-content:center;
+    padding:.7rem .8rem calc(.7rem + env(safe-area-inset-bottom, 0px));
+    background:linear-gradient(180deg, rgba(6,6,8,.72), rgba(4,4,6,.96));
+    -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+    border-top:1px solid rgba(255,255,255,.08);
+  }
+  #yagmurScreen .yg-btn{
+    appearance:none; cursor:pointer; flex:1 1 0; min-width:0;
+    padding:.82rem .7rem; border-radius:999px;
+    font-family:'Inter','Space Grotesk',system-ui,sans-serif;
+    font-size:.86rem; font-weight:600; letter-spacing:.01em;
+    color:#fff; background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.16);
+    transition:opacity .3s ease, background .3s ease, transform .2s ease, color .3s ease;
+  }
+  #yagmurScreen .yg-btn:active{ transform:scale(.97); }
+  #yagmurScreen .yg-btn.go{
+    background:linear-gradient(180deg, #ffffff, #e9ecf5);
+    color:#0a0a0c; border-color:rgba(255,255,255,.9);
+    box-shadow:0 14px 30px -16px rgba(255,255,255,.5);
+  }
+  /* before the five seconds are up the continue button is there but dimmed */
+  #yagmurScreen .yg-btn.go[disabled]{
+    opacity:.38; cursor:default; box-shadow:none;
+    background:rgba(255,255,255,.10); color:#fff; border-color:rgba(255,255,255,.16);
+  }
+  #yagmurScreen .yg-hint{
+    position:absolute; left:0; right:0; bottom:.55rem;
+    text-align:center; font-size:.7rem; letter-spacing:.04em;
+    color:rgba(255,255,255,.55); pointer-events:none;
+    font-family:'Inter','Space Grotesk',system-ui,sans-serif;
+  }
+
+  /* ========================================================= */
   /* ---------- emoji reactions ---------- */
   /* ========================================================= */
   /* the name + the other person's reaction, as one little column */
@@ -2136,6 +2192,20 @@
   <!-- ================= AÇILIŞ ANİMASYONU ================= -->
   <div id="splash" aria-hidden="true">
     <div class="splash-text"><span id="splashText"></span><span class="splash-caret"></span></div>
+  </div>
+
+  <!-- ================= YAĞMUR'A ÖZEL EKRAN ================= -->
+  <!-- shown only to the yagmur role, right after the password and before the
+       intro; the page is the user's own file, untouched, in a full-bleed frame -->
+  <div id="yagmurScreen" hidden>
+    <div class="yg-stage">
+      <iframe id="yagmurFrame" title="" src="about:blank" allow="autoplay; fullscreen" scrolling="no"></iframe>
+    </div>
+    <div class="yg-bar">
+      <button class="yg-btn" id="ygStay" type="button">İzlemeye devam et</button>
+      <button class="yg-btn go" id="ygGo" type="button" disabled>5 saniye sonra geç</button>
+    </div>
+    <p class="yg-hint" id="ygHint">5 saniye sonra devam edebilirsin</p>
   </div>
 
   <!-- ================= INTRO COLLAGE ================= -->
@@ -2653,6 +2723,67 @@
     setTimeout(next, 120);
   })();
 
+  /* ---------------- Yağmur'un özel ekranı ----------------
+     Shown once per login, only for the "yagmur" role, between the password
+     and the intro.  The user's file is loaded as-is into a full-bleed frame;
+     the two buttons are: wait 5 seconds then go, or keep watching (no
+     automatic advance, ever).  Fahri's flow is not touched at all. */
+  var YG_WAIT = 5000;
+  var yagmurScreen = document.getElementById("yagmurScreen");
+  var yagmurFrame = document.getElementById("yagmurFrame");
+  var ygGo = document.getElementById("ygGo");
+  var ygStay = document.getElementById("ygStay");
+  var ygHint = document.getElementById("ygHint");
+  var ygTimer = null, ygReady = false, ygStayOn = false;
+
+  function yagmurDone(){
+    if (ygTimer){ clearInterval(ygTimer); ygTimer = null; }
+    if (!yagmurScreen || yagmurScreen.hidden) return;
+    yagmurScreen.classList.add("leaving");
+    setTimeout(function(){
+      yagmurScreen.hidden = true;
+      yagmurScreen.classList.remove("leaving");
+      if (yagmurFrame) yagmurFrame.src = "about:blank";
+      startIntro();
+    }, 560);
+  }
+  function yagmurStart(){
+    if (ygReady) return;
+    ygReady = true;
+    ygStayOn = false;
+    if (yagmurFrame) yagmurFrame.src = "yagmur.html";
+    yagmurScreen.hidden = false;
+    yagmurScreen.classList.remove("leaving");
+    ygGo.disabled = true;
+    ygGo.textContent = "5 saniye sonra geç";
+    ygHint.textContent = "5 saniye sonra devam edebilirsin";
+    var left = Math.round(YG_WAIT / 1000);
+    ygTimer = setInterval(function(){
+      left--;
+      if (ygStayOn) return;
+      if (left > 0){
+        ygGo.textContent = left + " saniye sonra geç";
+      } else {
+        clearInterval(ygTimer); ygTimer = null;
+        ygGo.disabled = false;
+        ygGo.textContent = "Devam et";
+        ygHint.textContent = "Hazır olduğunda devam et";
+      }
+    }, 1000);
+  }
+  if (ygGo) ygGo.addEventListener("click", function(){
+    if (ygGo.disabled) return;
+    yagmurDone();
+  });
+  if (ygStay) ygStay.addEventListener("click", function(){
+    // keep watching: the countdown stops and nothing advances on its own
+    ygStayOn = true;
+    if (ygTimer){ clearInterval(ygTimer); ygTimer = null; }
+    ygGo.disabled = false;
+    ygGo.textContent = "Devam et";
+    ygHint.textContent = "İzlemeye devam ediyorsun · hazır olduğunda devam et";
+  });
+
   /* ---------------- password gate: decides role "fahri" | "yagmur" ---------------- */
   var role = null;
   var PASSWORDS = { "fahri728": "fahri", "yağmur728": "yagmur" };
@@ -2667,7 +2798,12 @@
       role = matched;
       try{ window.__fyRole = matched; }catch(e){}
       passwordScreen.hidden = true;
-      startIntro();
+      if (matched === "yagmur"){
+        // Yağmur sees her own screen first; the intro follows when she leaves it
+        yagmurStart();
+      } else {
+        startIntro();
+      }
       setupNotifications();
       // Ask for the notification permission on the tap itself (browsers only
       // show the prompt from a user gesture). setupNotifications used to do

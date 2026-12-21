@@ -5060,15 +5060,25 @@
     return true;
   }
 
+  function dbg(){
+    try{
+      window.__fyLog = window.__fyLog || [];
+      var a = [].slice.call(arguments).join(" ");
+      window.__fyLog.push(a);
+      if (window.console) console.log("[fy] " + a);
+    }catch(e){}
+  }
   function pickReact(emoji){
     var dateStr = reactBarDate, who = reactBarWho, note = reactBarNote;
     var c = dateStr ? CARDS[dateStr] : null;
+    dbg("pickReact", emoji, "date=" + dateStr, "who=" + who, "note=" + note, "role=" + currentRole(), "db=" + (!!db));
     closeReactBar();
-    if (!dateStr || !who) return;
+    if (!dateStr || !who){ dbg("pickReact aborted: no date/who"); return; }
     // the day is read once more before the write, so the reactions map is
     // rebuilt from what the database really holds (never from a stale copy)
     var go = function(){
       setReaction(dateStr, who, emoji, note).then(function(res){
+      dbg("setReaction result", JSON.stringify(res && { ok: res.ok, reason: res.reason, error: res.error && (res.error.code || res.error.message) }));
       if (!res || !res.ok){
         // not stored: say so instead of pretending it was given
         try{ if (window.console) console.warn("emoji not saved:", res && (res.reason || ""), res && res.error ? (res.error.code || res.error.message || res.error) : ""); }catch(e){}
@@ -5145,7 +5155,9 @@
       // the emoji only shows as given once the database confirmed it: a write
       // that failed must never look like a stored reaction, or it is gone on
       // the next reload and the other phone never sees it
+      dbg("writing", rref.path);
       withTimeout(rref.set(rec), 8000).then(function(){
+        dbg("write ok", rref.path);
         // the older shape is mirrored into the day's entry too, but only as a
         // best-effort copy: its failure must not undo a reaction that is
         // already safely stored in `reactions`
@@ -5387,6 +5399,7 @@
       },
       pick: function(emoji){ pickReact(emoji); },
       drag: function(px){ layoutStage(px); },
+      log: function(){ return (window.__fyLog || []).slice(); },
       slide: function(delta){ stepDay(delta); }
     };
   }

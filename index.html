@@ -862,6 +862,21 @@
   /* ========================================================= */
   /* ---------- minimal day cards ---------- */
   /* ========================================================= */
+  /* the holographic skin is a switch: <html data-holo="off"> returns the cards
+     to the plain dark look without touching any of the code */
+  html[data-holo="off"]{ --holo-skin:0; }
+  html[data-holo="off"] .pc-rim{ opacity:0; }
+  html[data-holo="off"] .pc-frame::after{ opacity:0; }
+  html[data-holo="off"] .pc-frame{ border-color:rgba(255,255,255,.06); }
+  html[data-holo="off"] .pcard-face{
+    background:linear-gradient(160deg,#191a1e 0%,#101114 55%,#0c0d0f 100%);
+    border-color:rgba(255,255,255,.18);
+    box-shadow:0 22px 44px -26px rgba(0,0,0,.95);
+    -webkit-backdrop-filter:none; backdrop-filter:none;
+  }
+  html[data-holo="off"] .pcard.is-side .pcard-front,
+  html[data-holo="off"] .pcard.is-side .pcard-back{ filter:saturate(.85); }
+
   #calendarScreen{
     touch-action:manipulation;
     --pc-ink:#f5f4f1;
@@ -1090,10 +1105,10 @@
     /* the surface: near-black, slightly translucent, a faint cool glow at the
        top and a warm one at the bottom so it reads as a slab of dark glass */
     background:
-      radial-gradient(120% 60% at 50% -8%, rgba(190,205,255,.13), transparent 58%),
-      radial-gradient(90% 55% at 105% 108%, rgba(255,120,190,.10), transparent 60%),
-      radial-gradient(80% 50% at -8% 100%, rgba(90,255,220,.08), transparent 62%),
-      linear-gradient(163deg, rgba(22,23,28,.94) 0%, rgba(10,11,14,.96) 46%, rgba(4,5,7,.98) 100%);
+      radial-gradient(120% 60% at 50% -8%, rgba(190,205,255,.16), transparent 58%),
+      radial-gradient(90% 55% at 105% 108%, rgba(255,120,190,.13), transparent 60%),
+      radial-gradient(80% 50% at -8% 100%, rgba(90,255,220,.10), transparent 62%),
+      linear-gradient(163deg, rgba(22,23,28,.70) 0%, rgba(10,11,14,.70) 46%, rgba(4,5,7,.74) 100%);
     /* the silver frame: a light hairline plus a darker inner line, so the
        edge reads as metal and not as a plain 1px border */
     border:1px solid rgba(214,220,232,.42);
@@ -1106,8 +1121,9 @@
       0 0 26px -10px rgba(150,170,255,.22);
     color:var(--pc-ink);
     font-family:'Inter','Space Grotesk',system-ui,sans-serif;
-    -webkit-backdrop-filter:blur(6px) saturate(1.15);
-    backdrop-filter:blur(6px) saturate(1.15);
+    /* real glass: what is behind the card is blurred, not hidden */
+    -webkit-backdrop-filter:blur(14px) saturate(1.25) brightness(1.02);
+    backdrop-filter:blur(14px) saturate(1.25) brightness(1.02);
   }
   .pcard-front{ transform:translateZ(0); }
   .pcard-back{ -webkit-transform:rotateY(180deg); transform:rotateY(180deg); }
@@ -1630,8 +1646,12 @@
   .pcard.is-center.flipped.is-lit .pcard-back .pc-sheen{ opacity:1; }
   /* ---- the holographic light of the card: a rainbow rim, a sweeping beam,
      a drifting reflection and a fine grain, all under the content ---- */
+  /* ---- the whole holo skin can be switched off in one line: put
+     data-holo="off" on <html> (or set --holo-skin:0) and the card is the
+     plain dark card it was before ---- */
   .pc-holo{
     position:absolute; inset:0; z-index:1; pointer-events:none; border-radius:inherit;
+    opacity:calc(.42 * var(--holo-skin,1));
     background:
       conic-gradient(from var(--holo-a,0deg) at 50% 50%,
         rgba(255,255,255,0) 0deg, rgba(255,90,160,.55) 24deg, rgba(255,190,90,.55) 48deg,
@@ -1658,7 +1678,7 @@
     background:linear-gradient(112deg, transparent 34%, rgba(255,255,255,.16) 44%,
       rgba(150,220,255,.20) 48%, rgba(255,170,230,.16) 52%, transparent 62%);
     -webkit-mask:linear-gradient(#000, #000);
-    opacity:.55; mix-blend-mode:screen;
+    opacity:calc(.55 * var(--holo-skin,1)); mix-blend-mode:screen;
     transform:translateX(-22%);
     animation:pcBeam 7.5s linear infinite;
   }
@@ -1675,7 +1695,7 @@
       radial-gradient(42% 26% at 18% 16%, rgba(255,255,255,.16), transparent 70%),
       radial-gradient(38% 22% at 84% 12%, rgba(170,210,255,.16), transparent 72%),
       radial-gradient(46% 26% at 76% 88%, rgba(255,160,215,.14), transparent 72%);
-    opacity:.5; mix-blend-mode:screen;
+    opacity:calc(.5 * var(--holo-skin,1)); mix-blend-mode:screen;
     animation:pcPrism 11s ease-in-out infinite alternate;
   }
   @keyframes pcPrism{
@@ -1686,7 +1706,7 @@
   .pc-grain{
     position:absolute; inset:0; z-index:1; pointer-events:none; border-radius:inherit;
     background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix type='saturate' values='0'/></filter><rect width='120' height='120' filter='url(%23n)' opacity='.5'/></svg>");
-    background-size:120px 120px; opacity:.06; mix-blend-mode:overlay;
+    background-size:120px 120px; opacity:calc(.06 * var(--holo-skin,1)); mix-blend-mode:overlay;
   }
   /* a thin specular rim along the top edge, catching the light */
   .pcard-face::before{
@@ -3312,6 +3332,21 @@
   if (calTrackEl) calTrackEl.style.transformStyle = "flat";
   var calGridViewEl = document.getElementById("calGridView");
   var calBodyEl = document.querySelector("#calendarScreen .cal-body");
+
+  /* the holo skin on/off, remembered between visits: one flag, no data */
+  (function holoSwitch(){
+    try{
+      if (localStorage.getItem("fy-holo") === "off") document.documentElement.setAttribute("data-holo","off");
+    }catch(e){}
+  })();
+  window.__fyHolo = function(on){
+    try{
+      if (on === false) document.documentElement.setAttribute("data-holo","off");
+      else document.documentElement.removeAttribute("data-holo");
+      localStorage.setItem("fy-holo", on === false ? "off" : "on");
+    }catch(e){}
+    return on !== false;
+  };
 
   var CARDS = {};      // dateStr -> { el, inner, front, back, ... }
   var STAGE = { w: 300, gap: 18, h: 0 };

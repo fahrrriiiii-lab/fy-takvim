@@ -5004,9 +5004,13 @@
     var c = dateStr ? CARDS[dateStr] : null;
     closeReactBar();
     if (!dateStr || !who) return;
-    setReaction(dateStr, who, emoji, note).then(function(res){
+    // the day is read once more before the write, so the reactions map is
+    // rebuilt from what the database really holds (never from a stale copy)
+    var go = function(){
+      setReaction(dateStr, who, emoji, note).then(function(res){
       if (!res || !res.ok){
         // not stored: say so instead of pretending it was given
+        try{ if (window.console) console.warn("emoji not saved:", res && (res.reason || ""), res && res.error ? (res.error.code || res.error.message || res.error) : ""); }catch(e){}
         try{ toastReactFail(dateStr); }catch(e){}
         return;
       }
@@ -5020,7 +5024,14 @@
       }
       c.el.classList.add("react-flash");
       setTimeout(function(){ c.el.classList.remove("react-flash"); }, 520);
-    });
+      });
+    };
+    getEntry(dateStr).then(function(snap){
+      if (snap && snap.exists && snap.data && snap.data() && snap.data().reactions){
+        lastReactData[dateStr] = snap.data();
+      }
+      go();
+    }, function(){ go(); });
   }
 
   // a short note on the card saying the emoji could not be saved
@@ -5064,12 +5075,18 @@
         date: dateStr,
         at: new Date().toISOString()
       };
-      var payload = {};
-      // the current shape: entries/{date}.reactions.<noteOwner>.<giver>
-      payload["reactions." + target + "." + who] = rec;
-      // and the flat record the first version wrote ({ emoji, giver } keeps
-      // older readers working), so nothing already given is lost either way
-      payload["reactions." + who] = { emoji: emoji, giver: who, for: target, date: dateStr, at: rec.at };
+      // the whole reactions map is rebuilt from what is there now: the new
+      // record goes under the note it was given to, and the flat record the
+      // first version wrote is kept in step.  Replacing the map (not merging
+      // into a dotted path) is what makes the write always land, even when the
+      // field it replaces held a plain string before.
+      var rx = {};
+      var old = (lastReactData[dateStr] && lastReactData[dateStr].reactions) || {};
+      Object.keys(old).forEach(function(k){ rx[k] = old[k]; });
+      rx[target] = (rx[target] && typeof rx[target] === "object") ? rx[target] : {};
+      rx[target][who] = rec;
+      rx[who] = { emoji: emoji, giver: who, for: target, date: dateStr, at: rec.at };
+      var payload = { reactions: rx };
 
       // the emoji only shows as given once the database confirmed it: a write
       // that failed must never look like a stored reaction, or it is gone on
@@ -5080,18 +5097,13 @@
         Object.keys(prev).forEach(function(k){ next[k] = prev[k]; });
         next[who] = emoji;
         cardReacts[dateStr] = next;
-        var data = lastReactData[dateStr] || {};
-        var rx = {};
-        Object.keys(data.reactions || {}).forEach(function(k){ rx[k] = data.reactions[k]; });
-        rx[target] = rx[target] && typeof rx[target] === "object" ? rx[target] : {};
-        rx[target][who] = rec;
-        rx[who] = { emoji: emoji, giver: who, for: target, date: dateStr, at: rec.at };
         lastReactData[dateStr] = { reactions: rx };
         var c = CARDS[dateStr];
         if (c) paintReacts(c);
         resolve({ ok: true, record: rec });
-      }, function(){
-        resolve({ ok: false, reason: "write" });
+      }, function(err){
+        try{ if (window.console) console.warn("emoji write failed:", err && (err.code || err.message || err)); }catch(e){}
+        resolve({ ok: false, reason: "write", error: err });
       });
     });
   }

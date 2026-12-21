@@ -3369,6 +3369,7 @@
   var reactWatch = {};
   function watchReactDocs(dateStr){
     if (!db || !dateStr || reactWatch[dateStr]) return;
+    dbg("watchReactDocs", dateStr);
     var offs = [];
     reactWatch[dateStr] = offs;
     ["fahri", "yagmur"].forEach(function(giver){
@@ -3515,6 +3516,7 @@
     if (dayWatch[dateStr]) return;
     if (cardNotes[dateStr] || notesChecked[dateStr]) return;
     notesChecked[dateStr] = true;
+    watchReactDocs(dateStr);
     getEntry(dateStr).then(function(snap){
       if (cardNotes[dateStr]) return;
       var data = (snap && snap.exists && snap.data()) || {};
@@ -3956,6 +3958,7 @@
   function prefetchCard(dateStr){
     if (prefetched[dateStr]) return;
     prefetched[dateStr] = true;
+    watchReactDocs(dateStr);
     getEntry(dateStr).then(function(snap){
       var data = (snap && snap.exists && snap.data()) || {};
       var notes = data.notes || {};

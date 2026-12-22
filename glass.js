@@ -1,51 +1,40 @@
-/* Giriş ekranı: renksiz, ağır akan duvar kağıdı yalnızca butonların arkasında
-   görünür ve camda gerçekten bükülür (cam mercek). WebGL yoksa CSS cam kalır. */
+/* Cam butonlar: renksiz, ağır akan duvar kağıdı yalnızca butonların İÇİNDE
+   görünür ve cam mercek gibi bükülür. Ekranın arkasına hiçbir şey çizilmez.
+   Tek bir gizli WebGL tuvali çizer, her butonun kendi küçük tuvaline kopyalar.
+   WebGL yoksa butonlar CSS camı olarak kalır. */
 (function(){
-  var screen = document.getElementById("passwordScreen");
-  if (!screen) return;
-  var cv = document.createElement("canvas");
-  cv.id = "glassWall"; cv.setAttribute("aria-hidden", "true");
-  var gl = cv.getContext("webgl", { antialias:false, alpha:false });
+  var SEL = ".btn,.gate-submit,.gate-games,.gate-theme,.gate-btn,.back,.cal-nav-btn,.cal-grid-back,.pc-btn,.pc-back-btn,.sheet-close,.icon-btn,.yg-btn";
+  var src = document.createElement("canvas");
+  var gl = src.getContext("webgl", { antialias:false, alpha:true, premultipliedAlpha:true });
   if (!gl) return;
   var VS = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
   var FS = [
     "precision highp float;",
-    "uniform vec2 res;uniform float t,dpr,lit;uniform vec3 base;uniform vec4 r[3];",
+    "uniform vec2 size,at;uniform float t,dpr,lit,rad,vh;uniform vec3 base;",
     "float wall(vec2 p){",
-    "  vec2 q=p/dpr/170.;",
-    "  q+=.55*vec2(sin(q.y*1.7+t*.21),cos(q.x*1.4-t*.17));",
-    "  q+=.30*vec2(sin(q.y*3.1-t*.13),cos(q.x*2.7+t*.19));",
-    "  float w=sin((q.x+q.y)*4.2);",
-    "  return pow(.5+.5*w,3.);",
+    "  vec2 q=p/dpr/120.;",
+    "  q+=.55*vec2(sin(q.y*1.7+t*.45),cos(q.x*1.4-t*.37));",
+    "  q+=.30*vec2(sin(q.y*3.1-t*.29),cos(q.x*2.7+t*.41));",
+    "  return pow(.5+.5*sin((q.x+q.y)*4.2),3.);",
     "}",
-    "vec3 paint(vec2 p){",
-    "  float v=wall(p);",
-    "  vec2 c=(p-res*vec2(.5,.62))/res.y;",
-    "  float near=exp(-dot(c,c)*7.);",
-    "  return mix(base, vec3(lit>.5?0.:1.), .03+v*(.10+.22*near));",
-    "}",
-    "float box(vec2 p,vec2 h){vec2 d=abs(p)-h+h.y;return length(max(d,0.))+min(max(d.x,d.y),0.)-h.y;}",
+    "vec3 paint(vec2 p){return mix(base, vec3(lit>.5?0.:1.), .05+wall(p)*(lit>.5?.20:.34));}",
+    "float box(vec2 p,vec2 h){vec2 d=abs(p)-h+rad;return length(max(d,0.))+min(max(d.x,d.y),0.)-rad;}",
     "void main(){",
-    "  vec2 p=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y);",
-    "  vec3 col=base;",
-    "  for(int i=0;i<3;i++){",
-    "    vec2 h=r[i].zw; if(h.x<1.) continue;",
-    "    vec2 o=p-r[i].xy; float d=box(o,h);",
-    "    if(d>0.){ col*=1.-.30*exp(-d/(7.*dpr)); continue; }",
-    "    vec2 e=vec2(1.,0.);",
-    "    vec2 n=normalize(vec2(box(o+e.xy,h)-box(o-e.xy,h), box(o+e.yx,h)-box(o-e.yx,h))+1e-5);",
-    "    float k=clamp(1.+d/(h.y*.9),0.,1.);",
-    "    vec2 s=r[i].xy+o*.86-n*k*k*k*h.y*1.5;",
-    "    col=paint(s)*1.12+.025;",
-    "    float l=dot(n,normalize(vec2(-.6,-.8)));",
-    "    float rim=smoothstep(-2.2*dpr,0.,d);",
-    "    col+=rim*(.10+.55*pow(abs(l),3.));",
-    "    col+=k*k*.07;",
-    "  }",
-    "  gl_FragColor=vec4(col,1.);",
+    "  vec2 h=size*.5;",
+    "  vec2 o=vec2(gl_FragCoord.x,vh-gl_FragCoord.y)-h;",
+    "  float d=box(o,h);",
+    "  vec2 e=vec2(1.,0.);",
+    "  vec2 n=normalize(vec2(box(o+e.xy,h)-box(o-e.xy,h), box(o+e.yx,h)-box(o-e.yx,h))+1e-5);",
+    "  float k=clamp(1.+d/(h.y*.9),0.,1.);",
+    "  vec3 col=paint(at+o*.86-n*k*k*k*h.y*1.5);",
+    "  float l=dot(n,normalize(vec2(-.6,-.8)));",
+    "  col+=smoothstep(-2.*dpr,0.,d)*(.08+.45*pow(abs(l),3.));",
+    "  col+=k*k*.05;",
+    "  float alpha=clamp(.5-d,0.,1.);",
+    "  gl_FragColor=vec4(col*alpha,alpha);",
     "}"
   ].join("\n");
-  function sh(type, src){ var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+  function sh(type, code){ var s = gl.createShader(type); gl.shaderSource(s, code); gl.compileShader(s); return s; }
   var pr = gl.createProgram();
   gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS));
   gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
@@ -58,14 +47,15 @@
   gl.enableVertexAttribArray(a);
   gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
   var U = {};
-  ["res","t","dpr","lit","base","r"].forEach(function(n){ U[n] = gl.getUniformLocation(pr, n); });
+  ["size","at","t","dpr","lit","rad","vh","base"].forEach(function(n){ U[n] = gl.getUniformLocation(pr, n); });
 
-  screen.insertBefore(cv, screen.firstChild);
-  screen.classList.add("has-wall");
-  var btns = [".gate-submit", ".gate-games", ".gate-theme"].map(function(s){ return screen.querySelector(s); });
-  var rects = new Float32Array(12), still = window.matchMedia && window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+  var style = document.createElement("style");
+  style.textContent = "canvas.lg-wall{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;pointer-events:none;border-radius:inherit;margin:0}" +
+    "html body .has-lg.has-lg{isolation:isolate;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}";
+  document.head.appendChild(style);
+
+  var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion:reduce)").matches;
   var base = [0,0,0], lit = 0, checked = -1000, last = -1000;
-
   function readColor(){
     var m = (getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g) || [9,9,11]).map(Number);
     base = [m[0]/255, m[1]/255, m[2]/255];
@@ -73,24 +63,45 @@
   }
   function draw(now){
     requestAnimationFrame(draw);
-    if (now - last < 32 || !screen.offsetWidth) return;
+    if (now - last < 48 || document.hidden) return;   // ~20 kare yeter
+    // kartlar sürüklenirken ya da büyürken çizme, takılmasın
+    var stage = document.querySelector(".cal-stage");
+    if (stage && /\b(dragging|sliding|zooming)\b/.test(stage.className)) return;
     last = now;
     if (now - checked > 400){ checked = now; readColor(); }
     var dpr = Math.min(2, window.devicePixelRatio || 1);
-    var box = cv.getBoundingClientRect();
-    var W = Math.round(box.width*dpr), H = Math.round(box.height*dpr);
-    if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; gl.viewport(0,0,W,H); }
-    btns.forEach(function(b, i){
-      var q = b ? b.getBoundingClientRect() : { left:0, top:0, width:0, height:0 };
-      rects.set([(q.left - box.left + q.width/2)*dpr, (q.top - box.top + q.height/2)*dpr, q.width*dpr/2, q.height*dpr/2], i*4);
-    });
-    gl.uniform2f(U.res, W, H);
-    gl.uniform1f(U.t, still ? 0 : now/1000);
-    gl.uniform1f(U.dpr, dpr);
-    gl.uniform1f(U.lit, lit);
-    gl.uniform3f(U.base, base[0], base[1], base[2]);
-    gl.uniform4fv(U.r, rects);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    var list = document.querySelectorAll(SEL);
+    for (var i = 0; i < list.length; i++){
+      var b = list[i], w = b.offsetWidth, h = b.offsetHeight;
+      if (!w || !h) continue;
+      var r = b.getBoundingClientRect();
+      if (r.right < 0 || r.left > innerWidth || r.bottom < 0 || r.top > innerHeight) continue;
+      var cv = b.lgCanvas;
+      if (!cv || cv.parentNode !== b){      // yazısı değişen buton tuvalini yeniden alır
+        cv = b.lgCanvas = document.createElement("canvas");
+        cv.className = "lg-wall"; cv.setAttribute("aria-hidden", "true");
+        if (getComputedStyle(b).position === "static") b.style.position = "relative";
+        b.appendChild(cv);
+        b.classList.add("has-lg");
+      }
+      var W = Math.round(w*dpr), H = Math.round(h*dpr);
+      if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+      if (src.width < W || src.height < H){ src.width = Math.max(src.width, W); src.height = Math.max(src.height, H); }
+      var rad = parseFloat(getComputedStyle(b).borderTopLeftRadius) || 0;
+      gl.viewport(0, src.height - H, W, H);
+      gl.uniform2f(U.size, W, H);
+      gl.uniform2f(U.at, (r.left + r.width/2)*dpr, (r.top + r.height/2)*dpr);
+      gl.uniform1f(U.t, still ? 0 : now/1000);
+      gl.uniform1f(U.dpr, dpr);
+      gl.uniform1f(U.lit, lit);
+      gl.uniform1f(U.rad, Math.min(rad*dpr, W/2, H/2));
+      gl.uniform1f(U.vh, src.height);
+      gl.uniform3f(U.base, base[0], base[1], base[2]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      var x = cv.getContext("2d");
+      x.clearRect(0, 0, W, H);
+      x.drawImage(src, 0, 0, W, H, 0, 0, W, H);
+    }
   }
   requestAnimationFrame(draw);
 })();

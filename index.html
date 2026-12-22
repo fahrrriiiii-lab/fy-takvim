@@ -2120,13 +2120,6 @@
     -webkit-backdrop-filter:none; backdrop-filter:none;
   }
 
-  /* giriş ekranındaki duvar kağıdı ve gerçek mercek (glass.js) */
-  #glassWall{ position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
-  #passwordScreen.has-wall > .gate{ position:relative; z-index:1; }
-  html body #passwordScreen.has-wall :is(.gate-submit,.gate-games,.gate-theme){
-    background:transparent; border-color:transparent; box-shadow:none;
-    -webkit-backdrop-filter:none; backdrop-filter:none;
-  }
   /* kart, basılan isme göre o taraftan döner ve aynı yoldan kapanır: her durumda
      aynı dönüşüm listesi kullanılır, yoksa tarayıcı dönüş yönünü şaşırır */
   html body .cal-stage .pcard.pcard .pcard-inner{
@@ -5566,6 +5559,6 @@
 
 })();
 </script>
-<script src="glass.js"></script>
+<script src="glass.js?v=3"></script>
 </body>
 </html>

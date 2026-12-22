@@ -2086,26 +2086,27 @@
 
   /* ---------- liquid glass butonlar ---------- */
   html body :is(.btn.ghost,.gate-theme,.gate-games,.cal-nav-btn,.cal-grid-back,.pc-btn,.pc-back-btn,.sheet-close,.icon-btn,.yg-btn,.btn:not(.ghost),.gate-submit,.yg-btn.go){
-    --lg-tint: color-mix(in srgb, var(--fg, #fff) 9%, transparent);
+    --lg-tint: color-mix(in srgb, var(--fg, #fff) 3%, transparent);
     border-radius:999px;
     background:
-      radial-gradient(120% 80% at 20% 0%, rgba(255,255,255,.28), rgba(255,255,255,0) 55%),
-      linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.02) 50%, rgba(255,255,255,.08)),
+      radial-gradient(120% 80% at 20% 0%, rgba(255,255,255,.16), rgba(255,255,255,0) 55%),
+      linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,0) 50%, rgba(255,255,255,.04)),
       var(--lg-tint);
     border:1px solid rgba(255,255,255,.22);
-    -webkit-backdrop-filter:blur(14px) saturate(180%);
-    backdrop-filter:blur(14px) saturate(180%);
+    -webkit-backdrop-filter:blur(6px) saturate(180%);
+    backdrop-filter:blur(6px) saturate(180%);
     box-shadow:
       inset 0 1px 1px rgba(255,255,255,.55),
       inset 0 -1px 1px rgba(255,255,255,.18),
-      inset 0 -8px 16px -10px rgba(255,255,255,.22),
+      inset 0 -8px 16px -10px rgba(255,255,255,.14),
       inset 0 0 0 1px rgba(255,255,255,.04),
       0 1px 2px rgba(0,0,0,.18),
       0 10px 26px -12px rgba(0,0,0,.45);
   }
   html body :is(.btn:not(.ghost),.gate-submit,.yg-btn.go){
-    --lg-tint: color-mix(in srgb, var(--accent) 68%, transparent);
+    --lg-tint: color-mix(in srgb, var(--accent) 28%, transparent);
     border-color:rgba(255,255,255,.34);
+    color:var(--fg);
     box-shadow:
       inset 0 1px 1px rgba(255,255,255,.65),
       inset 0 -1px 1px rgba(255,255,255,.25),

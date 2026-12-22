@@ -1384,6 +1384,8 @@
   .cal-body{ isolation:isolate; }
   /* the layer that carries the scroll parallax of the calendar itself */
   .cal-body > :not(.cal-amb){ position:relative; z-index:1; }
+  /* ay haritası kartların üstünde durur; akışa girip onları itmesin */
+  .cal-body > .cal-grid-view{ position:absolute; z-index:2; }
 
   /* --- immersive backdrop: only inside the calendar, only its own layers --- */
   .cal-amb{
@@ -3608,7 +3610,7 @@
     var q = dateStr.split("-").map(Number);
     c.dayno.textContent = dayNumberFor(dateStr)+". gün";
     c.dateEl.innerHTML = q[2]+" "+MONTHS_SHORT[q[1]-1]+" "+q[0]+"<small>"+weekdayName(dateStr)+
-      (isToday ? " · bugün" : " · "+(total-idx)+" gün önce")+"</small>";
+      (isToday ? " · bugün" : " · "+(total-1-idx)+" gün önce")+"</small>";
 
     // today's note is not open yet: countdown instead of a score
     if (isToday && currentHour() < 23){

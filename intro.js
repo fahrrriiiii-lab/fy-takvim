@@ -1,7 +1,7 @@
 /* Açılış: göz sahnesi renkli karakterlerle çizilir; sonunda karakterler
    kenarlardan içeri kısılır, "fy." kalır ve sahne harflerin içinde oynamaya
    devam eder. window.fyIntroDone bitince çözülür (true = "fy." gösterildi).
-   Dokununca geçilir. Kareler aşağıda veri olarak gömülü (ayrı video yok). */
+   Kareler aşağıda veri olarak gömülü (ayrı video yok). */
 (function(){
   var done;
   window.fyIntroDone = new Promise(function(r){ done = r; });
@@ -223,7 +223,6 @@
     raf = requestAnimationFrame(loop);
   }
 
-  box.addEventListener("click", function(){ finish(false); });
   document.body.appendChild(box);
   var guard = setTimeout(function(){ finish(false); }, 14000);
   try{

@@ -1,5 +1,5 @@
-/* Giriş ekranı: renksiz, ağır akan bir duvar kağıdı çizer; butonların olduğu
-   yerde görüntüyü gerçekten büker (cam mercek). WebGL yoksa CSS cam kalır. */
+/* Giriş ekranı: renksiz, ağır akan duvar kağıdı yalnızca butonların arkasında
+   görünür ve camda gerçekten bükülür (cam mercek). WebGL yoksa CSS cam kalır. */
 (function(){
   var screen = document.getElementById("passwordScreen");
   if (!screen) return;
@@ -22,12 +22,12 @@
     "  float v=wall(p);",
     "  vec2 c=(p-res*vec2(.5,.62))/res.y;",
     "  float near=exp(-dot(c,c)*7.);",
-    "  return mix(base, vec3(lit>.5?0.:1.), v*(.05+.20*near));",
+    "  return mix(base, vec3(lit>.5?0.:1.), .03+v*(.10+.22*near));",
     "}",
     "float box(vec2 p,vec2 h){vec2 d=abs(p)-h+h.y;return length(max(d,0.))+min(max(d.x,d.y),0.)-h.y;}",
     "void main(){",
     "  vec2 p=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y);",
-    "  vec3 col=paint(p);",
+    "  vec3 col=base;",
     "  for(int i=0;i<3;i++){",
     "    vec2 h=r[i].zw; if(h.x<1.) continue;",
     "    vec2 o=p-r[i].xy; float d=box(o,h);",

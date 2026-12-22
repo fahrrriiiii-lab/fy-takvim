@@ -2102,7 +2102,7 @@
     border-color:rgba(255,255,255,.18);
     color:var(--fg);
   }
-  /* berrak cam: bulanıklık yok, kalın parlak kenar, kenarda renk kırılması */
+  /* berrak cam: bulanıklık yok, kalın parlak kenar, renksiz */
   html body :is(.btn.ghost,.gate-theme,.gate-games,.cal-nav-btn,.cal-grid-back,.pc-btn,.pc-back-btn,.sheet-close,.icon-btn,.yg-btn,.btn:not(.ghost),.gate-submit,.yg-btn.go){
     background:linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,0) 40%, rgba(255,255,255,0) 65%, rgba(255,255,255,.08));
     border-color:rgba(255,255,255,.08);
@@ -2112,9 +2112,6 @@
       inset 2px 2px 1px -1.5px rgba(255,255,255,.85),
       inset -2px -2px 1px -1.5px rgba(255,255,255,.6),
       inset 0 0 6px 1px rgba(255,255,255,.10),
-      inset 9px -6px 10px -9px rgba(70,190,255,.85),
-      inset -9px -6px 10px -9px rgba(255,120,70,.8),
-      inset 0 -9px 8px -7px rgba(190,140,255,.35),
       inset 0 10px 12px -10px rgba(255,255,255,.35),
       0 10px 22px -10px rgba(0,0,0,.8);
   }
@@ -2122,6 +2119,25 @@
   html body .cal-stage :is(.pc-btn,.pc-back-btn,.btn,.icon-btn), html body .cal-grid-view :is(.cal-nav-btn,.cal-grid-back){
     -webkit-backdrop-filter:none; backdrop-filter:none;
   }
+
+  /* giriş ekranındaki duvar kağıdı ve gerçek mercek (glass.js) */
+  #glassWall{ position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
+  #passwordScreen.has-wall > .gate{ position:relative; z-index:1; }
+  html body #passwordScreen.has-wall :is(.gate-submit,.gate-games,.gate-theme){
+    background:transparent; border-color:transparent; box-shadow:none;
+    -webkit-backdrop-filter:none; backdrop-filter:none;
+  }
+  /* kart, basılan isme göre o taraftan döner ve aynı yoldan kapanır: her durumda
+     aynı dönüşüm listesi kullanılır, yoksa tarayıcı dönüş yönünü şaşırır */
+  html body .cal-stage .pcard.pcard .pcard-inner{
+    --ry:0deg; --lz:0px; --rx2:0deg; --ry2:0deg; --ps:1;
+    -webkit-transform:rotateY(var(--ry)) translateZ(var(--lz)) rotateX(var(--rx2)) rotateY(var(--ry2)) scale(var(--ps));
+    transform:rotateY(var(--ry)) translateZ(var(--lz)) rotateX(var(--rx2)) rotateY(var(--ry2)) scale(var(--ps));
+  }
+  html body .cal-stage .pcard.pcard.flipped .pcard-inner{ --ry:var(--flip,180deg); }
+  html body .cal-stage .pcard.pcard.turning .pcard-inner{ --lz:var(--lift,0px); }
+  html body .cal-stage .pcard.pcard:is(.turning,.tilting) .pcard-inner{ --rx2:var(--trx,0deg); --ry2:var(--try,0deg); }
+  html body .cal-stage .pcard.pcard.press .pcard-inner{ --ps:.955; }
 </style>
 </head>
 <body>
@@ -3738,6 +3754,8 @@
     cardWho = who;
     cardFlipped = true;
     paintBack(c, who);
+    // Fahri soldaki, Yağmur sağdaki buton: kart o kenarından geriye döner
+    c.el.style.setProperty("--flip", who === "fahri" ? "-180deg" : "180deg");
     c.el.classList.add("flipped");
     spinCard(c);
   }
@@ -5548,5 +5566,6 @@
 
 })();
 </script>
+<script src="glass.js"></script>
 </body>
 </html>

@@ -1090,8 +1090,6 @@
       0 0 26px -10px rgba(150,170,255,.22);
     color:var(--pc-ink);
     font-family:'Inter','Space Grotesk',system-ui,sans-serif;
-    -webkit-backdrop-filter:blur(6px) saturate(1.15);
-    backdrop-filter:blur(6px) saturate(1.15);
   }
   .pcard-front{ transform:translateZ(0); }
   .pcard-back{ -webkit-transform:rotateY(180deg); transform:rotateY(180deg); }
@@ -2112,6 +2110,10 @@
       inset 0 -1px 1px rgba(255,255,255,.25),
       inset 0 -10px 18px -10px rgba(255,255,255,.35),
       0 10px 28px -10px color-mix(in srgb, var(--accent) 65%, transparent);
+  }
+  /* kart ve ay haritası büyüyüp küçülürken bulanıklık hesaplanmaz (takılmasın) */
+  html body .cal-stage :is(.pc-btn,.pc-back-btn,.btn,.icon-btn), html body .cal-grid-view :is(.cal-nav-btn,.cal-grid-back){
+    -webkit-backdrop-filter:none; backdrop-filter:none;
   }
 </style>
 </head>
@@ -3791,7 +3793,7 @@
   // target: optional index to animate towards; without it the stage rests on selectedDateStr
   function layoutStage(dragPx, targetIdx){
     measureStage();
-    if (calStageEl && calStageEl.style.transform && !dragPx) calStageEl.style.transform = "";
+    if (calStageEl && calStageEl.style.transform && !dragPx && !calStageEl.classList.contains("zooming")) calStageEl.style.transform = "";
     var i = cardIndex(selectedDateStr || TODAY);
     if (i < 0) i = buildCardDates().length - 1;
     var drag = dragPx || 0;
@@ -4651,6 +4653,17 @@
       }
       axis = null;
     }
+    // ikinci parmak gelince (zoom) süren sürükleme bırakılır, kartlar yerinde durur
+    calStageEl.addEventListener("touchstart", function(e){
+      if (!dragging || !e.touches || e.touches.length < 2) return;
+      dragging = false; axis = null; queued = false;
+      if (raf){ cancelAnimationFrame(raf); raf = 0; }
+      calStageEl.classList.remove("dragging");
+      dockParallaxEnd();
+      var cur = CARDS[selectedDateStr || TODAY];
+      if (cur){ cur.el.classList.remove("tilting"); cur.el.style.removeProperty("--try"); }
+      layoutStage(0);
+    }, {passive:true});
     calStageEl.addEventListener("pointerdown", down);
     calStageEl.addEventListener("pointermove", move, {passive:false});
     calStageEl.addEventListener("pointerup", up);
@@ -4804,23 +4817,22 @@
       if (!pinching || !e.touches || e.touches.length !== 2) return;
       scale = Math.min(1, Math.max(.6, dist(e.touches) / pinchStart));
       calStageEl.style.transform = "scale("+scale.toFixed(3)+")";
-      calStageEl.style.opacity = String(Math.max(0, (scale-.6)/.4).toFixed(3));
+      calStageEl.style.opacity = String(Math.max(.2, (scale-.6)/.4).toFixed(3));
       e.preventDefault();
     }
     function onEnd(){
       if (!pinching) return;
       pinching = false;
+      var quick = Date.now() - startedAt < 120;
+      var toGrid = scale < .82 && !quick;
+      // önce yeni görünüme geç, sonra parmağın bıraktığı boydan yumuşakça devam et
+      if (toGrid) setCalMode("grid");
+      else calStageEl.classList.add("pinch-back");
+      void calStageEl.offsetWidth;
       calStageEl.classList.remove("zooming");
       calStageEl.style.transform = "";
       calStageEl.style.opacity = "";
-      var quick = Date.now() - startedAt < 120;
-      if (scale < .82 && !quick){
-        setCalMode("grid");
-      } else {
-        // snapped back: the CSS transition brings the cards home
-        calStageEl.classList.add("pinch-back");
-        setTimeout(function(){ calStageEl.classList.remove("pinch-back"); }, 320);
-      }
+      if (!toGrid) setTimeout(function(){ calStageEl.classList.remove("pinch-back"); }, 340);
       scale = 1;
     }
     calStageEl.addEventListener("touchstart", onStart, {passive:false});
@@ -4843,7 +4855,7 @@
 
     function dist(t){ return Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY); }
     function onStart(e){
-      if (calMode !== "grid") return;
+      if (calMode !== "grid" || zoomBusy) return;
       if (e.touches && e.touches.length === 2){
         pinching = true; pinchStart = dist(e.touches); scale = 1;
         calGridViewEl.classList.add("pinching");
@@ -4862,17 +4874,14 @@
     function onEnd(){
       if (!pinching) return;
       pinching = false;
+      var toCard = scale > 1.18;
+      if (toCard) setCalMode("card");   // seçili günün kartı açılır
+      else calGridViewEl.classList.add("pinch-back");
+      void calGridViewEl.offsetWidth;
       calGridViewEl.classList.remove("pinching");
       calGridViewEl.style.transform = "";
       calGridViewEl.style.opacity = "";
-      if (scale > 1.18){
-        // zoom in: the selected day's card opens
-        setCalMode("card");
-      } else {
-        // snapped back to the full month view
-        calGridViewEl.classList.add("pinch-back");
-        setTimeout(function(){ calGridViewEl.classList.remove("pinch-back"); }, 340);
-      }
+      if (!toCard) setTimeout(function(){ calGridViewEl.classList.remove("pinch-back"); }, 340);
       scale = 1;
     }
     calGridViewEl.addEventListener("touchstart", onStart, {passive:false});

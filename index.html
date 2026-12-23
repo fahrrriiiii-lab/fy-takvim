@@ -2131,6 +2131,13 @@
   html body .cal-stage .pcard.pcard.turning .pcard-inner{ --lz:var(--lift,0px); }
   html body .cal-stage .pcard.pcard:is(.turning,.tilting) .pcard-inner{ --rx2:var(--trx,0deg); --ry2:var(--try,0deg); }
   html body .cal-stage .pcard.pcard.press .pcard-inner{ --ps:.955; }
+  /* tarih şeridi durum çubuğundan biraz aşağıda dursun */
+  #calendarScreen .week-dock{ margin-top:1.5rem; }
+  /* ana ekrandan açılınca iPhone yüksekliği kısa hesaplıyor, altta boşluk kalıyordu */
+  @media (display-mode: standalone){
+    html.cal-lock, html.cal-lock body{ height:100vh; }
+    html.cal-lock body{ bottom:auto; }
+  }
 </style>
 </head>
 <body>
@@ -3358,13 +3365,13 @@
     if (stageH < 200) return;
     // the arrows and the hint line are gone: only a small margin is kept
     var room = stageH - 28;
-    var byWidth = STAGE.w * .8 * 1.4;
     var maxW = Math.round(STAGE.w * .8);
-    var h = Math.round(Math.min(byWidth, room, maxW * 1.4));
+    // uzun ekranda kart boşluğu doldurmak için boyuna uzar (eni değişmez)
+    var h = Math.round(Math.min(room, maxW * 1.82));
     if (h < 180) h = 180;
     STAGE.h = h;
     calStageEl.style.setProperty("--card-h", h+"px");
-    calStageEl.style.setProperty("--card-w", Math.round(h / 1.4)+"px");
+    calStageEl.style.setProperty("--card-w", Math.min(maxW, Math.round(h / 1.4))+"px");
   }
 
   function buildCard(dateStr){

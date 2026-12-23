@@ -2138,6 +2138,11 @@
     html.cal-lock, html.cal-lock body{ height:100vh; }
     html.cal-lock body{ bottom:auto; }
   }
+  /* arka plan dokusu kartların alanında bitmesin, ekranın en altına kadar insin */
+  html.cal-lock #calendarScreen .cal-amb{
+    position:fixed; top:0; left:0; right:0; bottom:auto;
+    height:100vh; height:100lvh; border-radius:0;
+  }
 </style>
 </head>
 <body>
@@ -3365,13 +3370,13 @@
     if (stageH < 200) return;
     // the arrows and the hint line are gone: only a small margin is kept
     var room = stageH - 28;
+    var byWidth = STAGE.w * .8 * 1.4;
     var maxW = Math.round(STAGE.w * .8);
-    // uzun ekranda kart boşluğu doldurmak için boyuna uzar (eni değişmez)
-    var h = Math.round(Math.min(room, maxW * 1.82));
+    var h = Math.round(Math.min(byWidth, room, maxW * 1.4));
     if (h < 180) h = 180;
     STAGE.h = h;
     calStageEl.style.setProperty("--card-h", h+"px");
-    calStageEl.style.setProperty("--card-w", Math.min(maxW, Math.round(h / 1.4))+"px");
+    calStageEl.style.setProperty("--card-w", Math.round(h / 1.4)+"px");
   }
 
   function buildCard(dateStr){

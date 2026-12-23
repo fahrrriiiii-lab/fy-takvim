@@ -1,4 +1,4 @@
-/* Cam butonlar: renksiz, ağır akan duvar kağıdı yalnızca butonların İÇİNDE
+/* Cam butonlar: temanın renklerinde, ağır akan duvar kağıdı yalnızca butonların İÇİNDE
    görünür ve cam mercek gibi bükülür. Ekranın arkasına hiçbir şey çizilmez.
    Tek bir gizli WebGL tuvali çizer, her butonun kendi küçük tuvaline kopyalar.
    WebGL yoksa butonlar CSS camı olarak kalır. */
@@ -10,14 +10,17 @@
   var VS = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
   var FS = [
     "precision highp float;",
-    "uniform vec2 size,at;uniform float t,dpr,lit,rad,vh;uniform vec3 base;",
+    "uniform vec2 size,at;uniform float t,dpr,lit,rad,vh;uniform vec3 base,c1;",
     "float wall(vec2 p){",
     "  vec2 q=p/dpr/120.;",
     "  q+=.55*vec2(sin(q.y*1.7+t*.45),cos(q.x*1.4-t*.37));",
     "  q+=.30*vec2(sin(q.y*3.1-t*.29),cos(q.x*2.7+t*.41));",
     "  return pow(.5+.5*sin((q.x+q.y)*4.2),3.);",
     "}",
-    "vec3 paint(vec2 p){return mix(base, vec3(lit>.5?0.:1.), .05+wall(p)*(lit>.5?.20:.34));}",
+    "vec3 paint(vec2 p){",
+    "  vec3 tint=mix(c1, vec3(1.), .25*wall(p));",
+    "  return mix(base, tint, .20+wall(p)*.55);",
+    "}",
     "float box(vec2 p,vec2 h){vec2 d=abs(p)-h+rad;return length(max(d,0.))+min(max(d.x,d.y),0.)-rad;}",
     "void main(){",
     "  vec2 h=size*.5;",
@@ -47,16 +50,24 @@
   gl.enableVertexAttribArray(a);
   gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
   var U = {};
-  ["size","at","t","dpr","lit","rad","vh","base"].forEach(function(n){ U[n] = gl.getUniformLocation(pr, n); });
+  ["size","at","t","dpr","lit","rad","vh","base","c1"].forEach(function(n){ U[n] = gl.getUniformLocation(pr, n); });
 
   var style = document.createElement("style");
   style.textContent = "canvas.lg-wall{position:absolute;left:0;top:0;width:100%;height:100%;z-index:-1;pointer-events:none;border-radius:inherit;margin:0}" +
-    "html body .has-lg.has-lg{isolation:isolate;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}";
+    "html body .has-lg.has-lg{isolation:isolate;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;text-shadow:0 1px 3px rgba(0,0,0,.55)}";
   document.head.appendChild(style);
 
   var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion:reduce)").matches;
   var base = [0,0,0], lit = 0, checked = -1000, last = -1000;
+  var c1 = [.89,.51,.36];   // temanın ana rengi
+  function hex(v, old){
+    v = v.trim().replace("#", "");
+    if (v.length === 3) v = v.replace(/./g, "$&$&");
+    return /^[0-9a-f]{6}$/i.test(v) ? [0,2,4].map(function(i){ return parseInt(v.substr(i,2),16)/255; }) : old;
+  }
   function readColor(){
+    var root = getComputedStyle(document.documentElement);
+    c1 = hex(root.getPropertyValue("--accent"), c1);
     var m = (getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g) || [9,9,11]).map(Number);
     base = [m[0]/255, m[1]/255, m[2]/255];
     lit = (base[0]+base[1]+base[2])/3 > .5 ? 1 : 0;
@@ -68,7 +79,7 @@
     var stage = document.querySelector(".cal-stage");
     if (stage && /\b(dragging|sliding|zooming)\b/.test(stage.className)) return;
     last = now;
-    if (now - checked > 400){ checked = now; readColor(); }
+    if (now - checked > 150){ checked = now; readColor(); }
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     var list = document.querySelectorAll(SEL);
     for (var i = 0; i < list.length; i++){
@@ -97,6 +108,7 @@
       gl.uniform1f(U.rad, Math.min(rad*dpr, W/2, H/2));
       gl.uniform1f(U.vh, src.height);
       gl.uniform3f(U.base, base[0], base[1], base[2]);
+      gl.uniform3f(U.c1, c1[0], c1[1], c1[2]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       var x = cv.getContext("2d");
       x.clearRect(0, 0, W, H);

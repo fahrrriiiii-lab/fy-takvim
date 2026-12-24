@@ -78,6 +78,7 @@
     // kartlar sürüklenirken ya da büyürken çizme, takılmasın
     var stage = document.querySelector(".cal-stage");
     if (stage && /\b(dragging|sliding|zooming)\b/.test(stage.className)) return;
+    if (document.querySelector(".cal-grid-view.pinching, .cal-grid-view.zoom-away, .cal-stage.zoom-wait")) return;
     last = now;
     if (now - checked > 150){ checked = now; readColor(); }
     var dpr = Math.min(2, window.devicePixelRatio || 1);

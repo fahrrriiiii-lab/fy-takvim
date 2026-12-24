@@ -1311,6 +1311,12 @@
   .cal-stage.zooming-in{ animation:stageIn .34s cubic-bezier(.22,.85,.3,1) both; }
   .cal-stage.pinch-back{ transition:transform .34s cubic-bezier(.34,1.4,.64,1), opacity .28s ease; }
   .cal-stage.zooming{ transition:none; }
+  /* karta dönüş: takvim parmağın bıraktığı yerden büyüyüp erir (aniden kaybolmaz) */
+  .cal-grid-view.zoom-away{ opacity:0; transform:scale(1.35); pointer-events:none;
+    transition:transform .34s cubic-bezier(.22,.85,.3,1), opacity .24s ease; }
+  .cal-stage.zoom-wait{ opacity:0; }
+  .cal-stage.zoom-wait .pcard, .cal-stage.zooming-in .pcard{ transition:none !important; }
+  #calendarScreen:has(.zoom-wait, .zooming-in, .zooming-out, .zooming, .pinching) .cal-amb *{ animation-play-state:paused !important; }
   @keyframes stageIn{ from{ transform:scale(.86); opacity:0; } to{ transform:scale(1); opacity:1; } }
   .cal-grid-view .cal-month{
     display:flex;
@@ -4787,7 +4793,8 @@
       markGridSelection();
       // start hidden/small, then flip to shown in the next frame so the
       // transition runs from the exact starting values
-      calGridViewEl.classList.remove("zoom-shown");
+      calGridViewEl.classList.remove("zoom-shown", "zoom-away");
+      calStageEl.classList.remove("zoom-wait", "zooming-in");
       calGridViewEl.classList.add("zoom-hidden");
       calGridViewEl.hidden = false;
       void calGridViewEl.offsetWidth;          // paint once at scale(.88)/opacity 0
@@ -4795,30 +4802,35 @@
       calGridViewEl.classList.add("zoom-shown");
       calStageEl.classList.add("zooming-out");
       if (dockEl) dockEl.classList.add("pinch-out");
-      zoomBusy++;
+      zoomBusy = 1;
       zoomTimer = setTimeout(function(){
         calStageEl.hidden = true;
         calStageEl.classList.remove("zooming-out");
-        zoomBusy = Math.max(0, zoomBusy - 1);
+        zoomBusy = 0;
       }, ZOOM_MS);
     } else {
       // back to the cards: they grow back from the same centre
       calGridViewEl.classList.remove("zoom-shown");
-      calGridViewEl.classList.add("zoom-hidden");
-      calStageEl.hidden = false;
+      calGridViewEl.classList.add("zoom-away");
+      // önce kartları görünmeden hazırla, animasyonu bir kare sonra başlat
       calStageEl.classList.remove("zooming-out");
-      void calStageEl.offsetWidth;              // paint once at the start of stageIn
-      calStageEl.classList.add("zooming-in");
+      calStageEl.classList.add("zoom-wait");
+      calStageEl.hidden = false;
       if (dockEl) dockEl.classList.remove("pinch-out");
       buildDock(false);
       layoutStage(0);
-      zoomBusy++;
-      zoomTimer = setTimeout(function(){
-        calGridViewEl.hidden = true;
-        calGridViewEl.classList.remove("zoom-hidden");
-        calStageEl.classList.remove("zooming-in");
-        zoomBusy = Math.max(0, zoomBusy - 1);
-      }, ZOOM_MS);
+      zoomBusy = 1;
+      requestAnimationFrame(function(){ requestAnimationFrame(function(){
+        if (calMode !== "card") return;
+        calStageEl.classList.remove("zoom-wait");
+        calStageEl.classList.add("zooming-in");
+        zoomTimer = setTimeout(function(){
+          calGridViewEl.hidden = true;
+          calGridViewEl.classList.remove("zoom-away");
+          calStageEl.classList.remove("zooming-in");
+          zoomBusy = 0;
+        }, ZOOM_MS);
+      }); });
     }
   }
 
@@ -5571,6 +5583,6 @@
 
 })();
 </script>
-<script src="glass.js?v=4"></script>
+<script src="glass.js?v=5"></script>
 </body>
 </html>

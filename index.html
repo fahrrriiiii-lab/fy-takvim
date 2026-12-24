@@ -2149,6 +2149,34 @@
     position:fixed; top:0; left:0; right:0; bottom:auto;
     height:100vh; height:100lvh; border-radius:0;
   }
+  /* ---------- beni hatırla ---------- */
+  .remember{ display:flex; align-items:center; justify-content:center; gap:.55rem; margin:.9rem auto 0; font-size:.8rem; color:var(--muted); cursor:pointer; position:relative; }
+  .remember input{ position:absolute; opacity:0; width:1px; height:1px; }
+  .remember-box{ width:18px; height:18px; border-radius:6px; border:1px solid rgba(255,255,255,.3); display:grid; place-items:center; font-size:12px; line-height:1; }
+  .remember input:checked + .remember-box{ background:var(--accent); border-color:var(--accent); }
+  .remember input:checked + .remember-box::after{ content:"✓"; color:#15110e; font-weight:700; }
+  .remember input:focus-visible + .remember-box{ outline:2px solid var(--accent); outline-offset:2px; }
+  .logout{ display:block; margin:1.1rem auto 0; background:none; border:0; color:var(--muted); font:inherit; font-size:.8rem; text-decoration:underline; cursor:pointer; }
+  /* ---------- alt cam menü ---------- */
+  #calendarScreen .tabbar{
+    position:relative; z-index:5; flex:0 0 auto; align-self:center;
+    display:grid; grid-template-columns:repeat(4,1fr); gap:2px;
+    width:min(100% - 24px, 380px); box-sizing:border-box; padding:5px; margin-bottom:4px;
+    border-radius:999px; border:1px solid rgba(255,255,255,.12);
+    background:rgba(32,30,48,.55);
+    -webkit-backdrop-filter:blur(18px) saturate(180%); backdrop-filter:blur(18px) saturate(180%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 16px 30px -14px rgba(0,0,0,.9);
+  }
+  .tab{ display:flex; flex-direction:column; align-items:center; gap:2px; padding:7px 0 6px; border:0; border-radius:999px; background:transparent; color:#fff; font:inherit; font-size:.6rem; letter-spacing:.02em; text-decoration:none; cursor:pointer; position:relative; transition:background .25s ease, transform .2s ease; -webkit-tap-highlight-color:transparent; }
+  .tab svg{ width:23px; height:23px; }
+  .tab.is-on{ background:rgba(255,255,255,.17); }
+  .tab:active{ transform:scale(.93); background:rgba(255,255,255,.12); }
+  .tab.has-new::after{ content:""; position:absolute; top:6px; right:calc(50% - 17px); width:9px; height:9px; border-radius:50%; background:#ff3b30; }
+  .tab .ic-card{ display:none; }
+  .tab.to-card .ic-card{ display:block; }
+  .tab.to-card .ic-grid{ display:none; }
+  /* menü yerini alsın, kartlar kalan alanın tam ortasında dursun */
+  html.cal-lock #calendarScreen .cal-stage{ height:auto; min-height:0; flex:1 1 0; }
 </style>
 </head>
 <body>
@@ -2212,13 +2240,10 @@
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>
       </button>
     </div>
+    <label class="remember"><input type="checkbox" id="rememberMe" checked><span class="remember-box" aria-hidden="true"></span>Beni hatırla</label>
     <p class="gate-error" id="passwordError" role="status" aria-live="polite"></p>
 
     <button class="gate-submit" id="passwordSubmit" type="button">Gir</button>
-    <div class="gate-actions">
-      <a class="gate-games" href="oyunlar.html">OYUNLAR</a>
-      <button class="gate-theme" id="themeBtn" type="button">Tema</button>
-    </div>
   </div>
 </div>
 <!-- Theme sheet: opened by the password screen's "Tema" button, with the
@@ -2237,6 +2262,7 @@
     <button class="btn reveal-row" id="customThemeSave" type="button" style="--i:6">Kendi temamı kaydet</button>
     <p class="save-note reveal-row" id="customThemeHint" style="--i:7"></p>
   </div>
+  <button class="logout reveal-row" id="logoutBtn" type="button" style="--i:8">Çıkış yap (beni unut)</button>
 </div>
 
 <div class="stage">
@@ -2349,6 +2375,12 @@
       </div>
 
     </div>
+    <nav class="tabbar" aria-label="Menü">
+      <a class="tab" href="oyunlar.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4M15.5 11.5h.01M17.8 13.7h.01"/></svg><span>Oyunlar</span></a>
+      <button class="tab" id="tabCapsule" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(45 12 12)"><rect x="7.5" y="2.5" width="9" height="19" rx="4.5"/><path d="M7.5 12h9"/></g></svg><span>Kapsül</span></button>
+      <button class="tab is-on" id="tabView" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ic-grid"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></g><g class="ic-card"><rect x="6" y="3.5" width="12" height="17" rx="3"/><path d="M3 7v10M21 7v10M10 12h4"/></g></svg><span id="tabViewLabel">Takvim</span></button>
+      <button class="tab" id="tabTheme" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.9 2-1.9 0-1.3-1-1.5-1-2.6 0-1 .8-1.6 1.9-1.6H17a4 4 0 0 0 4-4C21 6.500 17 3 12 3Z"/><path d="M7.500 12h.01M9.500 8h.01M14.500 7.500h.01"/></svg><span>Tema</span></button>
+    </nav>
   </section>
 
 </div>
@@ -2791,6 +2823,20 @@
     var val = (pwInput.value || "").trim();
     var matched = PASSWORDS[val];
     if (matched){
+      var rm = document.getElementById("rememberMe");
+      try{
+        if (rm && rm.checked) localStorage.setItem(REMEMBER_KEY, matched);
+        else localStorage.removeItem(REMEMBER_KEY);
+      }catch(e){}
+      enterAs(matched);
+    } else {
+      pwError.textContent = "Şifre yanlış, tekrar dene.";
+      pwInput.value = "";
+      pwInput.focus();
+    }
+  }
+  var REMEMBER_KEY = "fy_remember_role";
+  function enterAs(matched){
       role = matched;
       try{ window.__fyRole = matched; }catch(e){}
       passwordScreen.hidden = true;
@@ -2808,11 +2854,6 @@
       if ("Notification" in window && Notification.permission === "default"){
         try{ Notification.requestPermission().then(function(){ setupNotifications(); }); }catch(e){}
       }
-    } else {
-      pwError.textContent = "Şifre yanlış, tekrar dene.";
-      pwInput.value = "";
-      pwInput.focus();
-    }
   }
   // Show/hide the password, so a typo on a phone is visible instead of a guess.
   var pwToggle = document.getElementById("pwToggle");
@@ -3071,7 +3112,39 @@
     renderMonth(null);
     showCard();
     selectDay(TODAY);
+    syncViewTab();
+    if (preferredView() === "grid") setCalMode("grid");
+    if (window.fyCapsule && currentRole()) window.fyCapsule.refresh(currentRole());
   }
+
+  /* ---------------- alt menü ---------------- */
+  var VIEW_KEY = "fy_view";
+  function preferredView(){
+    try{ return localStorage.getItem(VIEW_KEY) === "grid" ? "grid" : "card"; }catch(e){ return "card"; }
+  }
+  // düğme, basınca geçilecek görünümü gösterir
+  function syncViewTab(){
+    var b = document.getElementById("tabView");
+    var grid = calMode === "grid";
+    b.classList.toggle("to-card", grid);
+    document.getElementById("tabViewLabel").textContent = grid ? "Kart" : "Takvim";
+  }
+  document.getElementById("tabView").addEventListener("click", function(){
+    if (zoomBusy) return;
+    var next = calMode === "grid" ? "card" : "grid";
+    try{ localStorage.setItem(VIEW_KEY, next); }catch(e){}
+    setCalMode(next);
+  });
+  document.getElementById("tabTheme").addEventListener("click", function(){
+    openSheet(document.getElementById("themeSheet"));
+  });
+  document.getElementById("tabCapsule").addEventListener("click", function(){
+    if (window.fyCapsule) window.fyCapsule.open(currentRole(), this);
+  });
+  document.getElementById("logoutBtn").addEventListener("click", function(){
+    try{ localStorage.removeItem(REMEMBER_KEY); }catch(e){}
+    location.reload();
+  });
 
   // dir: "next" / "prev" for the slide-in direction, null on first render.
   function renderMonth(dir){
@@ -4779,6 +4852,7 @@
     if (mode === calMode) return;
     settleForZoom();
     calMode = mode;
+    syncViewTab();
     clearTimeout(zoomTimer);
     clearTimeout(setCalMode._t);
 
@@ -5525,6 +5599,16 @@
     if (e.key === "Escape"){ closeReactBar(); hideReactTip(); }
   });
 
+  /* ---------------- beni hatırla: şifre sorulmadan giriş ---------------- */
+  (function(){
+    if (location.hash === "#fytest") return;
+    var saved = null;
+    try{ saved = localStorage.getItem(REMEMBER_KEY); }catch(e){}
+    if (saved !== "fahri" && saved !== "yagmur") return;
+    passwordScreen.hidden = true;
+    Promise.resolve(window.fyIntroDone).then(function(){ enterAs(saved); });
+  })();
+
   /* ---------- test harness (opened only with #fytest) ----------
      Lets the fixes be checked on a real phone: which emoji is drawn on the
      front, whether a hold turned the card, and whether the drag follows the
@@ -5583,6 +5667,7 @@
 
 })();
 </script>
+<script src="capsule.js?v=1"></script>
 <script src="glass.js?v=5"></script>
 </body>
 </html>

@@ -220,7 +220,10 @@
       inset 0 10px 12px -10px rgba(255,255,255,.35),
       0 10px 22px -10px rgba(0,0,0,.8);
   }
+  /* aydınlık (krem) mod: seçim günlükten gelir */
+  html[data-mode="light"]{ --bg:#f3ecdf; --bg-2:#ede4d3; --fg:#2b241d; --muted:#7a6e60; --card:#fbf7ef; --card-2:#f0e8da; --line:rgba(43,36,29,.13); color-scheme:light; }
 </style>
+<script>try{ if (localStorage.getItem("fy_mode") === "light") document.documentElement.setAttribute("data-mode","light"); }catch(e){}</script>
 <script>
   /* Günlükteki (index.html) tema seçimini burada da kullan. */
   (function(){

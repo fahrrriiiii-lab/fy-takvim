@@ -88,7 +88,7 @@
   #pongCanvas{display:block;width:100%;height:auto;touch-action:none}
   .pong-hint{text-align:center;color:var(--muted);font-size:.78rem;margin-top:10px}
 
-  /* ---- şifre kapısı ---- */
+  /* ---- kim olduğunu seçme ekranı ---- */
   #gate{max-width:380px;margin:8vh auto 0;text-align:center}
   #gate .brandbig{font-family:Georgia,serif;font-size:2rem;letter-spacing:.02em}
   #gate .sub{color:var(--muted);font-size:.85rem;margin:.5rem 0 1.6rem}
@@ -281,11 +281,9 @@
   <!-- ============ ŞİFRE KAPISI ============ -->
   <div id="gate">
     <div class="brandbig">fy.</div>
-    <p class="sub">Oyunlar için şifreni gir</p>
-    <input class="pw" id="pwInput" type="password" inputmode="text" autocomplete="current-password"
-           autocapitalize="off" spellcheck="false" placeholder="Şifre">
-    <p class="err" id="pwErr" role="status" aria-live="polite"></p>
-    <button class="gate-btn" id="pwGo" type="button">Gir</button>
+    <p class="sub">Sen kimsin?</p>
+    <button class="gate-btn" id="pickFahri" type="button">Fahri</button>
+    <button class="gate-btn" id="pickYagmur" type="button" style="margin-top:.8rem">Yağmur</button>
   </div>
 
   <!-- ============ BEKLEME ODASI ============ -->
@@ -532,7 +530,6 @@
   }
 
   /* ================= giriş + canlı eşleşme ================= */
-  var PASSWORDS = { "fahri728": "fahri", "yagmur728": "yagmur", "yağmur728": "yagmur" };
   var NAMES = { fahri: "Fahri", yagmur: "Yağmur" };
   var me = null;              // "fahri" | "yagmur"
   var db = null, roomRef = null, roomUnsub = null, lobbyTimer = 0;
@@ -613,7 +610,7 @@
     if (both){
       msg.innerHTML = "<b>" + NAMES[o] + "</b> da odada! Hazırsınız.";
     } else {
-      msg.textContent = NAMES[o] + " bekleniyor… O da şifresiyle girince burada görünecek.";
+      msg.textContent = NAMES[o] + " bekleniyor… O da oyunlara girince burada görünecek.";
     }
     $("lobbySpin").style.display = both ? "none" : "block";
     $("lobbyWho").textContent = NAMES[me] + " olarak girdin";
@@ -651,21 +648,9 @@
     startLobbyLoop();
   }
 
-  function tryPassword(){
-    var val = ($("pwInput").value || "").trim();
-    var role = PASSWORDS[val];
-    if (role){
-      $("pwErr").textContent = "";
-      enterLobby(role);
-    } else {
-      $("pwErr").textContent = "Şifre yanlış, tekrar dene.";
-      $("pwInput").value = "";
-      $("pwInput").focus();
-    }
-  }
-
-  $("pwGo").addEventListener("click", tryPassword);
-  $("pwInput").addEventListener("keydown", function(e){ if (e.key === "Enter") tryPassword(); });
+  // şifre yok: günlükteki giriş hatırlanır, bilinmiyorsa isim seçilir
+  $("pickFahri").addEventListener("click", function(){ enterLobby("fahri"); });
+  $("pickYagmur").addEventListener("click", function(){ enterLobby("yagmur"); });
   $("backLobby").addEventListener("click", function(){
     if (me) { show("lobby"); }
     else { show("gate"); }
@@ -678,7 +663,7 @@
   function voteDoc(){ return db.collection("game").doc("vote"); }
 
   function vote(d){
-    if (!db || !me){ $("voteNote").textContent = "Oy vermek için şifreyle girmen gerekiyor."; return; }
+    if (!db || !me){ $("voteNote").textContent = "Oy vermek için önce kim olduğunu seç."; return; }
     myVote = d;
     var payload = { round: Date.now(), by: me };
     payload["v_" + me] = d;
@@ -790,7 +775,6 @@
     stopLobby();
     me = null;
     try{ localStorage.removeItem(ROLE_KEY); }catch(e){}
-    $("pwInput").value = "";
     show("gate");
   });
 
@@ -980,7 +964,7 @@
   function xoxOnlineStart(){
     var line = $("xoxOnline");
     if (!db || !me){
-      if (line){ line.style.display = "block"; line.textContent = "Online oyun için şifreyle girmen gerekiyor."; }
+      if (line){ line.style.display = "block"; line.textContent = "Online oyun için önce kim olduğunu seç."; }
       return;
     }
     if (line){
@@ -1416,7 +1400,7 @@
     pong.writeOk = 0; pong.writeErr = 0; pong.lastWriteErrMsg = null;
     pong.lastApply = null; pong.subErr = null; pong.onlineStartedAt = Date.now();
     if (!db || !me){
-      if (line){ line.style.display = "block"; line.textContent = "Online oyun için şifreyle girmen gerekiyor."; }
+      if (line){ line.style.display = "block"; line.textContent = "Online oyun için önce kim olduğunu seç."; }
       return;
     }
     pong.online = true;
@@ -1959,7 +1943,7 @@
     function openScreen(){
       try{
         var saved = null;
-        try{ saved = localStorage.getItem(ROLE_KEY); }catch(e){}
+        try{ saved = localStorage.getItem(ROLE_KEY) || localStorage.getItem("fy_remember_role"); }catch(e){}
         if (saved === "fahri" || saved === "yagmur"){
           try{ enterLobby(saved); }
           catch(e){ toGate(); }        // lobi kurulamazsa şifre ekranına düş

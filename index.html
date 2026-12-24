@@ -2838,6 +2838,8 @@
   var REMEMBER_KEY = "fy_remember_role";
   function enterAs(matched){
       role = matched;
+      // oyunlar sayfası kim olduğunu buradan bilir, şifre sormaz
+      try{ localStorage.setItem("fyGameRole", matched); }catch(e){}
       try{ window.__fyRole = matched; }catch(e){}
       passwordScreen.hidden = true;
       if (matched === "yagmur"){

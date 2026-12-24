@@ -2177,6 +2177,13 @@
   .tab.to-card .ic-grid{ display:none; }
   /* menü yerini alsın, kartlar kalan alanın tam ortasında dursun */
   html.cal-lock #calendarScreen .cal-stage{ height:auto; min-height:0; flex:1 1 0; }
+  /* emoji çubuğu: parmağın altındaki yumuşakça büyür */
+  .react-bar{ touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  .react-bar .react-opt{ flex:1 1 0; min-width:0; touch-action:none; }
+  .react-bar.ready .react-opt{ transition:transform .22s cubic-bezier(.2,.9,.3,1.2), background .16s ease; transition-delay:0s; }
+  .react-bar.open .react-opt.near{ transform:scale(1.14) translateY(-3px); }
+  .react-bar.open .react-opt.hot{ transform:scale(1.55) translateY(-9px); }
+  @media (prefers-reduced-motion:reduce){ .react-bar.ready .react-opt{ transition:none; } }
 </style>
 </head>
 <body>
@@ -3846,6 +3853,7 @@
     spinCard(c);
   }
   function closeBack(c){
+    closeReactBar();
     cardFlipped = false;
     cardWho = null;
     c.el.classList.remove("flipped");
@@ -4852,6 +4860,7 @@
   // only a transform + opacity swap — no reflow, no layout jump.
   function setCalMode(mode){
     if (mode === calMode) return;
+    closeReactBar();
     settleForZoom();
     calMode = mode;
     syncViewTab();
@@ -5232,6 +5241,7 @@
       b.setAttribute("aria-label", em);
       b.addEventListener("click", function(e){
         e.stopPropagation();
+        if (Date.now() - reactSlidAt < 500) return;   // kaydırarak zaten seçildi
         pickReact(em);
       });
       reactBarEl.appendChild(b);
@@ -5248,7 +5258,8 @@
     // the date/who/note the tray was opened for are read by pickReact() when
     // an emoji is chosen, so they are cleared after the choice, not here
     setTimeout(function(){
-      if (!el.classList.contains("open")){ el.hidden = true; el.classList.remove("closing"); }
+      if (el.classList.contains("open")) return;   // bu arada yeniden açıldı
+      el.hidden = true; el.classList.remove("closing");
       reactBarDate = null; reactBarWho = null; reactBarNote = null;
     }, 180);
   }
@@ -5273,7 +5284,7 @@
     // the tray floats over the card, just above the name it is for — near the
     // thumb, and always inside the screen
     var r = c.el.getBoundingClientRect();
-    var w = Math.min(320, Math.max(244, r.width - 26));
+    var w = Math.min(window.innerWidth - 20, Math.max(312, Math.min(340, r.width - 16)));
     reactBarEl.style.width = w + "px";
     reactBarEl.hidden = false;
     reactBarEl.classList.remove("closing");
@@ -5312,10 +5323,56 @@
     reactBarEl.style.left = Math.round(left) + "px";
     reactBarEl.style.top = Math.round(top) + "px";
     void reactBarEl.offsetWidth;
+    reactBarEl.classList.remove("ready");
     reactBarEl.classList.add("open");
+    setTimeout(function(){ if (reactBarEl) reactBarEl.classList.add("ready"); }, 420);
     if (navigator.vibrate) { try{ navigator.vibrate(12); }catch(e){} }
     return true;
   }
+
+  /* parmağı emojilerin üstünde kaydır: altındaki büyür, bırakınca seçilir */
+  var reactSlidAt = 0;
+  (function(){
+    var sx = null, sy = null, live = false, hot = null;
+    function open(){ return reactBarEl && !reactBarEl.hidden && reactBarEl.classList.contains("open"); }
+    function reset(){ if (reactBarEl) setHot(null); sx = sy = null; live = false; hot = null; }
+    function setHot(el){
+      if (el === hot) return;
+      reactBarEl.querySelectorAll(".react-opt").forEach(function(b){ b.classList.remove("hot","near"); });
+      hot = el;
+      if (!el) return;
+      el.classList.add("hot");
+      if (el.previousElementSibling) el.previousElementSibling.classList.add("near");
+      if (el.nextElementSibling) el.nextElementSibling.classList.add("near");
+      if (navigator.vibrate) { try{ navigator.vibrate(4); }catch(e){} }
+    }
+    function under(x, y){
+      var r = reactBarEl.getBoundingClientRect();
+      if (y < r.top - 56 || y > r.bottom + 40 || x < r.left - 12 || x > r.right + 12) return null;
+      var opts = reactBarEl.querySelectorAll(".react-opt");
+      var i = Math.floor((x - r.left) / r.width * opts.length);
+      return opts[Math.max(0, Math.min(opts.length - 1, i))];
+    }
+    window.addEventListener("pointerdown", function(e){
+      if (!open() || !e.target.closest || !e.target.closest(".react-bar")) return;
+      sx = e.clientX; sy = e.clientY; live = true;
+      setHot(under(e.clientX, e.clientY));
+    }, true);
+    window.addEventListener("pointermove", function(e){
+      if (!open()){ if (sx !== null) reset(); return; }
+      if (e.pointerType === "mouse" && !e.buttons) return;
+      // basılı tutarak açıldıysa: parmak yerinden oynayana kadar seçme
+      if (sx === null){ sx = e.clientX; sy = e.clientY; return; }
+      if (!live && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) live = true;
+      if (live) setHot(under(e.clientX, e.clientY));
+    }, true);
+    window.addEventListener("pointerup", function(){
+      var pick = open() && live ? hot : null;
+      reset();
+      if (pick){ reactSlidAt = Date.now(); pickReact(pick.textContent); }
+    }, true);
+    window.addEventListener("pointercancel", reset, true);
+  })();
 
   function dbg(){
     try{

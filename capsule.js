@@ -20,7 +20,7 @@
     ".kp-turn{position:absolute;inset:0;transform:rotate(98deg);transition:transform .6s cubic-bezier(.45,.05,.2,1)}",
     ".kp.up .kp-turn{transform:rotate(0deg)}",
     ".kp-body,.kp-lid{position:absolute;left:0;top:0;width:150px;height:290px;overflow:visible;pointer-events:none}",
-    ".kp-body{z-index:3;filter:drop-shadow(0 18px 18px rgba(0,0,0,.7))}",
+    ".kp-body{z-index:3;filter:drop-shadow(5px 7px 0 rgba(0,0,0,.45))}",
     ".kp-lid{z-index:4;transform-origin:6px 66px;transition:transform .55s cubic-bezier(.3,1.25,.45,1)}",
     ".kp.open .kp-lid{transform:translate(-30px,-88px) rotate(-36deg)}",
     ".kp-slip{position:absolute;left:35px;width:80px;height:110px;top:96px;border-radius:6px;background:#f4eee2;box-shadow:0 6px 16px rgba(0,0,0,.4);z-index:2;opacity:0;transition:transform .5s cubic-bezier(.22,.9,.3,1),opacity .15s ease}",
@@ -48,40 +48,50 @@
 
   var root, el = {}, list = [], me = null, origin = null, run = 0, pending = null;
 
-  /* parlak çelik kapsül: üstteki uç (kapak + flanş + cıvatalar) sökülüp kalkar */
-  function grad(id, stops){
-    return '<linearGradient id="'+id+'" x1="0" y1="0" x2="1" y2="0">'+stops.map(function(c){
-      return '<stop offset="'+c[0]+'" stop-color="'+c[1]+'"/>';
-    }).join("")+'</linearGradient>';
+  /* elle çizilmiş kapsül: mürekkep çizgileri, düz renk, tarama gölge.
+     Üstteki uç (kapak + halka) sökülüp kalkar. */
+  var INK = "#2b241d", PAPER = "#f1e8d6", ACC = "var(--accent,#e2835d)";
+  function shape(d, fill, w){
+    return '<path d="'+d+'" style="fill:'+fill+'" stroke="'+INK+'" stroke-width="'+(w||3.2)+'" stroke-linejoin="round" stroke-linecap="round"/>';
   }
-  function bolts(y, dir){
-    return [12, 30, 63, 87, 120, 138].map(function(x, i){
-      var h = (i === 2 || i === 3) ? 8 : 11, top = dir < 0 ? y - h : y;
-      return '<rect x="'+(x-5)+'" y="'+top+'" width="10" height="'+h+'" rx="'+(dir<0?4:4)+'" fill="url(#kpBolt)" stroke="#2c2d31" stroke-width=".8"/>'+
-             '<rect x="'+(x-6.5)+'" y="'+(dir<0 ? y-4 : y)+'" width="13" height="4" rx="1" fill="url(#kpBolt)" stroke="#2c2d31" stroke-width=".6"/>';
+  function line(d, w, o, color){
+    return '<path d="'+d+'" fill="none" stroke="'+(color||INK)+'" stroke-width="'+(w||1.4)+'" stroke-linecap="round" opacity="'+(o||1)+'"/>';
+  }
+  function rivets(y){
+    return [20, 47, 76, 104, 130].map(function(x, i){
+      var dy = i % 2 ? .6 : -.4;
+      return '<circle cx="'+x+'" cy="'+(y+dy)+'" r="3.6" fill="'+PAPER+'" stroke="'+INK+'" stroke-width="2"/>'+
+             line('M'+(x-1.6)+' '+(y+dy+1.4)+' L'+(x+1.6)+' '+(y+dy-1.4), 1.2);
     }).join("");
   }
-  function flange(y){
-    return '<rect x="2" y="'+y+'" width="146" height="14" rx="7" fill="url(#kpRim)" stroke="#27282c" stroke-width="1"/>'+
-           '<rect x="8" y="'+(y+3)+'" width="134" height="2" rx="1" fill="#fff" opacity=".55"/>';
+  function ring(y){
+    return shape('M9 '+(y+1)+' C40 '+(y-1.5)+' 108 '+(y+1.5)+' 141 '+y+' C148 '+(y+1)+' 148 '+(y+15)+' 141 '+(y+16)+
+                 ' C104 '+(y+14.5)+' 46 '+(y+17.5)+' 9 '+(y+15.5)+' C2 '+(y+14)+' 2 '+(y+3)+' 9 '+(y+1)+' Z', ACC) +
+           rivets(y+8);
   }
   var BODY_SVG =
-    '<svg class="kp-body" viewBox="0 0 150 290" aria-hidden="true"><defs>'+
-      grad("kpMetal", [[0,"#3d3e43"],[.1,"#d9dbde"],[.2,"#fbfcfd"],[.34,"#8c8e93"],[.55,"#38393e"],[.7,"#77797f"],[.86,"#e7e9ec"],[1,"#54555a"]])+
-      grad("kpRim",   [[0,"#55565b"],[.16,"#ffffff"],[.4,"#85878c"],[.62,"#404146"],[.84,"#e4e6e9"],[1,"#5a5b60"]])+
-      grad("kpBolt",  [[0,"#2f3034"],[.35,"#f1f2f4"],[.65,"#7b7d82"],[1,"#2f3034"]])+
-    '</defs>'+
-      '<rect x="24" y="66" width="102" height="168" fill="url(#kpMetal)"/>'+
-      '<ellipse cx="75" cy="66" rx="51" ry="8" fill="#0c0c0f" stroke="#c9cbcf" stroke-width="2"/>'+
-      '<path d="M30 246 H120 V264 L108 282 H42 L30 264 Z" fill="url(#kpMetal)" stroke="#2c2d31" stroke-width="1"/>'+
-      bolts(246, 1) + flange(232) +
-      '<text transform="translate(82 150) rotate(-90)" text-anchor="middle" font-family="\'Snell Roundhand\',\'Apple Chancery\',\'Dancing Script\',cursive" font-size="25" font-weight="700" fill="#c9a055" stroke="#6b4f1e" stroke-width=".4">Time capsule</text>'+
+    '<svg class="kp-body" viewBox="0 0 150 290" aria-hidden="true">'+
+      shape('M25 66 C23.5 118 26.5 178 24.5 234 L125.5 233 C123.5 176 127 120 125 66 Z', PAPER) +
+      line('M106 88 L120 78 M105 100 L121 89 M108 109 L121 100 M106 196 L121 185 M105 208 L121 197 M108 217 L121 208 M107 226 L119 218', 1.6, .55) +
+      line('M36 84 C35 112 36.5 130 35.5 150 M35.8 160 L35.6 172', 3, .9, "#fff") +
+      line('M29 70 C28 120 30 180 28.6 229', 1, .5) +
+      '<ellipse cx="75" cy="66" rx="50" ry="8" fill="#171310" stroke="'+INK+'" stroke-width="3"/>'+
+      shape('M31 248 C30 272 48 284 75 284 C103 285 120 271 119 247 Z', ACC) +
+      line('M44 258 C47 270 56 276 66 278', 2.6, .8, "#fff") +
+      ring(232) +
+      '<g transform="translate(83 150) rotate(-90)">'+
+        '<text text-anchor="middle" font-family="\'Bradley Hand\',\'Noteworthy\',\'Caveat\',cursive" font-size="21" font-weight="700" fill="'+INK+'">zaman kapsülü</text>'+
+        line('M-52 9 C-24 6 18 13 50 8', 1.8, .85) +
+        '<path transform="translate(-66 25)" d="M66 -5 C62 -11 54 -8 58 -1 L66 6 L74 -1 C78 -8 70 -11 66 -5 Z" style="fill:'+ACC+'" stroke="'+INK+'" stroke-width="2" stroke-linejoin="round"/>'+
+      '</g>'+
     '</svg>';
   var LID_SVG =
     '<svg class="kp-lid" viewBox="0 0 150 290" aria-hidden="true">'+
-      '<path d="M42 6 H108 L120 24 V54 H30 V24 Z" fill="url(#kpMetal)" stroke="#2c2d31" stroke-width="1"/>'+
-      '<path d="M42 6 H108 L120 24 H30 Z" fill="#fff" opacity=".18"/>'+
-      bolts(54, -1) + flange(52) +
+      shape('M31 54 C29 25 47 8 75 8 C104 7 121 26 119 54 Z', ACC) +
+      line('M43 42 C45 29 54 21 65 18', 2.8, .85, "#fff") +
+      shape('M66 9 C65 -2 85 -2 84 9', 'none', 3) +
+      line('M100 30 L110 24 M101 39 L114 31 M104 47 L115 41', 1.6, .55) +
+      ring(52) +
     '</svg>';
 
   function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }

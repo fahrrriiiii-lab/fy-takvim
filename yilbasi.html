@@ -13,7 +13,7 @@
   #stage { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; opacity: 0; transition: opacity .5s ease; }
   #stage.show { opacity: 1; }
   #paper { position: relative; width: min(480px, 86vw); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
-  #paperCanvas { display: block; width: 100%; height: auto; filter: drop-shadow(0 18px 28px rgba(0, 0, 0, .55)) drop-shadow(0 0 24px rgba(255, 196, 120, .18)); }
+  #paperCanvas { display: block; width: 100%; height: auto; }
   #hint { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: #ffe6bb; font-size: 12px; letter-spacing: .28em; text-transform: uppercase; opacity: 0; transition: opacity .4s ease; pointer-events: none; }
   #hint.show { opacity: .9; }
   #hint .arrow { display: inline-block; animation: hintSlide 1.6s ease-in-out infinite; }
@@ -79,7 +79,7 @@ const MESSAGES = [
 
 // ---------------------------------------------------------------- sahne
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(1.5, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 document.body.appendChild(renderer.domElement);
@@ -593,7 +593,7 @@ function paperMove(e) {
   if (!PR.drag) return;
   const w = paperCanvas.clientWidth, dx = Math.max(0, e.clientX - PR.x0), dy = Math.max(0, e.clientY - PR.y0);
   PR.open = Math.min(0.99, Math.max(PR.base, PR.base + (dx + dy * 0.3) / (w * 0.55)));
-  drawPaper(); placeTrack();
+  if (!PR.raf) PR.raf = requestAnimationFrame(() => { PR.raf = 0; drawPaper(); placeTrack(); });
   if (PR.open >= 0.98) finishPaper();
 }
 function paperUp() {
@@ -604,8 +604,9 @@ function paperUp() {
 function finishPaper() {
   if (PR.drag) PR.drag = false;
   if (PR.finishing) return; PR.finishing = true;
-  const step = () => { PR.open = Math.min(1, PR.open + 0.028); drawPaper(); placeTrack();
-    if (PR.open < 1) requestAnimationFrame(step);
+  const from = PR.open, began = performance.now(), dur = 250 + 450 * (1 - from);
+  const step = () => { const k = Math.min(1, (performance.now() - began) / dur); PR.open = from + (1 - from) * (1 - Math.pow(1 - k, 3)); drawPaper(); placeTrack();
+    if (k < 1) requestAnimationFrame(step);
     else { PR.finishing = false; PR.base = 1; UI.hint.classList.remove('show'); trackEl.classList.remove('show'); UI.close.classList.add('show'); } };
   requestAnimationFrame(step);
 }
@@ -747,7 +748,8 @@ renderer.setAnimationLoop(() => {
   // kapatma sırasında rulo kartı küçülerek kaybolur (rulo kutuya döner)
   if (state === 'closing' && UI.stage.style.opacity === '') { UI.stage.style.opacity = '0'; }
   if (state === 'reading' || state === 'roll') { /* OrbitControls kapalı, kart etkileşimli */ }
-  controls.update(); composer.render();
+  controls.update();
+  if (state !== 'reading') composer.render();   // mektup açılırken sahne son karede kalır, kağıt akıcı olur
 });
 </script>
 </body>

@@ -2922,6 +2922,12 @@
 
   function tryPassword(){
     var val = (pwInput.value || "").trim();
+    if (val === "admin728"){
+      try{ sessionStorage.setItem("fy_admin", "1"); }catch(e){}
+      pwInput.value = "";
+      location.href = "admin.html";
+      return;
+    }
     var matched = PASSWORDS[val];
     if (matched){
       var rm = document.getElementById("rememberMe");

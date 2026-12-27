@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Yönetim · fy.</title>
+<style>
+  :root{ --bg:#08080a; --card:#141318; --fg:#f4f2ee; --muted:#9a97a1; --accent:#e2835d; --line:rgba(255,255,255,.1); }
+  html[data-mode="light"]{ --bg:#f5efe4; --card:#fffaf0; --fg:#2a2420; --muted:#766c62; --accent:#b4572f; --line:rgba(0,0,0,.12); }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; background:var(--bg); color:var(--fg); font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+  main{ max-width:520px; margin:0 auto; padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(32px + env(safe-area-inset-bottom,0px)); }
+  header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+  h1{ font:600 24px Georgia,serif; margin:0; }
+  h2{ font-size:13px; font-weight:600; color:var(--muted); margin:0 0 10px; }
+  section{ background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px; margin-bottom:12px; }
+  label{ display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  input,textarea,select{ width:100%; background:transparent; color:var(--fg); border:1px solid var(--line); border-radius:12px; padding:11px 12px; font:inherit; font-size:16px; }
+  select option{ color:#000; }
+  textarea{ min-height:84px; resize:vertical; }
+  button,a.btn{ appearance:none; border:1px solid var(--line); background:transparent; color:var(--fg); border-radius:999px; padding:9px 14px; font:inherit; font-size:14px; cursor:pointer; text-decoration:none; display:inline-block; }
+  button.main{ width:100%; margin-top:14px; background:var(--accent); border-color:transparent; color:#fff; font-weight:600; padding:13px; }
+  button:disabled{ opacity:.5; }
+  :focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .chips{ display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
+  .row{ display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-top:1px solid var(--line); }
+  .row:first-child{ border-top:0; }
+  .row > div{ min-width:0; overflow-wrap:anywhere; }
+  .sub{ color:var(--muted); font-size:13px; }
+  #msg{ min-height:20px; margin-top:10px; font-size:14px; }
+</style>
+</head>
+<body>
+<script>try{ if (localStorage.getItem("fy_mode")==="light") document.documentElement.setAttribute("data-mode","light"); }catch(e){}</script>
+<main>
+  <header><h1>Yönetim</h1><a class="btn" href="index.html">Takvime dön</a></header>
+
+  <section id="gate">
+    <form id="gateForm">
+      <label for="pw">Yönetici şifresi</label>
+      <input id="pw" type="password" autocomplete="current-password" autocapitalize="none">
+      <button class="main" type="submit">Giriş</button>
+      <div id="gateErr" class="sub" role="alert"></div>
+    </form>
+  </section>
+
+  <div id="panel" hidden>
+    <section>
+      <h2>Bildirim gönder</h2>
+      <form id="send">
+        <label for="to">Kime</label>
+        <select id="to"><option value="yagmur">Yağmur</option><option value="fahri">Fahri (deneme)</option><option value="both">İkimize</option></select>
+        <label>Hazır mesajlar</label>
+        <div class="chips" id="chips"></div>
+        <label for="title">Başlık</label>
+        <input id="title" maxlength="80" value="İkimizin Günlüğü" required>
+        <label for="body">Mesaj</label>
+        <textarea id="body" maxlength="300" required></textarea>
+        <label for="when">Ne zaman (boşsa hemen)</label>
+        <input id="when" type="datetime-local">
+        <button class="main" type="submit" id="sendBtn">Gönder</button>
+        <div id="msg" role="status"></div>
+        <div class="sub">Bildirim en geç 10 dakika içinde gider.</div>
+      </form>
+    </section>
+
+    <section><h2>Gönderilenler ve bekleyenler</h2><div id="list" class="sub">Yükleniyor…</div></section>
+    <section><h2>Telefonlar</h2><div id="devices" class="sub">Yükleniyor…</div></section>
+    <section><h2>Günlük</h2><div id="stats" class="sub">Yükleniyor…</div></section>
+    <section>
+      <h2>Kısayollar</h2>
+      <div class="chips">
+        <a class="btn" href="yilbasi.html">Yılbaşı hediyesini izle</a>
+        <a class="btn" href="index.html?hediye=1">Hediye akışını dene</a>
+        <a class="btn" href="oyunlar.html">Oyunlar</a>
+        <button type="button" id="out">Çıkış yap</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var NAMES = { yagmur:"Yağmur", fahri:"Fahri", both:"İkimize" };
+  var STATE = { pending:"Bekliyor", sending:"Gönderiliyor", sent:"Gönderildi", failed:"Gönderilemedi", cancelled:"İptal edildi" };
+  var db, started = false;
+
+  function el(tag, text, cls){ var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+  function when(ms){ return new Date(ms).toLocaleString("tr-TR", { day:"numeric", month:"long", hour:"2-digit", minute:"2-digit" }); }
+  function row(main, sub, action){
+    var r = el("div", null, "row"), left = el("div");
+    var m = el("div", main); m.style.color = "var(--fg)";
+    left.appendChild(m); if (sub) left.appendChild(el("div", sub, "sub")); r.appendChild(left);
+    if (action) r.appendChild(action);
+    return r;
+  }
+  function fail(box){ return function(){ box.textContent = "Veritabanına ulaşılamadı."; }; }
+
+  function open(){
+    $("gate").hidden = true; $("panel").hidden = false;
+    if (started) return; started = true;
+    if (!window.firebase){ $("msg").textContent = "Bağlantı yüklenemedi, sayfayı yenile."; $("sendBtn").disabled = true; return; }
+    firebase.initializeApp({
+      apiKey:"AIzaSyCHDipDpMkfP85h-PsKudDFeEd3EjeXud4", authDomain:"fy-takvim.firebaseapp.com", projectId:"fy-takvim",
+      storageBucket:"fy-takvim.firebasestorage.app", messagingSenderId:"705191354081", appId:"1:705191354081:web:7b1d61dc32f66fd48161a0"
+    });
+    db = firebase.firestore();
+    watchList(); loadDevices(); loadStats();
+  }
+
+  function watchList(){
+    db.collection("outbox").orderBy("createdAt","desc").limit(20).onSnapshot(function(q){
+      var box = $("list"); box.textContent = "";
+      if (q.empty){ box.textContent = "Henüz bildirim göndermedin."; return; }
+      q.forEach(function(doc){
+        var d = doc.data(), btn = null;
+        if (d.status === "pending"){
+          btn = el("button", "İptal"); btn.type = "button";
+          btn.onclick = function(){ btn.disabled = true; doc.ref.update({ status:"cancelled" }).catch(function(){ btn.disabled = false; }); };
+        }
+        box.appendChild(row(d.body, NAMES[d.to] + " · " + when(d.sendAt) + " · " + (STATE[d.status] || d.status) + (d.note ? " (" + d.note + ")" : ""), btn));
+      });
+    }, fail($("list")));
+  }
+
+  function loadDevices(){
+    var box = $("devices");
+    Promise.all(["yagmur","fahri"].map(function(r){ return db.collection("tokens").doc(r).get().then(function(s){ return [r, s.exists ? s.data() : null]; }); }))
+      .then(function(all){
+        box.textContent = "";
+        all.forEach(function(x){
+          var d = x[1];
+          box.appendChild(row(NAMES[x[0]], d && d.token ? "Bildirim açık" + (d.updatedAt ? " · son görülme " + when(Date.parse(d.updatedAt)) : "") : "Bildirim kayıtlı değil"));
+        });
+      }).catch(fail(box));
+  }
+
+  function loadStats(){
+    var box = $("stats");
+    Promise.all([db.collection("entries").get(), db.collection("capsules").get()]).then(function(res){
+      var today = new Intl.DateTimeFormat("en-CA", { timeZone:"Asia/Amman" }).format(new Date());
+      var count = { yagmur:0, fahri:0 }, todays = {};
+      res[0].forEach(function(doc){
+        var n = doc.data().notes || {};
+        ["yagmur","fahri"].forEach(function(r){ if (n[r]){ count[r]++; if (doc.id === today) todays[r] = true; } });
+      });
+      box.textContent = "";
+      var day = Math.floor((Date.parse(today) - Date.parse("2025-06-30")) / 86400000) + 1;
+      box.appendChild(row("Birlikte " + day + ". gün"));
+      ["yagmur","fahri"].forEach(function(r){ box.appendChild(row(NAMES[r], count[r] + " gün yazdı · bugün " + (todays[r] ? "yazdı" : "henüz yazmadı"))); });
+      box.appendChild(row(res[1].size + " zaman kapsülü"));
+    }).catch(fail(box));
+  }
+
+  [["Yazma hatırlatması","Bugünü yazmayı unutma 🤍"],["Seni özledim","Seni özledim 🥺"],["İyi geceler","İyi geceler güzelim 😍"],["Takvime bak","Takvimde sana bir şey bıraktım 🤭"]]
+    .forEach(function(t){
+      var b = el("button", t[0]); b.type = "button";
+      b.onclick = function(){ $("body").value = t[1]; };
+      $("chips").appendChild(b);
+    });
+
+  $("send").addEventListener("submit", function(e){
+    e.preventDefault();
+    var title = $("title").value.trim(), body = $("body").value.trim();
+    if (!title || !body){ $("msg").textContent = "Başlık ve mesaj boş olamaz."; return; }
+    var at = $("when").value ? new Date($("when").value).getTime() : Date.now();
+    if ($("when").value && at < Date.now() - 60000){ $("msg").textContent = "Seçtiğin zaman geçmişte."; return; }
+    $("sendBtn").disabled = true; $("msg").textContent = "Kaydediliyor…";
+    var slow = setTimeout(function(){ $("msg").textContent = "Bağlantı yavaş, internet gelince kaydedilecek."; }, 8000);
+    db.collection("outbox").add({ to:$("to").value, title:title, body:body, sendAt:at, createdAt:Date.now(), status:"pending" })
+      .then(function(){ $("msg").textContent = $("when").value ? "Zamanlandı: " + when(at) : "Sıraya alındı, birazdan gidecek."; $("body").value = ""; $("when").value = ""; })
+      .catch(function(){ $("msg").textContent = "Kaydedilemedi, tekrar dene."; })
+      .then(function(){ clearTimeout(slow); $("sendBtn").disabled = false; });
+  });
+
+  $("gateForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    if ($("pw").value.trim() === "admin728"){ try{ sessionStorage.setItem("fy_admin","1"); }catch(err){} open(); }
+    else { $("gateErr").textContent = "Şifre yanlış."; $("pw").value = ""; }
+  });
+  $("out").onclick = function(){ try{ sessionStorage.removeItem("fy_admin"); }catch(e){} location.href = "index.html"; };
+  try{ if (sessionStorage.getItem("fy_admin") === "1") open(); }catch(e){}
+})();
+</script>
+</body>
+</html>

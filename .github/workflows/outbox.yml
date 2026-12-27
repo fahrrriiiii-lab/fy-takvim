@@ -1,0 +1,26 @@
+name: Admin bildirimleri
+
+on:
+  repository_dispatch:
+    types: [daily-reminder]   # cron-job.org her 10 dakikada bir tetikliyor
+  schedule:
+    - cron: "*/10 * * * *"    # yedek
+  workflow_dispatch:
+
+concurrency:
+  group: outbox-push
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Send queued notifications
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/outbox-push.js

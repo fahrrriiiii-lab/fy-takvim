@@ -2348,6 +2348,7 @@
 <div class="stage">
 
   <script src="intro.js"></script>
+  <script src="yilbasi.js"></script>
 
   <!-- ================= YAĞMUR'A ÖZEL EKRAN ================= -->
   <!-- shown only to the yagmur role, right after the password and before the
@@ -2937,6 +2938,12 @@
   }
   var REMEMBER_KEY = "fy_remember_role";
   function enterAs(matched){
+      // yılbaşı hediyesi: önce o gösterilir, bitince giriş normal devam eder
+      if (window.fyYilbasi && window.fyYilbasi.due(matched)){
+        passwordScreen.hidden = true;
+        window.fyYilbasi.show(function(){ enterAs(matched); });
+        return;
+      }
       role = matched;
       // oyunlar sayfası kim olduğunu buradan bilir, şifre sormaz
       try{ localStorage.setItem("fyGameRole", matched); }catch(e){}

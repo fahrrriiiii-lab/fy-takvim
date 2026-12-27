@@ -1,0 +1,35 @@
+name: Yilbasi bildirimi
+
+# 1 Ocak 2027'den sonra bu dosya ve scripts/newyear-push.js silinebilir.
+on:
+  schedule:
+    - cron: "*/10 20-23 31 12 *"   # yedek (UTC)
+    - cron: "*/10 0-5 1 1 *"
+  repository_dispatch:
+    types: [daily-reminder]        # cron-job.org'un 10 dakikalık tetiklemesi
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Hemen deneme bildirimi gönder"
+        type: choice
+        options: [fahri, yagmur]
+        default: fahri
+
+concurrency:
+  group: newyear-push
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Send
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          TEST: ${{ github.event.inputs.test }}
+        run: node scripts/newyear-push.js

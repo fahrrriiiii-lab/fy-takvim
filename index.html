@@ -2943,6 +2943,21 @@
     }
   }
   var REMEMBER_KEY = "fy_remember_role";
+  // giriş kaydı (yönetim sayfasında görünür)
+  var lastSeen = 0;
+  function logVisit(){
+    lastSeen = Date.now();
+    if (!db || !role || location.hash === "#fytest") return;
+    var ua = navigator.userAgent;
+    var device = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : "Bilgisayar";
+    db.collection("visits").add({ role: role, at: lastSeen, device: device }).catch(function(){});
+  }
+  // uygulama arka planda açık kaldıysa, 5 dakikadan uzun aradan sonra dönüş de giriş sayılır
+  document.addEventListener("visibilitychange", function(){
+    if (!role) return;
+    if (document.visibilityState === "hidden") lastSeen = Date.now();
+    else if (Date.now() - lastSeen > 5 * 60 * 1000) logVisit();
+  });
   function enterAs(matched){
       // yılbaşı hediyesi: önce o gösterilir, bitince giriş normal devam eder
       if (window.fyYilbasi && window.fyYilbasi.due(matched)){
@@ -2951,6 +2966,7 @@
         return;
       }
       role = matched;
+      logVisit();
       // oyunlar sayfası kim olduğunu buradan bilir, şifre sormaz
       try{ localStorage.setItem("fyGameRole", matched); }catch(e){}
       try{ window.__fyRole = matched; }catch(e){}

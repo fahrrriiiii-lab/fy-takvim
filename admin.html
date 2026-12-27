@@ -14,6 +14,7 @@
   header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
   h1{ font:600 24px Georgia,serif; margin:0; }
   h2{ font-size:13px; font-weight:600; color:var(--muted); margin:0 0 10px; }
+  #visits{ max-height:340px; overflow-y:auto; }
   section{ background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px; margin-bottom:12px; }
   label{ display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
   input,textarea,select{ width:100%; background:transparent; color:var(--fg); border:1px solid var(--line); border-radius:12px; padding:11px 12px; font:inherit; font-size:16px; }
@@ -65,6 +66,7 @@
       </form>
     </section>
 
+    <section><h2>Girişler (son 60)</h2><div id="visits" class="sub">Yükleniyor…</div></section>
     <section><h2>Gönderilenler ve bekleyenler</h2><div id="list" class="sub">Yükleniyor…</div></section>
     <section><h2>Telefonlar</h2><div id="devices" class="sub">Yükleniyor…</div></section>
     <section><h2>Günlük</h2><div id="stats" class="sub">Yükleniyor…</div></section>
@@ -87,7 +89,8 @@
   var $ = function(id){ return document.getElementById(id); };
   var NAMES = { yagmur:"Yağmur", fahri:"Fahri", both:"İkimize" };
   var STATE = { pending:"Bekliyor", sending:"Gönderiliyor", sent:"Gönderildi", failed:"Gönderilemedi", cancelled:"İptal edildi" };
-  var db, started = false;
+  var db, started = false, logged = false;
+  function device(){ var ua = navigator.userAgent; return /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : "Bilgisayar"; }
 
   function el(tag, text, cls){ var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
   function when(ms){ return new Date(ms).toLocaleString("tr-TR", { day:"numeric", month:"long", hour:"2-digit", minute:"2-digit" }); }
@@ -109,7 +112,20 @@
       storageBucket:"fy-takvim.firebasestorage.app", messagingSenderId:"705191354081", appId:"1:705191354081:web:7b1d61dc32f66fd48161a0"
     });
     db = firebase.firestore();
-    watchList(); loadDevices(); loadStats();
+    if (!logged){ logged = true; db.collection("visits").add({ role:"admin", at:Date.now(), device:device() }).catch(function(){}); }
+    watchVisits(); watchList(); loadDevices(); loadStats();
+  }
+
+  function watchVisits(){
+    var who = { yagmur:"Yağmur", fahri:"Fahri", admin:"Yönetim sayfası" };
+    db.collection("visits").orderBy("at","desc").limit(60).onSnapshot(function(q){
+      var box = $("visits"); box.textContent = "";
+      if (q.empty){ box.textContent = "Henüz kayıt yok. Bundan sonraki girişler burada görünecek."; return; }
+      q.forEach(function(doc){
+        var d = doc.data();
+        box.appendChild(row(who[d.role] || d.role, when(d.at) + " · " + d.device));
+      });
+    }, fail($("visits")));
   }
 
   function watchList(){

@@ -14,7 +14,8 @@
   header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
   h1{ font:600 24px Georgia,serif; margin:0; }
   h2{ font-size:13px; font-weight:600; color:var(--muted); margin:0 0 10px; }
-  #visits{ max-height:340px; overflow-y:auto; }
+  #visits,.scroll{ max-height:340px; overflow-y:auto; }
+  .text{ white-space:pre-wrap; }
   section{ background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px; margin-bottom:12px; }
   label{ display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
   input,textarea,select{ width:100%; background:transparent; color:var(--fg); border:1px solid var(--line); border-radius:12px; padding:11px 12px; font:inherit; font-size:16px; }
@@ -68,9 +69,17 @@
 
     <section><h2>Girişler (son 60)</h2><div id="visits" class="sub">Yükleniyor…</div></section>
     <section><h2>Gönderilenler ve bekleyenler</h2><div id="list" class="sub">Yükleniyor…</div></section>
+    <section><h2>Günlükte yazılanlar</h2><div id="entries" class="sub scroll">Yükleniyor…</div></section>
+    <section><h2>Zaman kapsülleri</h2><div id="capsules" class="sub scroll">Yükleniyor…</div></section>
     <section><h2>Telefonlar</h2><div id="devices" class="sub">Yükleniyor…</div></section>
     <section><h2>Günlük</h2><div id="stats" class="sub">Yükleniyor…</div></section>
     <section>
+      <h2>Yedek ve temizlik</h2>
+      <div class="chips" style="margin-bottom:14px">
+        <button type="button" id="backup">Yedek indir</button>
+        <button type="button" id="clearVisits">Giriş kayıtlarını temizle</button>
+        <button type="button" id="clearSent">Gönderim geçmişini temizle</button>
+      </div>
       <h2>Kısayollar</h2>
       <div class="chips">
         <a class="btn" href="yilbasi.html">Yılbaşı hediyesini izle</a>
@@ -96,7 +105,7 @@
   function when(ms){ return new Date(ms).toLocaleString("tr-TR", { day:"numeric", month:"long", hour:"2-digit", minute:"2-digit" }); }
   function row(main, sub, action){
     var r = el("div", null, "row"), left = el("div");
-    var m = el("div", main); m.style.color = "var(--fg)";
+    var m = el("div", main, "text"); m.style.color = "var(--fg)";
     left.appendChild(m); if (sub) left.appendChild(el("div", sub, "sub")); r.appendChild(left);
     if (action) r.appendChild(action);
     return r;
@@ -113,7 +122,7 @@
     });
     db = firebase.firestore();
     if (!logged){ logged = true; db.collection("visits").add({ role:"admin", at:Date.now(), device:device() }).catch(function(){}); }
-    watchVisits(); watchList(); loadDevices(); loadStats();
+    watchVisits(); watchList(); loadDevices(); loadStats(); loadCapsules();
   }
 
   function watchVisits(){
@@ -169,8 +178,75 @@
       box.appendChild(row("Birlikte " + day + ". gün"));
       ["yagmur","fahri"].forEach(function(r){ box.appendChild(row(NAMES[r], count[r] + " gün yazdı · bugün " + (todays[r] ? "yazdı" : "henüz yazmadı"))); });
       box.appendChild(row(res[1].size + " zaman kapsülü"));
+      showEntries(res[0]);
+    }).catch(function(){ fail(box)(); fail($("entries"))(); });
+  }
+
+  function showEntries(q){
+    var days = [];
+    q.forEach(function(doc){ var n = doc.data().notes; if (n) days.push([doc.id, n]); });
+    days.sort(function(a,b){ return a[0] < b[0] ? 1 : -1; });
+    var box = $("entries"); box.textContent = "";
+    if (!days.length){ box.textContent = "Henüz yazı yok."; return; }
+    days.forEach(function(d){
+      var date = new Date(d[0] + "T12:00").toLocaleDateString("tr-TR", { day:"numeric", month:"long", year:"numeric" });
+      ["yagmur","fahri"].forEach(function(r){
+        var n = d[1][r];
+        if (!n || (!n.text && !n.rating)) return;
+        box.appendChild(row(n.text || "(yalnızca puan)", date + " · " + NAMES[r] + (n.rating ? " · puan " + n.rating : "")));
+      });
+    });
+  }
+
+  // Açılma günü gelmemiş kapsülün içi yalnızca yazanı Fahri ise gösterilir.
+  function canRead(c){ return c.from === "fahri" || c.openAt <= Date.now(); }
+  function decode(t){ try{ return decodeURIComponent(escape(atob(t))); }catch(e){ return ""; } }
+  function loadCapsules(){
+    var box = $("capsules");
+    db.collection("capsules").get().then(function(q){
+      var all = []; q.forEach(function(d){ all.push(d.data()); });
+      all.sort(function(a,b){ return b.createdAt - a.createdAt; });
+      box.textContent = "";
+      if (!all.length){ box.textContent = "Henüz kapsül yok."; return; }
+      all.forEach(function(c){
+        box.appendChild(row(canRead(c) ? decode(c.body) : "Mühürlü",
+          NAMES[c.from] + " yazdı · " + when(c.createdAt) + " · açılış " + new Date(c.openAt).toLocaleDateString("tr-TR") + (c.openedAt ? " · açıldı" : "")));
+      });
     }).catch(fail(box));
   }
+
+  function backup(){
+    var btn = $("backup"); btn.disabled = true;
+    var names = ["entries","capsules","reactions","visits","outbox"];
+    Promise.all(names.map(function(n){ return db.collection(n).get(); })).then(function(res){
+      var out = {};
+      res.forEach(function(q, i){
+        var docs = out[names[i]] = {};
+        q.forEach(function(d){
+          var x = Object.assign({}, d.data());
+          if (names[i] === "capsules" && !canRead(x)) delete x.body;
+          docs[d.id] = x;
+        });
+      });
+      var name = "fy-yedek-" + new Date().toISOString().slice(0,10) + ".json";
+      var file = new File([JSON.stringify(out, null, 2)], name, { type:"application/json" });
+      // iPhone ana ekran uygulamasında paylaş menüsü, bilgisayarda indirme
+      if (navigator.canShare && navigator.canShare({ files:[file] })) return navigator.share({ files:[file] }).catch(function(){});
+      var a = el("a"); a.href = URL.createObjectURL(file); a.download = name; a.click();
+    }).catch(function(){ alert("Yedek alınamadı, tekrar dene."); }).then(function(){ btn.disabled = false; });
+  }
+
+  // yalnızca kayıt geçmişi silinir; günlük, kapsül ve bekleyen bildirimlere dokunulmaz
+  function clear(name, keep, question){
+    if (!confirm(question)) return;
+    db.collection(name).get().then(function(q){
+      var jobs = []; q.forEach(function(d){ if (!keep(d.data())) jobs.push(d.ref.delete()); });
+      return Promise.all(jobs);
+    }).catch(function(){ alert("Silinemedi, tekrar dene."); });
+  }
+  $("backup").onclick = backup;
+  $("clearVisits").onclick = function(){ clear("visits", function(){ return false; }, "Bütün giriş kayıtları silinsin mi?"); };
+  $("clearSent").onclick = function(){ clear("outbox", function(d){ return d.status === "pending" || d.status === "sending"; }, "Gönderilmiş bildirimlerin geçmişi silinsin mi?"); };
 
   [["Yazma hatırlatması","Bugünü yazmayı unutma 🤍"],["Seni özledim","Seni özledim 🥺"],["İyi geceler","İyi geceler güzelim 😍"],["Takvime bak","Takvimde sana bir şey bıraktım 🤭"]]
     .forEach(function(t){

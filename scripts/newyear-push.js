@@ -79,7 +79,7 @@ const EARLY = 15 * 60 * 1000;        // en erken 23:45'te beklemeye başla
 const LATE = 9 * 60 * 60 * 1000;     // kaçarsa sabah 09:00'a kadar yine gönder
 const TITLE = "Mutlu yıllar 🎉";
 const BODY = "Yeni yılımız kutlu olsun. Fahri'den sana bir hediye var bildirime tıkla😉🎉.";
-const URL_ = "https://fahrrriiiii-lab.github.io/fy-takvim/?hediye=1";
+const URL_ = "https://fahrrriiiii-lab.github.io/fy-takvim/";
 
 async function send(accessToken, role) {
   const doc = await getFirestoreDoc(accessToken, `tokens/${role}`);

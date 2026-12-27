@@ -40,16 +40,6 @@ self.addEventListener("notificationclick", function(event){
   var url = (event.notification.data && event.notification.data.url) || DEFAULT_URL;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function(list){
-      if (url.indexOf("hediye") !== -1){
-        // açık pencere varsa hediyeyi orada göster, yoksa yeni aç
-        for (var j = 0; j < list.length; j++){
-          if (list[j].url.indexOf("fy-takvim") !== -1){
-            list[j].postMessage({ fyGift: true });
-            return list[j].focus();
-          }
-        }
-        return self.clients.openWindow(url);
-      }
       for (var i = 0; i < list.length; i++){
         if (list[i].url.indexOf("fy-takvim") !== -1 && "focus" in list[i]) return list[i].focus();
       }

@@ -5,55 +5,97 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Yönetim · fy.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  :root{ --bg:#08080a; --card:#141318; --fg:#f4f2ee; --muted:#9a97a1; --accent:#e2835d; --line:rgba(255,255,255,.1); }
-  html[data-mode="light"]{ --bg:#f5efe4; --card:#fffaf0; --fg:#2a2420; --muted:#766c62; --accent:#b4572f; --line:rgba(0,0,0,.12); }
-  *{ box-sizing:border-box; }
-  html,body{ margin:0; background:var(--bg); color:var(--fg); font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
-  main{ max-width:520px; margin:0 auto; padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(32px + env(safe-area-inset-bottom,0px)); }
-  header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
-  h1{ font:600 24px Georgia,serif; margin:0; }
-  h2{ font-size:13px; font-weight:600; color:var(--muted); margin:0 0 10px; }
-  #visits,.scroll{ max-height:340px; overflow-y:auto; }
-  .text{ white-space:pre-wrap; }
-  section{ background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px; margin-bottom:12px; }
-  label{ display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
-  input,textarea,select{ width:100%; background:transparent; color:var(--fg); border:1px solid var(--line); border-radius:12px; padding:11px 12px; font:inherit; font-size:16px; }
-  select option{ color:#000; }
-  textarea{ min-height:84px; resize:vertical; }
-  button,a.btn{ appearance:none; border:1px solid var(--line); background:transparent; color:var(--fg); border-radius:999px; padding:9px 14px; font:inherit; font-size:14px; cursor:pointer; text-decoration:none; display:inline-block; }
-  button.main{ width:100%; margin-top:14px; background:var(--accent); border-color:transparent; color:#fff; font-weight:600; padding:13px; }
+  :root{ --bg:#08080a; --card:#141318; --soft:#1e1c23; --fg:#f4f2ee; --muted:#908d97; --accent:#e2835d; --line:rgba(255,255,255,.08); --glass:rgba(30,28,35,.6); color-scheme:dark; }
+  html[data-mode="light"]{ --bg:#f5efe4; --card:#fffaf0; --soft:#efe7d8; --fg:#2a2420; --muted:#7a6f63; --line:rgba(0,0,0,.08); --glass:rgba(255,250,240,.65); color-scheme:light; }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; background:var(--bg); color:var(--fg); font:15px/1.45 'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+  main{ max-width:520px; margin:0 auto; padding:calc(18px + env(safe-area-inset-top,0px)) 16px calc(112px + env(safe-area-inset-bottom,0px)); }
+  header{ display:flex; justify-content:space-between; align-items:flex-end; gap:12px; margin-bottom:18px; }
+  h1{ font:600 34px/1.05 'Fraunces',Georgia,serif; letter-spacing:-.02em; margin:0; }
+  h2{ font:600 19px 'Fraunces',Georgia,serif; margin:22px 4px 10px; }
+  .view > h2:first-child{ margin-top:4px; }
+  .box{ background:var(--card); border-radius:22px; padding:6px 16px; }
+  form.box{ padding:16px; }
+  label,.label{ display:block; font-size:13px; font-weight:500; color:var(--muted); margin:14px 2px 6px; }
+  form > label:first-child, form > .label:first-child{ margin-top:0; }
+  input,textarea{ width:100%; background:var(--soft); color:var(--fg); border:0; border-radius:14px; padding:13px 14px; font:inherit; font-size:16px; }
+  textarea{ min-height:96px; resize:vertical; }
+  button,a.btn{ appearance:none; border:0; background:var(--soft); color:var(--fg); border-radius:999px; padding:10px 15px; font:500 14px 'Inter',-apple-system,sans-serif; cursor:pointer; text-decoration:none; display:inline-block; transition:transform .15s ease; }
+  button:active,a.btn:active{ transform:scale(.96); }
+  button.main{ width:100%; margin-top:18px; background:var(--accent); color:#fff; font-weight:600; font-size:16px; padding:15px; }
   button:disabled{ opacity:.5; }
   :focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
-  .chips{ display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
-  .row{ display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-top:1px solid var(--line); }
+  .seg{ display:grid; grid-template-columns:repeat(3,1fr); gap:4px; background:var(--soft); border-radius:16px; padding:4px; }
+  .seg label{ margin:0; position:relative; }
+  .seg input{ position:absolute; opacity:0; width:1px; height:1px; }
+  .seg span{ display:block; text-align:center; padding:9px 4px; border-radius:12px; color:var(--muted); cursor:pointer; }
+  .seg input:checked + span{ background:var(--card); color:var(--fg); box-shadow:0 2px 8px rgba(0,0,0,.25); }
+  .seg input:focus-visible + span{ outline:2px solid var(--accent); }
+  .chips{ display:flex; flex-wrap:wrap; gap:8px; }
+  .duo{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .person{ background:var(--card); border-radius:22px; padding:14px; min-width:0; }
+  .person b{ display:block; margin-top:10px; font-size:16px; }
+  .person .state{ color:var(--muted); font-size:13px; }
+  .person.done .state{ color:var(--accent); }
+  .avatar{ flex:none; width:38px; height:38px; border-radius:50%; display:grid; place-items:center; font:600 17px 'Fraunces',Georgia,serif; background:var(--soft); color:var(--fg); }
+  .avatar.y{ background:var(--accent); color:#fff; }
+  .days{ text-align:center; padding:4px 0 16px; }
+  .days b{ display:block; font:600 64px/1 'Fraunces',Georgia,serif; color:var(--accent); font-variant-numeric:tabular-nums; }
+  .row{ display:flex; align-items:center; gap:12px; padding:13px 0; border-top:1px solid var(--line); }
   .row:first-child{ border-top:0; }
-  .row > div{ min-width:0; overflow-wrap:anywhere; }
+  .row .col{ flex:1; min-width:0; overflow-wrap:anywhere; }
+  .text{ white-space:pre-wrap; color:var(--fg); }
   .sub{ color:var(--muted); font-size:13px; }
-  #msg{ min-height:20px; margin-top:10px; font-size:14px; }
+  div.sub.box{ padding-block:14px; } div.sub.box:has(.row){ padding-block:4px; }
+  #msg{ min-height:20px; margin-top:10px; font-size:14px; text-align:center; }
+  .center{ text-align:center; margin-top:8px; }
+  .actions{ display:flex; flex-direction:column; }
+  .actions > *{ text-align:left; background:none; border-radius:0; border-top:1px solid var(--line); padding:15px 2px; font-size:15px; }
+  .actions > :first-child{ border-top:0; }
+  .danger{ color:#ff7a70; }
+  nav{ position:fixed; left:12px; right:12px; bottom:calc(10px + env(safe-area-inset-bottom,0px)); max-width:496px; margin:0 auto; display:grid; grid-template-columns:repeat(5,1fr); padding:6px; border-radius:30px; background:var(--glass); border:1px solid var(--line); -webkit-backdrop-filter:blur(20px) saturate(170%); backdrop-filter:blur(20px) saturate(170%); box-shadow:0 14px 34px -14px rgba(0,0,0,.6); z-index:5; }
+  nav button{ background:none; padding:7px 0 5px; border-radius:24px; color:var(--muted); font-size:11px; display:flex; flex-direction:column; align-items:center; gap:3px; }
+  nav button[aria-selected="true"]{ color:var(--accent); background:var(--line); }
+  nav svg{ width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  .view{ animation:in .28s ease both; }
+  @keyframes in{ from{ opacity:0; transform:translateY(8px); } }
+  @media (prefers-reduced-motion:reduce){ .view{ animation:none; } }
 </style>
 </head>
 <body>
 <script>try{ if (localStorage.getItem("fy_mode")==="light") document.documentElement.setAttribute("data-mode","light"); }catch(e){}</script>
 <main>
-  <header><h1>Yönetim</h1><a class="btn" href="index.html">Takvime dön</a></header>
+  <header><h1 id="heading">Yönetim</h1><a class="btn" href="index.html">Takvime dön</a></header>
 
   <section id="gate">
-    <form id="gateForm">
+    <form id="gateForm" class="box">
       <label for="pw">Yönetici şifresi</label>
       <input id="pw" type="password" autocomplete="current-password" autocapitalize="none">
       <button class="main" type="submit">Giriş</button>
-      <div id="gateErr" class="sub" role="alert"></div>
+      <div id="gateErr" class="sub center" role="alert"></div>
     </form>
   </section>
 
   <div id="panel" hidden>
-    <section>
-      <h2>Bildirim gönder</h2>
-      <form id="send">
-        <label for="to">Kime</label>
-        <select id="to"><option value="yagmur">Yağmur</option><option value="fahri">Fahri (deneme)</option><option value="both">İkimize</option></select>
-        <label>Hazır mesajlar</label>
+    <div class="view" data-view="ozet">
+      <div id="stats" class="sub">Yükleniyor…</div>
+      <h2>Telefonlar</h2>
+      <div id="devices" class="sub box">Yükleniyor…</div>
+    </div>
+
+    <div class="view" data-view="gonder" hidden>
+      <form id="send" class="box">
+        <div class="label">Kime</div>
+        <div class="seg" role="radiogroup" aria-label="Kime">
+          <label><input type="radio" name="to" value="yagmur" checked><span>Yağmur</span></label>
+          <label><input type="radio" name="to" value="fahri"><span>Fahri (deneme)</span></label>
+          <label><input type="radio" name="to" value="both"><span>İkimize</span></label>
+        </div>
+        <div class="label">Hazır mesajlar</div>
         <div class="chips" id="chips"></div>
         <label for="title">Başlık</label>
         <input id="title" maxlength="80" value="İkimizin Günlüğü" required>
@@ -63,31 +105,47 @@
         <input id="when" type="datetime-local">
         <button class="main" type="submit" id="sendBtn">Gönder</button>
         <div id="msg" role="status"></div>
-        <div class="sub">Bildirim en geç 10 dakika içinde gider.</div>
+        <div class="sub center">Bildirim en geç 10 dakika içinde gider.</div>
       </form>
-    </section>
+      <h2>Gönderilenler ve bekleyenler</h2>
+      <div id="list" class="sub box">Yükleniyor…</div>
+    </div>
 
-    <section><h2>Girişler (son 60)</h2><div id="visits" class="sub">Yükleniyor…</div></section>
-    <section><h2>Gönderilenler ve bekleyenler</h2><div id="list" class="sub">Yükleniyor…</div></section>
-    <section><h2>Günlükte yazılanlar</h2><div id="entries" class="sub scroll">Yükleniyor…</div></section>
-    <section><h2>Zaman kapsülleri</h2><div id="capsules" class="sub scroll">Yükleniyor…</div></section>
-    <section><h2>Telefonlar</h2><div id="devices" class="sub">Yükleniyor…</div></section>
-    <section><h2>Günlük</h2><div id="stats" class="sub">Yükleniyor…</div></section>
-    <section>
-      <h2>Yedek ve temizlik</h2>
-      <div class="chips" style="margin-bottom:14px">
-        <button type="button" id="backup">Yedek indir</button>
-        <button type="button" id="clearVisits">Giriş kayıtlarını temizle</button>
-        <button type="button" id="clearSent">Gönderim geçmişini temizle</button>
-      </div>
+    <div class="view" data-view="gunluk" hidden>
+      <h2>Günlükte yazılanlar</h2>
+      <div id="entries" class="sub box">Yükleniyor…</div>
+    </div>
+
+    <div class="view" data-view="kapsul" hidden>
+      <h2>Zaman kapsülleri</h2>
+      <div id="capsules" class="sub box">Yükleniyor…</div>
+    </div>
+
+    <div class="view" data-view="diger" hidden>
+      <h2>Girişler</h2>
+      <div id="visits" class="sub box">Yükleniyor…</div>
       <h2>Kısayollar</h2>
-      <div class="chips">
+      <div class="box actions">
         <a class="btn" href="yilbasi.html">Yılbaşı hediyesini izle</a>
         <a class="btn" href="index.html?hediye=1">Hediye akışını dene</a>
         <a class="btn" href="oyunlar.html">Oyunlar</a>
+      </div>
+      <h2>Yedek ve temizlik</h2>
+      <div class="box actions">
+        <button type="button" id="backup">Yedek indir</button>
+        <button type="button" id="clearVisits" class="danger">Giriş kayıtlarını temizle</button>
+        <button type="button" id="clearSent" class="danger">Gönderim geçmişini temizle</button>
         <button type="button" id="out">Çıkış yap</button>
       </div>
-    </section>
+    </div>
+
+    <nav role="tablist" aria-label="Bölümler">
+      <button type="button" role="tab" data-tab="ozet" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>Özet</button>
+      <button type="button" role="tab" data-tab="gonder" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M20 4L3 11l7 3 3 7z"/><path d="M10 14l10-10"/></svg>Bildirim</button>
+      <button type="button" role="tab" data-tab="gunluk" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M6 4h12v16H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M9 9h6M9 13h4"/></svg>Günlük</button>
+      <button type="button" role="tab" data-tab="kapsul" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="18" rx="4"/><path d="M8 12h8"/></svg>Kapsül</button>
+      <button type="button" role="tab" data-tab="diger" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>Diğer</button>
+    </nav>
   </div>
 </main>
 
@@ -103,10 +161,11 @@
 
   function el(tag, text, cls){ var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
   function when(ms){ return new Date(ms).toLocaleString("tr-TR", { day:"numeric", month:"long", hour:"2-digit", minute:"2-digit" }); }
-  function row(main, sub, action){
-    var r = el("div", null, "row"), left = el("div");
-    var m = el("div", main, "text"); m.style.color = "var(--fg)";
-    left.appendChild(m); if (sub) left.appendChild(el("div", sub, "sub")); r.appendChild(left);
+  function avatar(role){ return el("span", role === "yagmur" ? "Y" : role === "fahri" ? "F" : "A", "avatar" + (role === "yagmur" ? " y" : "")); }
+  function row(main, sub, action, who){
+    var r = el("div", null, "row"), left = el("div", null, "col");
+    if (who) r.appendChild(avatar(who));
+    left.appendChild(el("div", main, "text")); if (sub) left.appendChild(el("div", sub, "sub")); r.appendChild(left);
     if (action) r.appendChild(action);
     return r;
   }
@@ -132,7 +191,7 @@
       if (q.empty){ box.textContent = "Henüz kayıt yok. Bundan sonraki girişler burada görünecek."; return; }
       q.forEach(function(doc){
         var d = doc.data();
-        box.appendChild(row(who[d.role] || d.role, when(d.at) + " · " + d.device));
+        box.appendChild(row(who[d.role] || d.role, when(d.at) + " · " + d.device, null, d.role));
       });
     }, fail($("visits")));
   }
@@ -147,7 +206,7 @@
           btn = el("button", "İptal"); btn.type = "button";
           btn.onclick = function(){ btn.disabled = true; doc.ref.update({ status:"cancelled" }).catch(function(){ btn.disabled = false; }); };
         }
-        box.appendChild(row(d.body, NAMES[d.to] + " · " + when(d.sendAt) + " · " + (STATE[d.status] || d.status) + (d.note ? " (" + d.note + ")" : ""), btn));
+        box.appendChild(row(d.body, NAMES[d.to] + " · " + when(d.sendAt) + " · " + (STATE[d.status] || d.status) + (d.note ? " (" + d.note + ")" : ""), btn, d.to === "both" ? null : d.to));
       });
     }, fail($("list")));
   }
@@ -159,7 +218,7 @@
         box.textContent = "";
         all.forEach(function(x){
           var d = x[1];
-          box.appendChild(row(NAMES[x[0]], d && d.token ? "Bildirim açık" + (d.updatedAt ? " · son görülme " + when(Date.parse(d.updatedAt)) : "") : "Bildirim kayıtlı değil"));
+          box.appendChild(row(NAMES[x[0]], d && d.token ? "Bildirim açık" + (d.updatedAt ? " · son görülme " + when(Date.parse(d.updatedAt)) : "") : "Bildirim kayıtlı değil", null, x[0]));
         });
       }).catch(fail(box));
   }
@@ -173,11 +232,18 @@
         var n = doc.data().notes || {};
         ["yagmur","fahri"].forEach(function(r){ if (n[r]){ count[r]++; if (doc.id === today) todays[r] = true; } });
       });
-      box.textContent = "";
+      box.textContent = ""; box.className = "";
       var day = Math.floor((Date.parse(today) - Date.parse("2025-06-30")) / 86400000) + 1;
-      box.appendChild(row("Birlikte " + day + ". gün"));
-      ["yagmur","fahri"].forEach(function(r){ box.appendChild(row(NAMES[r], count[r] + " gün yazdı · bugün " + (todays[r] ? "yazdı" : "henüz yazmadı"))); });
-      box.appendChild(row(res[1].size + " zaman kapsülü"));
+      var hero = el("div", null, "days"); hero.appendChild(el("b", String(day))); hero.appendChild(el("span", "gündür birlikte · " + res[1].size + " zaman kapsülü", "sub")); box.appendChild(hero);
+      var duo = el("div", null, "duo");
+      ["yagmur","fahri"].forEach(function(r){
+        var p = el("div", null, "person" + (todays[r] ? " done" : ""));
+        p.appendChild(avatar(r)); p.appendChild(el("b", NAMES[r]));
+        p.appendChild(el("div", todays[r] ? "Bugün yazdı" : "Bugün henüz yazmadı", "state"));
+        p.appendChild(el("div", count[r] + " gün yazdı", "sub"));
+        duo.appendChild(p);
+      });
+      box.appendChild(duo);
       showEntries(res[0]);
     }).catch(function(){ fail(box)(); fail($("entries"))(); });
   }
@@ -193,7 +259,7 @@
       ["yagmur","fahri"].forEach(function(r){
         var n = d[1][r];
         if (!n || (!n.text && !n.rating)) return;
-        box.appendChild(row(n.text || "(yalnızca puan)", date + " · " + NAMES[r] + (n.rating ? " · puan " + n.rating : "")));
+        box.appendChild(row(n.text || "(yalnızca puan)", date + " · " + NAMES[r] + (n.rating ? " · puan " + n.rating : ""), null, r));
       });
     });
   }
@@ -210,7 +276,7 @@
       if (!all.length){ box.textContent = "Henüz kapsül yok."; return; }
       all.forEach(function(c){
         box.appendChild(row(canRead(c) ? decode(c.body) : "Mühürlü",
-          NAMES[c.from] + " yazdı · " + when(c.createdAt) + " · açılış " + new Date(c.openAt).toLocaleDateString("tr-TR") + (c.openedAt ? " · açıldı" : "")));
+          NAMES[c.from] + " yazdı · " + when(c.createdAt) + " · açılış " + new Date(c.openAt).toLocaleDateString("tr-TR") + (c.openedAt ? " · açıldı" : ""), null, c.from));
       });
     }).catch(fail(box));
   }
@@ -263,11 +329,19 @@
     if ($("when").value && at < Date.now() - 60000){ $("msg").textContent = "Seçtiğin zaman geçmişte."; return; }
     $("sendBtn").disabled = true; $("msg").textContent = "Kaydediliyor…";
     var slow = setTimeout(function(){ $("msg").textContent = "Bağlantı yavaş, internet gelince kaydedilecek."; }, 8000);
-    db.collection("outbox").add({ to:$("to").value, title:title, body:body, sendAt:at, createdAt:Date.now(), status:"pending" })
+    db.collection("outbox").add({ to:document.querySelector("input[name=to]:checked").value, title:title, body:body, sendAt:at, createdAt:Date.now(), status:"pending" })
       .then(function(){ $("msg").textContent = $("when").value ? "Zamanlandı: " + when(at) : "Sıraya alındı, birazdan gidecek."; $("body").value = ""; $("when").value = ""; })
       .catch(function(){ $("msg").textContent = "Kaydedilemedi, tekrar dene."; })
       .then(function(){ clearTimeout(slow); $("sendBtn").disabled = false; });
   });
+
+  var tabs = document.querySelectorAll("nav [data-tab]");
+  function show(name){
+    tabs.forEach(function(t){ t.setAttribute("aria-selected", t.dataset.tab === name ? "true" : "false"); });
+    document.querySelectorAll(".view").forEach(function(v){ v.hidden = v.dataset.view !== name; });
+    window.scrollTo(0, 0);
+  }
+  tabs.forEach(function(t){ t.onclick = function(){ show(t.dataset.tab); }; });
 
   $("gateForm").addEventListener("submit", function(e){
     e.preventDefault();

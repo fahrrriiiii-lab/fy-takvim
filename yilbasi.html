@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Yeni yıl hediyen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   html, body { margin: 0; height: 100%; background: #04060a; overflow: hidden; font-family: system-ui, sans-serif; }
   #ui { position: fixed; left: 12px; top: 12px; display: flex; gap: 8px; z-index: 2; }
@@ -12,7 +15,7 @@
   /* ---- kutu / rulo arayüzü ---- */
   #stage { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; opacity: 0; transition: opacity .5s ease; }
   #stage.show { opacity: 1; }
-  #paper { position: relative; width: min(480px, 86vw); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #paper { position: relative; width: min(440px, 90vw, calc((100vh - 220px) * 1)); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
   #paperCanvas { display: block; width: 100%; height: auto; }
   #hint { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: #ffe6bb; font-size: 12px; letter-spacing: .28em; text-transform: uppercase; opacity: 0; transition: opacity .4s ease; pointer-events: none; }
   #hint.show { opacity: .9; }
@@ -26,12 +29,19 @@
   #track { position: absolute; top: 0; bottom: 0; width: 56px; margin-left: -28px; display: none; pointer-events: none; }
   #track.show { display: block; }
   #track::before { content: ''; position: absolute; left: 50%; top: 8%; bottom: 8%; width: 1px; background: linear-gradient(to bottom, transparent, rgba(255, 226, 168, .55), transparent); }
-  #track::after { content: ''; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: radial-gradient(circle, #fff3d6 0%, #ffc070 55%, rgba(255, 170, 80, 0) 100%); box-shadow: 0 0 14px 4px rgba(255, 190, 110, .55); animation: trackPulse 1.5s ease-in-out infinite; }
+  #track::after { content: ''; position: absolute; filter: saturate(.9); left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: radial-gradient(circle, #fff3d6 0%, #ffc070 55%, rgba(255, 170, 80, 0) 100%); box-shadow: 0 0 14px 4px rgba(255, 190, 110, .55); animation: trackPulse 1.5s ease-in-out infinite; }
   @keyframes trackPulse { 0%, 100% { transform: scale(.85); opacity: .75; } 50% { transform: scale(1.15); opacity: 1; } }
-  #ui { top: calc(12px + env(safe-area-inset-top, 0px)); }
-  #close { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+  :root { --accent: #e2835d; }
+  body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+  #ui { display: none; }
+  #stage { background: radial-gradient(120% 90% at 50% 45%, rgba(8,8,10,.35), rgba(8,8,10,.78)); }
+  #close { right: 50%; transform: translate(50%, 8px); white-space: nowrap; bottom: calc(34px + env(safe-area-inset-bottom, 0px)); padding: 13px 30px; font: 600 15px 'Inter', -apple-system, system-ui, sans-serif; letter-spacing: 0; color: #f4f2ee; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.22); -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); }
+  #close.show { transform: translate(50%, 0); }
+  #close:hover { background: rgba(255,255,255,.16); }
+  #hint { font-size: 13px; letter-spacing: .02em; text-transform: none; color: #f4f2ee; }
+  #hint .arrow { color: var(--accent); }
   #stage:not(.show) #paper { pointer-events: none; }
-  #count { position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 2; text-align: center; color: #ffe6bb; font-size: 13px; letter-spacing: .08em; pointer-events: none; opacity: 0; transition: opacity .5s; }
+  #count { position: fixed; left: 0; right: 0; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); z-index: 2; text-align: center; color: #ffe6bb; font-size: 13px; letter-spacing: .08em; pointer-events: none; opacity: 0; transition: opacity .5s; }
   #count.show { opacity: .9; }
 </style>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
@@ -39,7 +49,7 @@
 <body>
 <div id="ui"><button id="replay">🎄 Yeniden yaz</button></div>
 <div id="stage"><div id="paper"><canvas id="paperCanvas"></canvas><div id="track"></div></div><div id="hint"><span class="arrow">➤</span><span id="hintText">Açmak için kaydır</span><span class="arrow r">➤</span></div></div>
-<button id="close">Kapat · Geri Dön</button>
+<button id="close">Mektubu kapat</button>
 <div id="count"></div>
 <script type="module">
 // "Kartopu Ağacı" yazısıyla örülmüş bir ağaç.
@@ -317,7 +327,7 @@ GIFT_COL.forEach(([paper, ribbon], i) => {
   for (const sgn of [-1, 1]) { const loop = new THREE.Mesh(new THREE.TorusGeometry(s * 0.19, s * 0.05, 8, 18), ribbonMat); loop.position.set(sgn * s * 0.16, 0.02, 0); loop.rotation.set(Math.PI / 2, 0, sgn * 0.75); loop.castShadow = true; bow.add(loop); }
   const knot = new THREE.Mesh(new THREE.SphereGeometry(s * 0.08, 12, 10), ribbonMat); bow.add(knot);
   // rulo: kutu açılınca içinden yükselir (yönü kameraya dönük)
-  const roll = makeRoll(s * 0.62); roll.visible = false; g.add(roll.group);
+  const roll = makeRoll(s * 0.62); roll.visible = false; roll.group.visible = false; g.add(roll.group);
   // açılmış kutunun üzerinde kalan küçük altın yıldız işareti
   const mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(glowC), blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, color: 0xffe2a0 }));
   mark.scale.setScalar(0.26); mark.position.set(0, h + 0.55, 0); g.add(mark);
@@ -503,7 +513,7 @@ function closeBox() {
 }
 let bitti = false;
 function finishClose() {
-  if (gifts.every((x) => x.gone || x === active) && !bitti) { bitti = true; setTimeout(() => parent.postMessage('fy-hediye-bitti', location.origin), 2600); }
+  if (gifts.every((x) => x.gone || x === active) && !bitti) { bitti = true; setTimeout(() => { if (parent === window) location.href = 'index.html'; else parent.postMessage('fy-hediye-bitti', location.origin); }, 2600); }
   const g = active; g.opened = true; g.closeRoll = 0; g.gone = true; g.goneT = 0; g.goneS0 = g.group.scale.x;   // mektup okundu: kutu kaybolur
   UI.stage.classList.remove('show'); UI.hint.classList.remove('show');
   state = 'returning'; stT = 0; stDur = 1.5;
@@ -513,79 +523,87 @@ function finishClose() {
 UI.close.addEventListener('click', closeBox);
 
 // ---------------------------------------------------------------- rulo: kağıt açma (sürükle / kaydır)
-const PAPER_W = 480, PAPER_H = 380;                       // kağıdın açılmış hali (mantıksal px)
+// uygulamanın seçili tema rengi (ana sayfadan; tek başına açılınca kayıtlı temadan)
+const ACCENT = (() => {
+  const ids = { terracotta: '#e2835d', rose: '#ef7a92', plum: '#c173ac', ocean: '#4bb4cf', forest: '#63cb86', sunset: '#f4985f', berry: '#dd6c9b', lavender: '#ab92fb' };
+  let c = '';
+  try { if (parent !== window) c = parent.document.documentElement.style.getPropertyValue('--accent').trim(); } catch (e) {}
+  try { const id = localStorage.getItem('fyThemeColor'); if (!c) c = id === 'custom' ? JSON.parse(localStorage.getItem('fyThemeCustom')).accent : ids[id]; } catch (e) {}
+  return /^#[0-9a-f]{6}$/i.test(c) ? c : '#e2835d';
+})();
+document.documentElement.style.setProperty('--accent', ACCENT);
+const SERIF = "'Fraunces', Georgia, serif";
+const PAPER_W = 480, PAPER_H = 480;                       // kağıdın açılmış hali (mantıksal px)
 const paperCanvas = document.getElementById('paperCanvas'); const pcx = paperCanvas.getContext('2d');
 const PR = { open: 0, drag: false, x0: 0, y0: 0, base: 0, finishing: false, msg: '' };
 function sizePaper() {
-  const dpr = Math.min(2, devicePixelRatio || 1), w = Math.min(480, innerWidth * 0.86);
+  const dpr = Math.min(2, devicePixelRatio || 1), w = Math.min(440, innerWidth * 0.9, (innerHeight - 220) * PAPER_W / PAPER_H);
   paperCanvas.width = Math.round(w * dpr); paperCanvas.height = Math.round(w * PAPER_H / PAPER_W * dpr);
   placeTrack(); drawPaper();
 }
 // 'Açmak için kaydır' ipucu ve ince kılavuz: kağıdın o anki alt kenarında durur, açıldıkça aşağı iner
 const trackEl = document.getElementById('track'), hintEl = document.getElementById('hint'), hintText = document.getElementById('hintText');
 function placeTrack() {
-  const o = PR.open, rollH = 46 * (1 - o * 0.6) / PAPER_H, sheetH = (1 - rollH) * o;   // oranlar (0..1)
+  const o = PR.open, rollH = (46 - 22 * o) / PAPER_H, sheetH = (1 - rollH) * o;   // oranlar (0..1)
   const edge = (rollH + sheetH) * 100;                                                // alt kenarın yüzdesi
   trackEl.style.left = (0.5 + 0.44) * 100 + '%';
   trackEl.style.top = Math.max(0, edge - 10) + '%'; trackEl.style.bottom = 'auto'; trackEl.style.height = Math.max(10, Math.min(100 - edge + 10, 30)) + '%';
   hintText.textContent = o > 0.45 ? 'Bırak, açılsın' : 'Açmak için kaydır';
 }
 sizePaper(); addEventListener('resize', sizePaper);
+document.fonts?.load("italic 400 22px Fraunces", 'şğİ').then(() => drawPaper()).catch(() => {});
+document.fonts?.load("600 40px Fraunces").then(() => drawPaper()).catch(() => {});
 
-// rulo → açılmış kağıt: kağıt rulodan aşağıya doğru açılır (rulo üstte kalır, kağıt aşağı sarkar)
+// rulo → açılmış mektup: kağıt üstteki rulodan aşağı açılır
 function drawPaper() {
-  const W = paperCanvas.width, H = paperCanvas.height, k = W / PAPER_W;      // ölçek
-  pcx.clearRect(0, 0, W, H);
-  const o = PR.open;                                                        // 0 = rulo, 1 = tamamen açık
-  const paperW = PAPER_W * 0.88, rollH = 46 * (1 - o * 0.6);                 // üstteki rulo yüksekliği
-  const sheetH = (PAPER_H - rollH) * o;                                     // açılan kısım
-  const x0 = (PAPER_W - paperW) / 2, y0 = rollH;                            // kağıdın sol üst köşesi
-  const path = new Path2D(); path.roundRect(x0 * k, y0 * k, paperW * k, sheetH * k, [6 * k, 6 * k, 16 * k, 16 * k]);
-  // kağıt
-  const g = pcx.createLinearGradient(0, y0 * k, 0, (y0 + PAPER_H) * k);
-  g.addColorStop(0, '#e7d3ab'); g.addColorStop(0.1, '#f6ebd2'); g.addColorStop(0.5, '#fcf4e1'); g.addColorStop(0.9, '#f6ebd2'); g.addColorStop(1, '#e7d3ab');
-  pcx.save(); pcx.fillStyle = g; pcx.fill(path);
-  pcx.clip(path);
-  // lekeler ve ince lifler
-  for (let i = 0; i < 26; i++) { pcx.fillStyle = `rgba(150,110,60,${0.025 + (i % 5) * 0.008})`; pcx.beginPath(); pcx.ellipse((x0 + (i * 97 % paperW)) * k, (y0 + (i * 53 % PAPER_H)) * k, (14 + i % 30) * k, (8 + i % 14) * k, i, 0, 7); pcx.fill(); }
-  // üstteki rulonun altına düşen gölge
-  const eg = pcx.createLinearGradient(0, y0 * k, 0, (y0 + 22) * k); eg.addColorStop(0, 'rgba(90,60,20,0.30)'); eg.addColorStop(1, 'rgba(90,60,20,0)');
-  pcx.fillStyle = eg; pcx.fillRect(x0 * k, y0 * k, paperW * k, 22 * k);
-  // mesaj: el yazısı tipografi, satır satır; sadece açılan kısım görünür
-  if (o > 0.02) {
-    const text = PR.msg, fs = 22, lineH = 34, font = `italic 500 ${fs * k}px "Segoe Script", "Bradley Hand", "Snell Roundhand", "Apple Chancery", "Comic Sans MS", cursive`;
-    pcx.font = font; pcx.textBaseline = 'alphabetic'; pcx.fillStyle = '#3b2a1a';
-    const maxW = (paperW - 80) * k, lines = []; let cur = '';
-    for (const word of text.split(' ')) { const test = cur ? cur + ' ' + word : word; if (pcx.measureText(test).width > maxW && cur) { lines.push(cur); cur = word; } else cur = test; }
-    if (cur) lines.push(cur);
-    const fullH = PAPER_H - 46, totalH = lines.length * lineH, startY = y0 + Math.max(26, (fullH - totalH) / 2) + fs;   // tamamen açık kağıda ortalanmış yerleşim
-    // yazı, kağıt açıldıkça üstten alta doğru ortaya çıkar (rulo aşağı indikçe yeni satırlar belirir)
-    pcx.save(); pcx.beginPath(); pcx.rect(x0 * k, y0 * k, paperW * k, Math.max(0, sheetH * k - 18 * k)); pcx.clip();
-    lines.forEach((ln, li) => { pcx.fillText(ln, (x0 + 40) * k, (startY + li * lineH) * k); });
+  const W = paperCanvas.width, H = paperCanvas.height, k = W / PAPER_W;
+  pcx.setTransform(1, 0, 0, 1, 0, 0); pcx.clearRect(0, 0, W, H); pcx.setTransform(k, 0, 0, k, 0, 0);
+  const o = PR.open, paperW = PAPER_W * 0.9, rollH = 46 - 22 * o;
+  const sheetH = (PAPER_H - rollH) * o, x0 = (PAPER_W - paperW) / 2, y0 = rollH, mid = PAPER_W / 2;
+  if (o > 0.005) {
+    const path = new Path2D(); path.roundRect(x0, y0 - 6, paperW, sheetH + 6, [0, 0, 26, 26]);
+    const g = pcx.createLinearGradient(0, y0, 0, PAPER_H);
+    g.addColorStop(0, '#fffaf0'); g.addColorStop(1, '#f3eadb');
+    pcx.save(); pcx.fillStyle = g; pcx.fill(path); pcx.clip(path);
+    // ince çerçeve: tema rengi
+    const full = PAPER_H - rollH;
+    pcx.strokeStyle = ACCENT; pcx.globalAlpha = 0.35; pcx.lineWidth = 1.2;
+    pcx.beginPath(); pcx.roundRect(x0 + 14, y0 + 14, paperW - 28, full - 28, 16); pcx.stroke(); pcx.globalAlpha = 1;
+    // başlık
+    pcx.textAlign = 'center'; pcx.textBaseline = 'alphabetic';
+    pcx.fillStyle = ACCENT; pcx.font = `600 40px ${SERIF}`; pcx.fillText('fy.', mid, y0 + 68);
+    pcx.fillStyle = '#8a7d70'; pcx.font = '500 13px Inter, system-ui, sans-serif';
+    pcx.fillText(`1 Ocak 2027  ·  ${active ? active.idx + 1 : 1} / 7`, mid, y0 + 92);
+    pcx.fillStyle = ACCENT; pcx.globalAlpha = 0.5; pcx.fillRect(mid - 22, y0 + 108, 44, 1.5); pcx.globalAlpha = 1;
+    // mesaj: alana sığacak en büyük punto
+    const top = y0 + 124, bottom = y0 + full - 78, maxW = paperW - 76;
+    let fs = 25, lines, lineH;
+    for (; fs >= 17; fs--) {
+      pcx.font = `italic 400 ${fs}px ${SERIF}`; lines = []; let cur = '';
+      for (const word of PR.msg.split(' ')) { const test = cur ? cur + ' ' + word : word; if (pcx.measureText(test).width > maxW && cur) { lines.push(cur); cur = word; } else cur = test; }
+      if (cur) lines.push(cur);
+      lineH = Math.round(fs * 1.55);
+      if (lines.length * lineH <= bottom - top) break;
+    }
+    pcx.fillStyle = '#2a2420';
+    const start = top + (bottom - top - lines.length * lineH) / 2 + fs;
+    lines.forEach((ln, i) => pcx.fillText(ln, mid, start + i * lineH));
+    // imza
+    pcx.fillStyle = ACCENT; pcx.font = `italic 500 21px ${SERIF}`; pcx.fillText('— Fahri', mid, y0 + full - 40);
+    // rulonun gölgesi ve açılırken alt kıvrım
+    const eg = pcx.createLinearGradient(0, y0, 0, y0 + 18); eg.addColorStop(0, 'rgba(60,40,20,.2)'); eg.addColorStop(1, 'rgba(60,40,20,0)');
+    pcx.fillStyle = eg; pcx.fillRect(x0, y0, paperW, 18);
+    if (o < 0.995) { const by = y0 + sheetH - 22, lg = pcx.createLinearGradient(0, by, 0, by + 22); lg.addColorStop(0, 'rgba(60,40,20,0)'); lg.addColorStop(1, 'rgba(60,40,20,.28)'); pcx.fillStyle = lg; pcx.fillRect(x0, by, paperW, 22); }
     pcx.restore();
-    // ince altın imza çizgisi
-    pcx.strokeStyle = 'rgba(160,110,50,0.45)'; pcx.lineWidth = 1.5 * k; pcx.beginPath();
-    pcx.moveTo((x0 + 40) * k, (y0 + fullH - 18) * k); pcx.lineTo((x0 + Math.min(paperW * o, 200)) * k, (y0 + fullH - 18) * k); pcx.stroke();
   }
-  pcx.restore();
-  // kağıt çerçevesi
-  pcx.strokeStyle = 'rgba(120,85,40,0.35)'; pcx.lineWidth = 1.5 * k; pcx.stroke(path);
-  // üstteki rulo silindiri (yatay): kağıt bu rulodan aşağı sarkar
-  {
-    const rx = x0 * k - 6 * k, rw = paperW * k + 12 * k, rh = Math.max(12 * k, rollH * k), ry = y0 * k - rh;
-    const rg = pcx.createLinearGradient(0, ry, 0, ry + rh);
-    rg.addColorStop(0, '#c9ae7e'); rg.addColorStop(0.22, '#fbf2dd'); rg.addColorStop(0.6, '#e2cfa8'); rg.addColorStop(1, '#a98c5c');
-    pcx.fillStyle = rg; pcx.beginPath(); pcx.roundRect(rx, ry, rw, rh, rh * 0.48); pcx.fill();
-    pcx.strokeStyle = 'rgba(90,60,20,0.35)'; pcx.lineWidth = 1.2 * k; pcx.stroke();
-    // uçlardaki kıvrım halkaları
-    for (const sgn of [0, 1]) { const cx = sgn ? rx + rw - rh * 0.48 : rx + rh * 0.48; pcx.strokeStyle = 'rgba(110,75,30,0.45)'; pcx.lineWidth = 1.2 * k; pcx.beginPath(); pcx.arc(cx, ry + rh / 2, rh * 0.3, 0, 7); pcx.stroke(); }
-    // ortada kırmızı kurdele + mum mühür
-    const bx = rx + rw / 2; pcx.fillStyle = '#a3121f'; pcx.fillRect(bx - 9 * k, ry - 1 * k, 18 * k, rh + 2 * k);
-    pcx.beginPath(); pcx.arc(bx, ry + rh / 2, 11 * k, 0, 7); pcx.fillStyle = '#c2182a'; pcx.fill();
-    pcx.strokeStyle = 'rgba(255,220,180,0.55)'; pcx.lineWidth = 1.4 * k; pcx.beginPath(); pcx.arc(bx, ry + rh / 2, 6.5 * k, 0, 7); pcx.stroke();
-  }
-  // alt kenarın kıvrımı (açıldıkça düzleşir)
-  if (o > 0.02) { const by = (y0 + sheetH - 24) * k, lg = pcx.createLinearGradient(0, by, 0, (y0 + sheetH) * k); lg.addColorStop(0, 'rgba(70,45,15,0)'); lg.addColorStop(1, 'rgba(70,45,15,0.35)'); pcx.fillStyle = lg; pcx.fillRect((x0 + 6) * k, by, (paperW - 12) * k, 24 * k); }
+  // rulo + tema renginde kurdele ve mühür
+  const rx = x0 - 8, rw = paperW + 16, rh = rollH, rg = pcx.createLinearGradient(0, 0, 0, rh);
+  rg.addColorStop(0, '#d9c9aa'); rg.addColorStop(0.3, '#fffaf0'); rg.addColorStop(1, '#cbb58f');
+  pcx.fillStyle = rg; pcx.beginPath(); pcx.roundRect(rx, 0, rw, rh, rh / 2); pcx.fill();
+  pcx.fillStyle = ACCENT; pcx.fillRect(mid - 7, 0, 14, rh);
+  pcx.beginPath(); pcx.arc(mid, rh / 2, rh * 0.46, 0, 7); pcx.fill();
+  pcx.strokeStyle = 'rgba(255,255,255,.65)'; pcx.lineWidth = 1.2; pcx.beginPath(); pcx.arc(mid, rh / 2, rh * 0.32, 0, 7); pcx.stroke();
+  pcx.setTransform(1, 0, 0, 1, 0, 0);
 }
 // sürükleme: sağa (veya aşağı) doğru kaydırdıkça kağıt o oranda açılır
 function paperDown(e) { if (state !== 'reading' || PR.finishing || PR.open >= 1) return; PR.drag = true; PR.x0 = e.clientX; PR.y0 = e.clientY; PR.base = PR.open; paperCanvas.setPointerCapture?.(e.pointerId); }
@@ -618,6 +636,7 @@ paperCanvas.addEventListener('pointercancel', paperUp);
 // ---------------------------------------------------------------- animasyon
 const countEl = document.getElementById('count');
 parent.postMessage('fy-hediye-hazir', location.origin);
+let redraw = false; addEventListener('resize', () => { redraw = true; });
 let t0 = performance.now();
 startCamera();
 UI.replay.onclick = () => { t0 = performance.now(); startCamera(); if (active) { state = 'idle'; active = null; } UI.stage.classList.remove('show'); UI.hint.classList.remove('show'); UI.close.classList.remove('show');
@@ -684,6 +703,7 @@ renderer.setAnimationLoop(() => {
 
   // ---- kutuların görünümü
   gifts.forEach((g, i) => {
+    g.roll.group.visible = g.roll.visible;
     const isA = g === active;
     const pop = isA && state !== 'zooming' ? 1 : 0;
     const hover = i === hovered && state === 'idle' ? 1 : 0;
@@ -749,7 +769,7 @@ renderer.setAnimationLoop(() => {
   if (state === 'closing' && UI.stage.style.opacity === '') { UI.stage.style.opacity = '0'; }
   if (state === 'reading' || state === 'roll') { /* OrbitControls kapalı, kart etkileşimli */ }
   controls.update();
-  if (state !== 'reading') composer.render();   // mektup açılırken sahne son karede kalır, kağıt akıcı olur
+  if (state !== 'reading' || redraw) { composer.render(); redraw = false; }   // mektup açılırken sahne son karede kalır, kağıt akıcı olur
 });
 </script>
 </body>

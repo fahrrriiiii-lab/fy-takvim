@@ -52,9 +52,8 @@
 <button id="close">Mektubu kapat</button>
 <div id="count"></div>
 <script type="module">
-// "Kartopu Ağacı" yazısıyla örülmüş bir ağaç.
-// Her dal, uzun bir cümle olarak dal boyunca bükülür; her ince dal, kısa cümlelerle ana daldan büyür.
-// Ağaç alttan üste doğru parlaktan bir kalemle kendini yazar; sonra yıldız uzaktan gelir, kamera onu izler,
+// Karlı bir çam ağacı.
+// Dallar iğne yapraklı sürgünlerden oluşur; ağaç alttan üste doğru büyür; sonra yıldız uzaktan gelir, kamera onu izler,
 // yıldız tepedeki yerine konunca kamera yavaşça geri çekilir; ışıklar yanar, hediyeler düşer, kar yağar.
 // Sonra: ağacın altındaki 7 kutuya tıklanabilir; kutu açılır, içinden rulo bir mektup çıkar, sürükleyerek açılır.
 // Sürükle: etrafına bak, tekerlek: yakınlaş/uzaklaş.  (Kaynak: @arpita_techai'nin fikri; bu kod baştan yazıldı.)
@@ -67,15 +66,12 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 // ---------------------------------------------------------------- ayarlar
-// Ağacın yazılacağı cümleler. Kendi adını/notunu yazmak için buraya ekle.
-const WORDS = ['Kartopu Ağacı', 'Yeni Yıl', 'Mutlu Yıllar', 'Sevgililer', 'Hoş geldin kar', 'İyi ki varsın',
-  'Kar tanesi', 'Işıkla dolu', 'Dilek tut', 'Gülümse', 'Aile sıcaklığı', 'Umutla'];
-const TREE_HEIGHT = 4.3, TREE_RADIUS = 1.7;   // ağacın boyutu
+const TREE_HEIGHT = 4.3, TREE_RADIUS = 1.45;   // ağacın boyutu
 const LEVELS = 20;                             // dal halkaları, alttan üste
 const BUILD_TIME = 6;                          // tüm ağacın yazılma süresi (sn)
 const STAR_T0 = 6.0, STAR_FLY = 3.4, STAR_HOME = STAR_T0 + STAR_FLY;  // yıldızın gelişi ve tepeye konduğu an
 const LIGHTS_ON = STAR_HOME + 0.35;            // ışıkların yanmaya başladığı an
-const COLOURS = [0xffc878, 0xffc878, 0xff2a20, 0x3060ff, 0x30ff60, 0xb050ff, 0xff8a1a];
+const COLOURS = [0xffc878, 0xffc878, 0xffd9a0, 0xffd9a0, 0xffb060, 0xff5040, 0x70a0ff];
 const STAR_POS = new THREE.Vector3(0, TREE_HEIGHT + 0.25, 0);
 // 7 kutuya 7 yılbaşı mesajı (index 0..6)
 const MESSAGES = [
@@ -108,14 +104,22 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.
 composer.addPass(new OutputPass());
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.fov = fovFor(); camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); });
 
-// ---------------------------------------------------------------- her cümle bir kez dokuya çizilir (atlas)
-const CW = 1024, CH = 96, COLS = 4, ROWS = Math.ceil(WORDS.length / COLS);
-const atlas = document.createElement('canvas'); atlas.width = CW * COLS; atlas.height = CH * ROWS;
-const ax = atlas.getContext('2d'); ax.fillStyle = '#fff'; ax.font = '600 64px Georgia, "Noto Serif", serif'; ax.textBaseline = 'alphabetic';
-const cells = WORDS.map((w, i) => { const x0 = (i % COLS) * CW, y0 = Math.floor(i / COLS) * CH; const wd = Math.min(CW - 16, ax.measureText(w).width);
-  ax.fillText(w, x0 + 8, y0 + 70);
-  return { u: x0 / atlas.width, v: 1 - (y0 + CH) / atlas.height, du: (wd + 16) / atlas.width, dv: CH / atlas.height, aspect: (wd + 16) / CH }; });
-const atlasTex = new THREE.CanvasTexture(atlas); atlasTex.anisotropy = 8;
+// ---------------------------------------------------------------- çam sürgünü dokusu: ince sap ve yüzlerce iğne yaprak
+const sprig = document.createElement('canvas'); sprig.width = 256; sprig.height = 512;
+{ const c = sprig.getContext('2d'); let n = 7; const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  c.lineCap = 'round';
+  for (let pass = 0; pass < 3; pass++) for (let i = 0; i < 150; i++) {
+    const y = 500 - (i / 150) * 450 + r() * 14, side = i % 2 ? 1 : -1, x = 128 + (r() - 0.5) * 8;
+    const len = (62 + r() * 52) * (1 - 0.45 * (i / 150)), ang = 0.55 + r() * 0.55;   // iğneler uca doğru yatar
+    const ex = x + side * Math.sin(ang) * len, ey = y - Math.cos(ang) * len;
+    c.strokeStyle = `hsl(${128 + r() * 34}, ${28 + r() * 22}%, ${11 + pass * 8 + r() * 8}%)`; c.lineWidth = 3.2 - pass * 0.5;
+    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo((x + ex) / 2 + side * 4, (y + ey) / 2 + 6, ex, ey); c.stroke();
+  }
+  c.strokeStyle = '#3a2616'; c.lineWidth = 7; c.beginPath(); c.moveTo(128, 512); c.lineTo(128, 90); c.stroke();
+  for (let i = 0; i < 34; i++) { c.strokeStyle = `hsl(${120 + r() * 30}, 34%, ${30 + r() * 14}%)`; c.lineWidth = 2.4; const a = (r() - 0.5) * 1.6, l = 30 + r() * 40;
+    c.beginPath(); c.moveTo(128, 90); c.lineTo(128 + Math.sin(a) * l, 90 - Math.cos(a) * l); c.stroke(); }
+}
+const sprigTex = new THREE.CanvasTexture(sprig); sprigTex.colorSpace = THREE.SRGBColorSpace; sprigTex.anisotropy = 8;
 
 // ---------------------------------------------------------------- eğri: mesafeye göre üzerinde yürünebilen bir yol
 function curve(fn, n = 24) {
@@ -127,65 +131,98 @@ function curve(fn, n = 24) {
   return { len, at };
 }
 
-// ---------------------------------------------------------------- cümleleri eğri boyunca yaz: her biri ona bükülür
-const G = { pos: [], uv: [], time: [], shade: [], col: [], idx: [] };
+// ---------------------------------------------------------------- sürgünleri eğri boyunca diz
+const G = { pos: [], uv: [], time: [], shade: [], snow: [], idx: [] };
 const UP = new THREE.Vector3(0, 1, 0);
-const TIP = { pos: [], time: [] };   // yazımın ucu (kalemin parlaması burada)
-function writeAlong(cv, size, start, duration, shade, rnd) {
-  let s = rnd() * size, k = Math.floor(rnd() * WORDS.length);
-  while (s < cv.len - size) {
-    const c = cells[k++ % WORDS.length], w = Math.min(size * c.aspect, cv.len - s), seg = Math.max(2, Math.ceil(w / size));
-    const base = G.pos.length / 3;
-    // her cümle hafifçe farklı bir yeşil tonda
-    const col = [0.35 + 0.55 * rnd(), 0.75 + 0.25 * rnd(), 0.35 + 0.35 * rnd()];
-    for (let j = 0; j <= seg; j++) {
-      const a = s + w * j / seg, [p, t] = cv.at(a);
-      const side = UP.clone().sub(t.clone().multiplyScalar(t.dot(UP))).normalize();   // cümle dalın üstünde dik durur
-      for (const e of [-0.5, 0.5]) { const q = p.clone().addScaledVector(side, e * size);
-        G.pos.push(q.x, q.y, q.z); G.uv.push(c.u + (j / seg) * (w / (size * c.aspect)) * c.du, c.v + (e + 0.5) * c.dv);
-        G.time.push(start + duration * a / cv.len); G.shade.push(shade); G.col.push(...col); }
-    }
-    for (let j = 0; j < seg; j++) { const a = base + j * 2; G.idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-    s += w + size * 0.3;
+const TIP = { pos: [], time: [] };   // büyüyen uçlardaki parıltı
+function addSprig(p, dir, size, time, shade, snow, roll) {
+  let side = new THREE.Vector3().crossVectors(dir, UP); if (side.lengthSq() < 1e-4) side.set(1, 0, 0); side.normalize().applyAxisAngle(dir, roll);
+  const base = G.pos.length / 3, end = p.clone().addScaledVector(dir, size * 1.7);
+  for (const [q, v] of [[p, 0], [end, 1]]) for (const e of [-1, 1]) {
+    const w = q.clone().addScaledVector(side, e * size * 0.62);
+    G.pos.push(w.x, w.y, w.z); G.uv.push((e + 1) / 2, v); G.time.push(time); G.shade.push(shade); G.snow.push(snow);
   }
-  for (let j = 0; j <= 14; j++) { const [p] = cv.at(cv.len * j / 14); TIP.pos.push(p.x, p.y, p.z); TIP.time.push(start + duration * j / 14); }
+  G.idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+}
+function writeAlong(cv, size, start, duration, shade, rnd) {
+  for (let a = 0; a < cv.len; a += size * 0.42) {
+    const [p, t] = cv.at(a), k = a / cv.len, time = start + duration * k, sz = size * (1.15 - 0.35 * k);
+    const roll = (rnd() - 0.5) * 0.7, dir = t.clone().add(new THREE.Vector3((rnd() - 0.5) * 0.7, (rnd() - 0.5) * 0.35, (rnd() - 0.5) * 0.7)).normalize();
+    const sh = shade * (0.45 + 0.55 * k), snow = rnd() < 0.14 ? 0.5 + rnd() * 0.5 : 0;
+    addSprig(p, dir, sz, time, sh, snow, roll);
+    addSprig(p, dir, sz * 0.9, time, sh * 0.8, 0, roll + 1.25);
+  }
+  const [p, t] = cv.at(cv.len); addSprig(p, t, size * 0.8, start + duration, shade, rnd() < 0.3 ? 0.8 : 0, 0);
+  for (let j = 0; j <= 6; j++) { const [q] = cv.at(cv.len * j / 6); TIP.pos.push(q.x, q.y, q.z); TIP.time.push(start + duration * j / 6); }
 }
 
 // ---------------------------------------------------------------- ağaç: gövde, halkalar halinde dallar, her dalın iki yanında ince dallar
 let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;   // her yazımda aynı ağaç
 const branchCurves = [];
-writeAlong(curve((s) => new THREE.Vector3(0, s * (TREE_HEIGHT + 0.1), 0)), 0.05, 0, 1.2, 0.3, rnd);
+writeAlong(curve((s) => new THREE.Vector3(0, TREE_HEIGHT - 0.35 + s * 0.45, 0)), 0.11, BUILD_TIME - 1.2, 0.8, 0.9, rnd);   // tepe sürgünü
 for (let k = 0; k < LEVELS; k++) {
-  const u = k / (LEVELS - 1), y = 0.25 + (TREE_HEIGHT - 0.35) * u;
+  const u = k / (LEVELS - 1), y = 0.64 + (TREE_HEIGHT - 0.74) * u;
   const len = TREE_RADIUS * Math.pow(1 - u, 0.95) + 0.1, count = Math.round(5 + 4 * (1 - u)), start = 0.3 + (BUILD_TIME - 1.2) * u;
   for (let b = 0; b < count; b++) {
     const ang = k * 2.4 + b / count * Math.PI * 2, d = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang)), droop = 0.25 + 0.15 * (1 - u);
     const main = curve((s) => new THREE.Vector3(0, y, 0).addScaledVector(d, len * s).addScaledVector(UP, len * (0.15 * s - droop * s * s + 0.15 * s ** 4)));
-    const size = 0.035 + 0.012 * (1 - u), dur = 0.5 + 0.35 * len;
+    const size = 0.085 + 0.045 * (1 - u), dur = 0.5 + 0.35 * len;
     writeAlong(main, size, start, dur, 1, rnd); branchCurves.push(main);
     for (let si = 0.15, side = 1; si < 0.95; si += 0.08 + rnd() * 0.06, side = -side) {   // ince dallar
       const [p, t] = main.at(main.len * si), dir = t.clone().setY(0).normalize().applyAxisAngle(UP, side * 1.0), tl = len * (0.4 - 0.2 * si);
       const twig = curve((v) => p.clone().addScaledVector(dir, tl * v).addScaledVector(UP, tl * (0.05 * v - 0.3 * v * v)), 8);
-      writeAlong(twig, size * 0.78, start + dur * si, 0.35, 0.8, rnd); branchCurves.push(twig);
+      writeAlong(twig, size * 0.82, start + dur * si, 0.35, 0.9, rnd); branchCurves.push(twig);
     }
   }
+}
+// gövdeye yakın iç dolgu: aradan boşluk görünmesin
+for (let i = 0; i < 520; i++) {
+  const u = rnd(), y = 0.3 + (TREE_HEIGHT - 0.6) * u, a = rnd() * 6.283, d = new THREE.Vector3(Math.cos(a), -0.15, Math.sin(a)).normalize();
+  addSprig(new THREE.Vector3(0, y, 0), d, 0.1 + 0.2 * (1 - u), 0.3 + (BUILD_TIME - 1.2) * u, 0.3, 0, rnd() * 3);
 }
 const geo = new THREE.BufferGeometry();
 geo.setAttribute('position', new THREE.Float32BufferAttribute(G.pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(G.uv, 2));
 geo.setAttribute('aTime', new THREE.Float32BufferAttribute(G.time, 1)); geo.setAttribute('aShade', new THREE.Float32BufferAttribute(G.shade, 1));
-geo.setAttribute('aCol', new THREE.Float32BufferAttribute(G.col, 3)); geo.setIndex(G.idx);
-const U = { uT: { value: 0 }, uMap: { value: atlasTex }, uLights: { value: 0 }, uFlame: { value: 0 } };
-const tree = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide, transparent: true,
-  vertexShader: `attribute float aTime, aShade; attribute vec3 aCol; varying vec2 vUv; varying float vTime, vShade; varying vec3 vCol;
-    void main(){ vUv = uv; vTime = aTime; vShade = aShade; vCol = aCol; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform sampler2D uMap; uniform float uT, uLights; varying vec2 vUv; varying float vTime, vShade; varying vec3 vCol;
-    void main(){ if (uT < vTime) discard;                                   // henüz yazılmadı
-      float g = texture2D(uMap, vUv).a; if (g < 0.08) discard;
-      vec3 col = vec3(0.03, 0.10, 0.04) * (0.6 + 0.6 * vShade) * vCol;       // koyu yeşil dallar
-      col += vec3(0.05, 0.04, 0.01) * uLights;
-      col += vec3(1.0, 0.85, 0.55) * exp(-(uT - vTime) / 0.08);              // her kelime yazılırken parlayan "kalem"
-      gl_FragColor = vec4(col, min(1.0, g * 2.0)); }` }));
+geo.setAttribute('aSnow', new THREE.Float32BufferAttribute(G.snow, 1)); geo.setIndex(G.idx);
+const U = { uT: { value: 0 }, uMap: { value: sprigTex }, uLights: { value: 0 }, uFlame: { value: 0 } };
+const tree = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide,
+  vertexShader: `attribute float aTime, aShade, aSnow; varying vec2 vUv; varying float vTime, vShade, vSnow; varying vec3 vW;
+    void main(){ vUv = uv; vTime = aTime; vShade = aShade; vSnow = aSnow; vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform sampler2D uMap; uniform float uT, uLights; varying vec2 vUv; varying float vTime, vShade, vSnow; varying vec3 vW;
+    void main(){ if (uT < vTime) discard;                                   // henüz büyümedi
+      vec4 t = texture2D(uMap, vUv); if (t.a < 0.32) discard;
+      vec2 r = normalize(vW.xz + 1e-4);
+      float moon = 0.75 + 0.45 * max(0.0, dot(r, vec2(-0.78, -0.62)));       // ay ışığı yanı
+      float key = 0.85 + 0.5 * max(0.0, dot(r, vec2(0.6, 0.8)));             // sıcak ışık yanı
+      vec3 col = t.rgb * (0.3 + 1.0 * vShade) * mix(moon * vec3(0.8, 0.95, 1.15), key * vec3(1.15, 1.02, 0.85), 0.5);
+      col *= (0.78 + 0.3 * uLights * vShade);
+      col = mix(col, vec3(0.55, 0.63, 0.75), vSnow * smoothstep(0.45, 1.0, vUv.y) * 0.75);   // uçlarda kar
+      col += vec3(1.0, 0.8, 0.45) * exp(-(uT - vTime) / 0.1) * 0.35;
+      gl_FragColor = vec4(col, 1.0); }` }));
 scene.add(tree);
+
+// gövde
+const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.16, TREE_HEIGHT, 14), new THREE.MeshStandardMaterial({ color: 0x3b2716, roughness: 1 }));
+trunk.position.y = TREE_HEIGHT / 2; trunk.castShadow = true; scene.add(trunk);
+
+// cam süs topları: dal uçlarında, ışıklarla birlikte belirir
+const BALLS = 70, ballGeo = new THREE.SphereGeometry(1, 20, 16);
+const balls = [0xb51d2a, 0xd9a93a, 0xd8d8e0].map((c) => new THREE.InstancedMesh(ballGeo,
+  new THREE.MeshStandardMaterial({ color: c, metalness: 0.65, roughness: 0.22, emissive: c, emissiveIntensity: 0.16 }), BALLS));
+const ballAt = [];
+{ const mains = branchCurves.filter((c) => c.len > 0.35), m = new THREE.Matrix4();
+  balls.forEach((mesh, j) => { for (let i = 0; i < BALLS; i++) {
+    const cv = mains[Math.floor(rnd() * mains.length)], [p] = cv.at(cv.len * (0.82 + rnd() * 0.18));
+    if (i >= 26) { m.makeScale(0, 0, 0); mesh.setMatrixAt(i, m); continue; }
+    const r = 0.045 + rnd() * 0.028; p.y -= r + 0.02; ballAt.push({ mesh, i, p, r, on: LIGHTS_ON + rnd() * 1.6 });
+    m.makeScale(0, 0, 0); mesh.setMatrixAt(i, m);
+  } mesh.castShadow = false; mesh.frustumCulled = false; scene.add(mesh); }); }
+const ballM = new THREE.Matrix4(); let ballsDone = false;
+function growBalls(t) {
+  if (ballsDone && t > LIGHTS_ON + 3) return;
+  for (const b of ballAt) { const k = Math.min(1, Math.max(0, (t - b.on) / 0.5)); ballM.makeScale(b.r * k, b.r * k, b.r * k).setPosition(b.p); b.mesh.setMatrixAt(b.i, ballM); b.mesh.instanceMatrix.needsUpdate = true; }
+  ballsDone = t > LIGHTS_ON + 3;
+}
 
 // yazımın ucunda dolaşan parlak kalem ucu
 const tipGeo = new THREE.BufferGeometry();
@@ -198,9 +235,9 @@ scene.add(new THREE.Points(tipGeo, new THREE.ShaderMaterial({ uniforms: U, trans
     vec3 c = vec3(1.0, 0.82, 0.5) * exp(-d * d * 6.0) * vA; gl_FragColor = vec4(c * 1.4, 1.0); }` })));
 
 // ---------------------------------------------------------------- dallardaki ışıklar: her biri yanar, sonra parıldar (kar tanesi gibi altı köşeli yıldızlar)
-const NB = 520, bp = new Float32Array(NB * 3), bc = new Float32Array(NB * 3), bt = new Float32Array(NB), bs = new Float32Array(NB), bh = new Float32Array(NB);
+const NB = 380, bp = new Float32Array(NB * 3), bc = new Float32Array(NB * 3), bt = new Float32Array(NB), bs = new Float32Array(NB), bh = new Float32Array(NB);
 for (let i = 0; i < NB; i++) { const cv = branchCurves[Math.floor(rnd() * branchCurves.length)], [p] = cv.at(cv.len * (0.35 + rnd() * 0.65));
-  bp.set([p.x, p.y, p.z], i * 3); new THREE.Color(COLOURS[Math.floor(rnd() * COLOURS.length)]).toArray(bc, i * 3);
+  bp.set([p.x * 1.09, p.y + 0.05, p.z * 1.09], i * 3); new THREE.Color(COLOURS[Math.floor(rnd() * COLOURS.length)]).toArray(bc, i * 3);
   bt[i] = LIGHTS_ON + rnd() * 2.2; bs[i] = 0.6 + rnd() * 0.9; bh[i] = rnd(); }
 const bulbGeo = new THREE.BufferGeometry();
 bulbGeo.setAttribute('position', new THREE.BufferAttribute(bp, 3)); bulbGeo.setAttribute('aCol', new THREE.BufferAttribute(bc, 3));
@@ -210,7 +247,7 @@ scene.add(new THREE.Points(bulbGeo, new THREE.ShaderMaterial({ uniforms: U, tran
     void main(){ vC = aCol; vH = aHue;
       float tw = 0.65 + 0.35 * sin(uT * 2.6 + aHue * 37.0) * sin(uT * 1.1 + aHue * 11.0);   // iki hızda parıldar
       vA = smoothstep(aOn, aOn + 0.2, uT) * tw * (0.7 + 0.3 * smoothstep(0.0, 1.0, 1.0 - aHue));
-      vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = 170.0 * aSize / -mv.z; gl_Position = projectionMatrix * mv; }`,
+      vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = 135.0 * aSize / -mv.z; gl_Position = projectionMatrix * mv; }`,
   fragmentShader: `varying vec3 vC; varying float vA; varying float vH;
     void main(){ vec2 p = (gl_PointCoord - 0.5) * 2.0; float r = length(p); if (r > 1.0) discard;
       float ang = atan(p.y, p.x) + vH * 6.28;
@@ -646,7 +683,7 @@ window.__giftScreen = (i) => { const p = new THREE.Vector3(); gifts[i].group.get
   return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight }; };
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta()), t = (performance.now() - t0) / 1000; now = performance.now();
-  U.uT.value = t; U.uLights.value = Math.min(1, Math.max(0, (t - LIGHTS_ON) / 2));
+  U.uT.value = t; growBalls(t); U.uLights.value = Math.min(1, Math.max(0, (t - LIGHTS_ON) / 2));
 
   // yıldız: uzaktan gelir, tepeye konunca sıcak ışığı yanar
   starPos.copy(starAt(t)); starBody.position.copy(starPos); starGlow.position.copy(starPos); starLight.position.copy(starPos).add(tmpA.set(0, 0.05, 0.25));
@@ -654,12 +691,12 @@ renderer.setAnimationLoop(() => {
   const arriving = Math.min(1, Math.max(0, (t - STAR_T0) / 0.8));
   starBody.rotation.y = (1 - landed) * 6.0 + Math.sin(t * 0.7) * 0.15 * landed; starBody.rotation.z = Math.sin(t * 1.1) * 0.06;
   const sc = 0.55 + 0.45 * landed + 0.05 * Math.sin(t * 2.2) * landed; starBody.scale.setScalar(sc * (0.4 + 0.6 * arriving));
-  starBody.material.emissiveIntensity = 0.35 + 0.3 * landed + 0.12 * Math.sin(t * 2.4);
-  starGlow.material.opacity = arriving * (0.35 + 0.25 * landed + 0.06 * Math.sin(t * 2.0)); starGlow.scale.setScalar(0.72 + 0.08 * landed + 0.05 * Math.sin(t * 2.0));
-  starLight.intensity = 16 * landed;
+  starBody.material.emissiveIntensity = 0.25 + 0.15 * landed + 0.12 * Math.sin(t * 2.4);
+  starGlow.material.opacity = arriving * (0.2 + 0.12 * landed + 0.06 * Math.sin(t * 2.0)); starGlow.scale.setScalar(0.72 + 0.08 * landed + 0.05 * Math.sin(t * 2.0));
+  starLight.intensity = 6 * landed;
   glow.intensity = 6 * U.uLights.value; rim.intensity = 4 * U.uLights.value;
   pool.material.opacity = 0.2 * U.uLights.value + 0.2 * landed;
-  bloom.strength = 0.42 + 0.05 * landed;
+  bloom.strength = 0.3;
 
   // hediyeler yıldız ışığıyla belirir
   gifts.forEach((g, i) => { const k = Math.min(1, Math.max(0, (t - LIGHTS_ON - 0.3 - i * 0.15) / 0.55)); const e = 1 - Math.pow(1 - k, 3);

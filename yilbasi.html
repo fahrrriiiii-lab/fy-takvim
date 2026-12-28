@@ -42,7 +42,8 @@
   #hint .arrow { color: var(--accent); }
   #stage:not(.show) #paper { pointer-events: none; }
   #count { position: fixed; left: 0; right: 0; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); z-index: 2; text-align: center; color: #ffe6bb; font-size: 13px; letter-spacing: .08em; pointer-events: none; opacity: 0; transition: opacity .5s; }
-  #count.show { opacity: .9; }
+  #count.show { opacity: 1; }
+  #count { text-shadow: 0 1px 8px rgba(4,8,20,.9), 0 0 3px rgba(4,8,20,.9); }
 </style>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
 </head>
@@ -90,7 +91,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x03050a);
-scene.fog = new THREE.FogExp2(0x03050a, 0.022);
+scene.fog = new THREE.FogExp2(0x122344, 0.016);
 const fovFor = () => Math.max(38, 2 * Math.atan(0.19 / (innerWidth / innerHeight)) * 180 / Math.PI);
 const camera = new THREE.PerspectiveCamera(fovFor(), innerWidth / innerHeight, 0.05, 200);
 camera.position.set(0, 2.0, 10.5);
@@ -298,10 +299,78 @@ const moon = new THREE.DirectionalLight(0x8fb4ff, 0.55); moon.position.set(-5, 6
 const glow = new THREE.PointLight(0xffb36b, 0, 7, 1.6); glow.position.set(0, 1.1, 0); scene.add(glow);
 const rim = new THREE.PointLight(0xff8a3c, 0, 5, 1.8); rim.position.set(0, 2.4, -1.2); scene.add(rim);
 
-// ---------------------------------------------------------------- zemin: ay ışığında koyu mavi kar, üstünde yıldızın altın yansıması
-const groundMat = new THREE.MeshStandardMaterial({ color: 0x2a3c58, roughness: 0.85, metalness: 0.05 });
-const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 72), groundMat);
-ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+// ---------------------------------------------------------------- manzara: ay ışığında karlı arazi, dağlar, uzak çamlar, gökyüzü
+let ln = 99; const lr = () => (ln = (ln * 16807) % 2147483647) / 2147483647;
+// yumuşak gürültü (dağ sırtı ve kar tümsekleri)
+const hash = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
+const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), w = fy * fy * (3 - 2 * fy);
+  return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - w) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * w; };
+
+// gökyüzü: ufukta açılan gece mavisi
+const sky = new THREE.Mesh(new THREE.SphereGeometry(110, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
+  vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `varying vec3 vP; void main(){ float h = max(0.0, normalize(vP).y);
+    vec3 top = vec3(0.001, 0.003, 0.012), mid = vec3(0.008, 0.022, 0.066), hor = vec3(0.045, 0.095, 0.19);
+    vec3 c = mix(hor, mid, smoothstep(0.0, 0.2, h)); c = mix(c, top, smoothstep(0.16, 0.62, h));
+    gl_FragColor = vec4(c, 1.0); }` }));
+sky.renderOrder = -2; scene.add(sky);
+// ay
+const moonCanvas = document.createElement('canvas'); moonCanvas.width = moonCanvas.height = 256;
+{ const c = moonCanvas.getContext('2d'); const halo = c.createRadialGradient(128, 128, 30, 128, 128, 128); halo.addColorStop(0, 'rgba(190,210,255,.35)'); halo.addColorStop(1, 'rgba(190,210,255,0)');
+  c.fillStyle = halo; c.fillRect(0, 0, 256, 256); c.fillStyle = '#e9eefc'; c.beginPath(); c.arc(128, 128, 34, 0, 7); c.fill();
+  c.fillStyle = 'rgba(150,165,200,.35)'; for (const [x, y, r] of [[116, 118, 9], [139, 137, 7], [134, 112, 4], [117, 142, 5]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } }
+const moonTex = new THREE.CanvasTexture(moonCanvas); moonTex.colorSpace = THREE.SRGBColorSpace;
+const moonSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonTex, depthWrite: false, fog: false, transparent: true }));
+moonSprite.position.set(-36, 26, -62); moonSprite.scale.setScalar(13); scene.add(moonSprite);
+
+// dağ sıraları: çevrenin her yanında; tepeler karlı, ay tarafındaki yamaçlar aydınlık
+function mountains(radius, base, amp, seedX, rock, snowCol, haze) {
+  const N = 720, ROWS = 28, pos = [], col = [], idx = [], c = new THREE.Color(), hz = new THREE.Color(haze);
+  const ridge = (i) => { const a = i / N * Math.PI * 2, x = Math.cos(a) * 5 + seedX, y = Math.sin(a) * 5;
+    const r = (f) => 1 - Math.abs(noise(x * f, y * f) * 2 - 1);
+    return base + amp * Math.pow(r(1.3) * 0.56 + r(3.1) * 0.27 + r(7.5) * 0.12 + r(17) * 0.05, 3); };
+  for (let i = 0; i <= N; i++) {
+    const a = i / N * Math.PI * 2, h = ridge(i % N), slope = (ridge((i + 3) % N) - ridge((i + N - 3) % N)) * 0.7;
+    for (let j = 0; j <= ROWS; j++) {
+      const v = j / ROWS, y = h * v, R = radius + (1 - v) * 5 + noise(i * 0.35, j * 0.9 + seedX) * 1.6;
+      pos.push(Math.cos(a) * R, y - 0.6, Math.sin(a) * R);
+      const line = 0.3 + 0.4 * noise(i * 0.07 + seedX, j * 0.16) + 0.42 * noise(i * 0.28 + j * 0.3, j * 0.12);   // kayalar ve kar olukları
+      const snowy = Math.min(1, Math.max(0, (v - line) * 7 + 0.5)) * Math.min(1, Math.max(0, (h - base) / (amp * 0.25)));
+      c.set(rock).lerp(new THREE.Color(snowCol), snowy);
+      c.multiplyScalar(0.72 + Math.max(-0.3, Math.min(0.55, slope * 0.55)) + 0.32 * noise(i * 0.3 + j * 0.45, j * 0.2));
+      c.lerp(hz, Math.pow(1 - v, 2.2) * 0.85);
+      col.push(c.r, c.g, c.b);
+    }
+  }
+  for (let i = 0; i < N; i++) for (let j = 0; j < ROWS; j++) { const a = i * (ROWS + 1) + j, b = a + ROWS + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx);
+  scene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false })));
+}
+mountains(66, 4, 24, 2.3, 0x1c2c4c, 0x8ea6d6, 0x2a4470);
+mountains(48, 1.2, 14, 11.7, 0x0f1a30, 0x7088b8, 0x1c3056);
+
+// karlı zemin: ağacın çevresi düz, uzaklaştıkça yumuşak tümsekler
+const snowMap = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d');
+  c.fillStyle = '#e6edfa'; c.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) { const v = lr(); c.fillStyle = v < 0.5 ? `rgba(150,170,210,${0.05 + lr() * 0.12})` : `rgba(255,255,255,${0.3 + lr() * 0.6})`;
+    c.beginPath(); c.arc(lr() * 256, lr() * 256, 0.6 + lr() * (v < 0.06 ? 9 : 1.8), 0, 7); c.fill(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(28, 28); t.anisotropy = 8; return t; })();
+const groundGeo = new THREE.PlaneGeometry(150, 150, 150, 150); groundGeo.rotateX(-Math.PI / 2);
+const drift = (x, z) => { const r = Math.hypot(x, z), k = Math.min(1, Math.max(0, (r - 2.6) / 5));
+  return k * k * (noise(x * 0.22 + 7, z * 0.22) * 1.15 + noise(x * 0.7, z * 0.7 + 3) * 0.28 - 0.45); };
+{ const p = groundGeo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, drift(p.getX(i), p.getZ(i))); groundGeo.computeVertexNormals(); }
+const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ map: snowMap, color: 0xa9bfe6, roughness: 0.88, metalness: 0, emissive: 0x0c1630 }));
+ground.receiveShadow = true; scene.add(ground);
+
+// uzaktaki karlı çamlar
+{ const tiers = [[1.0, 1.1, 0.75], [0.76, 1.0, 1.35], [0.5, 0.9, 1.95]], N = 130, dummy = new THREE.Object3D();
+  const meshes = tiers.flatMap(([r, h, y]) => [
+    [new THREE.ConeGeometry(r, h, 9), 0x0c2124, y], [new THREE.ConeGeometry(r * 0.62, h * 0.5, 9), 0x7f97bd, y + h * 0.27]
+  ].map(([geo, color, yy]) => ({ yy, m: new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 1 }), N) })));
+  for (let i = 0; i < N; i++) { const a = lr() * 6.283, R = 13 + Math.pow(lr(), 0.8) * 26, x = Math.cos(a) * R, z = Math.sin(a) * R, sc = 0.45 + lr() * 0.75;
+    for (const { yy, m } of meshes) { dummy.position.set(x, drift(x, z) + yy * sc - 0.15, z); dummy.scale.setScalar(sc); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); } }
+  meshes.forEach(({ m }) => { m.frustumCulled = false; scene.add(m); }); }
+
 // yıldız ve ağaç ışığının kar üstündeki sıcak parıltısı
 const poolCanvas = document.createElement('canvas'); poolCanvas.width = poolCanvas.height = 512; const px = poolCanvas.getContext('2d');
 const pg = px.createRadialGradient(256, 256, 0, 256, 256, 256); pg.addColorStop(0, 'rgba(255,190,110,0.3)'); pg.addColorStop(0.45, 'rgba(255,160,80,0.09)'); pg.addColorStop(1, 'rgba(255,150,60,0)');

@@ -43,7 +43,7 @@
   #stage:not(.show) #paper { pointer-events: none; }
   #count { position: fixed; left: 0; right: 0; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); z-index: 2; text-align: center; color: #ffe6bb; font-size: 13px; letter-spacing: .08em; pointer-events: none; opacity: 0; transition: opacity .5s; }
   #count.show { opacity: 1; }
-  #note { position: fixed; left: 24px; right: 24px; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); z-index: 2; text-align: center; color: #ffedd0; font: italic 400 19px/1.45 'Fraunces', Georgia, serif; text-shadow: 0 1px 10px rgba(4,8,20,.95), 0 0 3px rgba(4,8,20,.9); pointer-events: none; opacity: 0; transform: translateY(8px); transition: opacity 1.2s ease, transform 1.2s ease; }
+  #note { position: fixed; left: 24px; right: 24px; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); z-index: 2; text-align: center; color: #ffedd0; font: italic 400 19px/1.45 'Fraunces', Georgia, serif; text-shadow: 0 1px 10px rgba(4,8,20,.95), 0 0 3px rgba(4,8,20,.9); pointer-events: none; opacity: 0; transform: translateY(8px); transition: opacity .3s ease, transform .3s ease; }
   #note.show { opacity: 1; transform: none; }
   #count { text-shadow: 0 1px 8px rgba(4,8,20,.9), 0 0 3px rgba(4,8,20,.9); }
   #stage { transition: opacity .45s ease; }
@@ -57,7 +57,7 @@
 <div id="stage"><div id="paper"><canvas id="paperCanvas"></canvas><div id="track"></div></div><div id="hint"><span class="arrow">➤</span><span id="hintText">Açmak için kaydır</span><span class="arrow r">➤</span></div></div>
 <button id="close">Mektubu kapat</button>
 <div id="count"></div>
-<div id="note">Bazen en güzel hediye, birlikte yürüdüğümüz yol…</div>
+<div id="note">Aynı yolda, el ele, her yeni yıla...</div>
 <script type="module">
 // Karlı bir çam ağacı.
 // Dallar iğne yapraklı sürgünlerden oluşur; ağaç alttan üste doğru büyür; sonra yıldız uzaktan gelir, kamera onu izler,
@@ -1013,9 +1013,9 @@ window.__giftScreen = (i) => { const p = new THREE.Vector3(); gifts[i].group.get
   return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight }; };
 // ---------------------------------------------------------------- sürpriz: 4. kutudan sonra el ele yürüyen çift (bir kez)
 // piksel karakterlerimizin küp küp hali: bordo şapkalı, uzun saçlı, gri kapüşonlu Yağmur + kıvırcık saçlı, beyaz tişörtlü Fahri
-const CF = { arka: 2.7, gen: 3.2, olcek: 1.2, mats: new Map() };
+const CF = { arka: 2.7, olcek: 1.2, mats: new Map() };
 let hasCoupleWalked = false, coupleWait = 0, walk = null;
-const cMat = (c) => { let m = CF.mats.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, emissive: new THREE.Color(c).multiplyScalar(0.3), transparent: true }); CF.mats.set(c, m); } return m; };
+const cMat = (c) => { let m = CF.mats.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, emissive: new THREE.Color(c).multiplyScalar(0.3) }); CF.mats.set(c, m); } return m; };
 const cube = (p, w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), cMat(c)); m.position.set(x, y, z); m.castShadow = true; p.add(m); return m; };
 const grp = (p, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
 const SKIN = 0xe8b291, PANTS = 0x23232b, SHOE = 0xe9e7e4, HAIR = 0x3f2317, HAIR2 = 0x2c180f, HOOD = 0x9a9ca4, CAP = 0x7e1d35, TEE = 0xe8e6e4;
@@ -1073,7 +1073,9 @@ function startWalk() {
   hasCoupleWalked = true; state = 'couple'; camMode = 'couple'; controls.enabled = false; controls.autoRotate = false; setHover(-1);
   // o an nereden bakılıyorsa: ağacın arkası ve ekranın sağı
   const dir = new THREE.Vector3(-camera.position.x, 0, -camera.position.z).normalize(), right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0));
-  walk = { dir, right, s: 0, t: 0, out: 0, phase: 0, next: 0, k: 0,
+  // ekranın yarı genişliği (yürüyüş çizgisinin uzaklığında) + çiftin kendi eni: tamamen kadraj dışından girip çıkarlar
+  const ek = camera.aspect < 1 ? 12 : 0, yari = Math.tan((fovFor() + ek) * Math.PI / 360) * camera.aspect * (10.5 + CF.arka), gen = yari + 1.1;
+  walk = { dir, right, ek, gen, s: 0, t: 0, out: 0, phase: 0, next: 0, k: 0,
     from: camera.position.clone(), to: dir.clone().multiplyScalar(-10.5).setY(2.2), look: controls.target.clone() };
   couple.rotation.y = Math.atan2(-dir.x, -dir.z); couple.visible = trail.visible = true; tl.fill(0); pair.forEach((p) => { p.sh.visible = true; });
 }
@@ -1088,18 +1090,18 @@ function coupleUpdate(dt) {
     else coupleWait = 0;
     return;
   }
-  const w = walk, L = CF.gen * 2; w.t += dt;
+  const w = walk, L = w.gen * 2; w.t += dt;
   // kamera biraz geri çekilir (görüş genişler) ki çift ağacın iki yanında görünsün
   if (w.s < L) w.k = Math.min(1, w.k + dt / 1.6); else { w.out += dt; w.k = Math.max(0, 1 - w.out / 1.6); }
   const e = ease(w.k);
   if (w.s < L) { camera.position.lerpVectors(w.from, w.to, ease(Math.min(1, w.t / 1.6))); controls.target.lerpVectors(w.look, homeTarget, ease(Math.min(1, w.t / 1.6))); }
-  camera.fov = fovFor() + 12 * e; camera.updateProjectionMatrix();
+  camera.fov = fovFor() + w.ek * e; camera.updateProjectionMatrix();
   // ağacın ardında biraz hızlanır, yanlarda ağır ağır yürür
-  const x = w.s - CF.gen, sp = 0.52 + 0.55 * Math.max(0, 1 - Math.abs(x) / 1.8);
+  const x = w.s - w.gen, sp = (0.62 + 0.55 * Math.max(0, 1 - Math.abs(x) / 1.8)) * Math.max(1, w.gen / 4.4);
   if (w.t > 0.9 && w.s < L) { w.s = Math.min(L, w.s + sp * dt); w.phase += sp * dt * 8.5; }
-  const a = smooth(Math.min(1, Math.min(w.s, L - w.s) / 0.9)), px = w.dir.x * CF.arka + w.right.x * x, pz = w.dir.z * CF.arka + w.right.z * x, gy = drift(px, pz);
+  const px = w.dir.x * CF.arka + w.right.x * x, pz = w.dir.z * CF.arka + w.right.z * x, gy = drift(px, pz);
   const bob = Math.abs(Math.cos(w.phase)) * 0.025, swing = Math.sin(w.phase);
-  couple.position.set(px, gy, pz); CF.mats.forEach((m) => { m.opacity = a; });
+  couple.position.set(px, gy, pz);
   couple.updateMatrixWorld(); hand.set(0, 0.6 + bob, 0);
   pair.forEach((p, n) => {
     p.body.position.y = bob; p.body.rotation.z = Math.sin(w.phase) * 0.025 * p.s;
@@ -1107,7 +1109,7 @@ function coupleUpdate(dt) {
     p.outer.rotation.set(-swing * 0.35 * (n ? -1 : 1), 0, p.s * 0.1);
     vA.copy(p.at); vA.y += bob; p.inner.position.copy(vA); vA.subVectors(hand, vA);
     p.inner.scale.y = vA.length(); p.inner.quaternion.setFromUnitVectors(DOWN, vA.normalize());
-    p.root.getWorldPosition(vA); p.sh.position.set(vA.x, gy + 0.012, vA.z); p.sh.material.opacity = a * 0.85;
+    p.root.getWorldPosition(vA); p.sh.position.set(vA.x, gy + 0.012, vA.z); p.sh.material.opacity = 0.85;
   });
   // parıltı izi
   if (w.t > 0.9 && w.s < L && w.t > w.next) {
@@ -1116,7 +1118,10 @@ function coupleUpdate(dt) {
   }
   for (let i = 0; i < NT; i++) { tl[i] = Math.max(0, tl[i] - dt / 1.8); tp[i * 3 + 1] += dt * 0.07; const v = tl[i] * tl[i] * (0.7 + 0.3 * Math.sin(w.t * 9 + i)); tc.set([v, v * 0.72, v * 0.32], i * 3); }
   trailGeo.attributes.position.needsUpdate = trailGeo.attributes.color.needsUpdate = true;
-  noteEl.classList.toggle('show', w.t > 2 && w.s < L - 0.6);
+  // yazı: çiftin herhangi bir yanı kadrajdayken görünür
+  camera.updateMatrixWorld();
+  const uc = (k) => vA.copy(couple.position).addScaledVector(w.right, k).setY(gy + 0.8).project(camera).x;
+  noteEl.classList.toggle('show', w.s < L && uc(0.6) > -1 && uc(-0.6) < 1);
   if (w.s >= L && w.out >= 1.8) { stopWalk(); state = 'idle'; camMode = 'free'; controls.enabled = true; controls.target.copy(homeTarget); freeSince = now; }
 }
 renderer.setRenderTarget(composer.readBuffer); renderer.compile(scene, camera); renderer.setRenderTarget(null);

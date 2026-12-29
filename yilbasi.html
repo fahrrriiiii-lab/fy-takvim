@@ -46,6 +46,7 @@
   #note { position: fixed; left: 24px; right: 24px; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); z-index: 2; text-align: center; color: #ffedd0; font: italic 400 19px/1.45 'Fraunces', Georgia, serif; text-shadow: 0 1px 10px rgba(4,8,20,.95), 0 0 3px rgba(4,8,20,.9); pointer-events: none; opacity: 0; transform: translateY(8px); transition: opacity .7s ease, transform .7s ease; }
   #mute { position: fixed; right: 12px; top: calc(12px + env(safe-area-inset-top, 0px)); z-index: 3; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.1); font-size: 16px; cursor: pointer; display: none; }
   #mute.show { display: block; }
+  #ytbox { position: fixed; left: -9999px; top: 0; width: 200px; height: 200px; opacity: 0; pointer-events: none; }
   #note.show { opacity: 1; transform: none; }
   #count { text-shadow: 0 1px 8px rgba(4,8,20,.9), 0 0 3px rgba(4,8,20,.9); }
   #stage { transition: opacity .45s ease; }
@@ -59,6 +60,7 @@
 <div id="stage"><div id="paper"><canvas id="paperCanvas"></canvas><div id="track"></div></div><div id="hint"><span class="arrow">➤</span><span id="hintText">Açmak için kaydır</span><span class="arrow r">➤</span></div></div>
 <button id="close">Mektubu kapat</button>
 <div id="count"></div>
+<div id="ytbox" aria-hidden="true"><div id="yt"></div></div>
 <button id="mute" aria-label="Sesi aç veya kapat">🔊</button>
 <div id="note">Aynı yolda, el ele, her yeni yıla...</div>
 <script type="module">
@@ -1137,13 +1139,14 @@ function coupleUpdate(dt) {
 const SND = { ac: null, out: null, noise: null, next: 0, muted: false };
 const muteBtn = document.getElementById('mute');
 function soundOn() {                                   // ilk dokunuşta açılır (tarayıcı kuralı)
+  muteBtn.classList.add('show'); if (!SND.muted) ytPlay();
   try {
     if (!SND.ac) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       const ac = SND.ac = new AC(), comp = ac.createDynamicsCompressor(); SND.out = ac.createGain(); SND.out.connect(comp); comp.connect(ac.destination);
       SND.noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
       const d = SND.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      SND.next = ac.currentTime + 0.4; music(); setInterval(music, 500); muteBtn.classList.add('show');
+      SND.next = ac.currentTime + 4; setInterval(music, 500);   // şarkıya başlaması için süre tanınır
     }
     if (SND.ac.state !== 'running') SND.ac.resume().catch(() => {});
   } catch (e) {}
@@ -1168,6 +1171,7 @@ const SONG = [[67,1.5],[69,.5],[67,1],[64,3],[67,1.5],[69,.5],[67,1],[64,3],[74,
   [74,2],[74,1],[77,1.5],[74,.5],[71,1],[72,3],[76,3],[72,1],[67,1],[64,1],[67,1.5],[65,.5],[62,1],[60,5]];
 let noteI = 0;
 function music() {
+  if (YTM.playing) return;
   sound((ac, now) => {
     if (SND.next < now) SND.next = now + 0.1;
     while (SND.next < now + 1.2) {
@@ -1201,10 +1205,34 @@ function rattleSound() {
     }
   });
 }
+// ---- arka plan şarkısı: YouTube (Jingle Bells). Açılamazsa ya da telefon engellerse kendi müzik kutumuz çalar.
+const YTM = { p: null, ready: false, want: false, playing: false, vol: 27, fade: 0 };
+try {
+  window.onYouTubeIframeAPIReady = () => { try {
+    YTM.p = new YT.Player('yt', { width: 200, height: 200, videoId: '8EJ5JRbu47Y',
+      playerVars: { playsinline: 1, controls: 0, loop: 1, playlist: '8EJ5JRbu47Y', rel: 0, disablekb: 1 },
+      events: {
+        onReady: () => { YTM.ready = true; if (YTM.want) ytPlay(); },
+        onStateChange: (e) => { YTM.playing = e.data === 1; if (YTM.playing) ytFadeIn(); },
+        onError: () => { YTM.playing = false; YTM.ready = false; },
+      } });
+  } catch (e) {} };
+  const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; sc.async = true; sc.onerror = () => {}; document.head.appendChild(sc);
+} catch (e) {}
+function ytPlay() {
+  YTM.want = true;
+  try { if (!YTM.ready || YTM.playing) return; if (SND.muted) YTM.p.mute(); else YTM.p.unMute(); YTM.p.setVolume(YTM.fade ? YTM.vol : 0); YTM.p.playVideo(); } catch (e) {}
+}
+function ytFadeIn() {                                    // yumuşak başlangıç
+  if (YTM.fade) return; let v = 0;
+  YTM.fade = setInterval(() => { v = Math.min(YTM.vol, v + 3); try { YTM.p.setVolume(v); } catch (e) {} if (v >= YTM.vol) clearInterval(YTM.fade); }, 220);
+}
 canvas.addEventListener('pointerup', soundOn);
 muteBtn.addEventListener('click', () => { SND.muted = !SND.muted; muteBtn.textContent = SND.muted ? '🔇' : '🔊'; soundOn();
-  try { if (SND.muted) SND.ac.suspend(); else SND.ac.resume(); } catch (e) {} });
-document.addEventListener('visibilitychange', () => { try { if (document.hidden) SND.ac?.suspend(); else if (!SND.muted) SND.ac?.resume(); } catch (e) {} });
+  try { if (SND.muted) SND.ac.suspend(); else SND.ac.resume(); } catch (e) {}
+  try { if (YTM.ready) { if (SND.muted) YTM.p.mute(); else { YTM.p.unMute(); YTM.p.playVideo(); } } } catch (e) {} });
+document.addEventListener('visibilitychange', () => { try { if (document.hidden) SND.ac?.suspend(); else if (!SND.muted) SND.ac?.resume(); } catch (e) {}
+  try { if (YTM.ready && YTM.want) { if (document.hidden) YTM.p.pauseVideo(); else if (!SND.muted) YTM.p.playVideo(); } } catch (e) {} });
 
 // ---------------------------------------------------------------- havai fişekler
 const NF = 1800, fp = new Float32Array(NF * 3), fv = new Float32Array(NF * 3), fc = new Float32Array(NF * 3), fa = new Float32Array(NF * 3), fs = new Float32Array(NF), fl = new Float32Array(NF), fm = new Float32Array(NF);

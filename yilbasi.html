@@ -89,8 +89,8 @@ const MESSAGES = [
   'Bu ağacın altındaki en güzel hediye aslında sensin. Yeni yılın sağlık, huzur ve hep bizimle dolu geçsin.'];
 
 // ---------------------------------------------------------------- sahne
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })   // sahne composer'a çizildiği için antialias boşa gidiyordu;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 let frameNo = 0;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
@@ -106,17 +106,19 @@ controls.enableRotate = true; controls.rotateSpeed = 0.85;
 controls.minDistance = 2.5; controls.maxDistance = 16; controls.maxPolarAngle = Math.PI * 0.52;
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.23, 0.55, 0.9); composer.addPass(bloom);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.23, 0.55, 0.9);
+{ const tam = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => tam(w / 2, h / 2); }   // ışıma yarı çözünürlükte: gözle fark edilmez, çok daha hafif
+composer.addPass(bloom);
 // yansıyan malzemeler (kurdele, cam toplar, yıldız, kutu) için oda ortam haritası
 const pmrem = new THREE.PMREMGenerator(renderer);
 const ENV = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose();
 // kare hızı düşerse çözünürlük kademeli iner, akıcılık korunur
-let pr = Math.min(window.devicePixelRatio, 2), fpsN = 0, fpsT = performance.now(), fpsSkip = 2;
+let pr = Math.min(window.devicePixelRatio, 1.5), fpsN = 0, fpsT = performance.now(), fpsSkip = 2;
 function adapt() {
   if (++fpsN < 45) return;
   const n = performance.now(), fps = fpsN * 1000 / (n - fpsT); fpsN = 0; fpsT = n;
   if (fpsSkip > 0) { fpsSkip--; return; }
-  if (fps < 48 && pr > 1.1) { pr = Math.max(1.1, pr - 0.3); renderer.setPixelRatio(pr); composer.setPixelRatio(pr); U.uPR.value = pr / 1.5; fpsSkip = 1; }
+  if (fps < 54 && pr > 1) { pr = Math.max(1, pr - 0.25); renderer.setPixelRatio(pr); composer.setPixelRatio(pr); U.uPR.value = pr / 1.5; fpsSkip = 1; }
 }
 composer.addPass(new OutputPass());
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.fov = fovFor(); camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); });
@@ -203,7 +205,7 @@ const geo = new THREE.BufferGeometry();
 geo.setAttribute('position', new THREE.Float32BufferAttribute(G.pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(G.uv, 2));
 geo.setAttribute('aTime', new THREE.Float32BufferAttribute(G.time, 1)); geo.setAttribute('aShade', new THREE.Float32BufferAttribute(G.shade, 1));
 geo.setAttribute('aSnow', new THREE.Float32BufferAttribute(G.snow, 1)); geo.setIndex(G.idx);
-const U = { uT: { value: 0 }, uMap: { value: sprigTex }, uLights: { value: 0 }, uFlame: { value: 0 }, uPR: { value: Math.min(window.devicePixelRatio, 2) / 1.5 } };
+const U = { uT: { value: 0 }, uMap: { value: sprigTex }, uLights: { value: 0 }, uFlame: { value: 0 }, uPR: { value: Math.min(window.devicePixelRatio, 1.5) / 1.5 } };
 const tree = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide,
   vertexShader: `attribute float aTime, aShade, aSnow; varying vec2 vUv; varying float vTime, vShade, vSnow; varying vec3 vW;
     void main(){ vUv = uv; vTime = aTime; vShade = aShade; vSnow = aSnow; vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -338,7 +340,6 @@ const key = new THREE.SpotLight(0xffe4bd, 22, 20, 0.62, 0.6, 1.2); key.position.
 key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0008; scene.add(key, key.target);
 const moon = new THREE.DirectionalLight(0x8fb4ff, 0.55); moon.position.set(-5, 6, -4); scene.add(moon);
 const glow = new THREE.PointLight(0xffb36b, 0, 7, 1.6); glow.position.set(0, 1.1, 0); scene.add(glow);
-const rim = new THREE.PointLight(0xff8a3c, 0, 5, 1.8); rim.position.set(0, 2.4, -1.2); scene.add(rim);
 
 // ---------------------------------------------------------------- manzara: ay ışığında karlı arazi, dağlar, uzak çamlar, gökyüzü
 let ln = 99; const lr = () => (ln = (ln * 16807) % 2147483647) / 2147483647;
@@ -367,7 +368,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(110, 48, 32), new THREE.Shad
       c += vec3(0.016, 0.022, 0.034) * cloud * (1.0 - smoothstep(0.15, 0.55, h));
       c += (h3(floor(d * 900.0)) - 0.5) * 0.0016;                                               // bantlanmayı önler
       gl_FragColor = vec4(c, 1.0); }` }));
-sky.renderOrder = -2; scene.add(sky);
+sky.renderOrder = 50; scene.add(sky);   // en son çizilir: yalnızca görünen gökyüzü pikselleri hesaplanır
 // ay
 const moonCanvas = document.createElement('canvas'); moonCanvas.width = moonCanvas.height = 256;
 { const c = moonCanvas.getContext('2d'); const halo = c.createRadialGradient(128, 128, 30, 128, 128, 128); halo.addColorStop(0, 'rgba(190,210,255,.35)'); halo.addColorStop(1, 'rgba(190,210,255,0)');
@@ -1022,10 +1023,9 @@ renderer.setAnimationLoop(() => {
   starBody.material.emissiveIntensity = 0.16 + 0.1 * landed + 0.08 * Math.sin(t * 2.4);
   starGlow.material.opacity = arriving * (0.55 + 0.2 * landed + 0.08 * Math.sin(t * 2.0)); starGlow.scale.setScalar(1.25 + 0.2 * landed + 0.08 * Math.sin(t * 2.0));
   starLight.intensity = 2.2 * landed;
-  glow.intensity = 6 * U.uLights.value; rim.intensity = 4 * U.uLights.value;
+  glow.intensity = 6 * U.uLights.value;
   pool.material.opacity = 0.2 * U.uLights.value + 0.2 * landed;
   snowU.uT.value = t; snowU.uWarm.value = 0.75 * U.uLights.value + 0.25 * landed;
-  bloom.strength = 0.28;
 
   // hediyeler yıldız ışığıyla belirir
   gifts.forEach((g, i) => { const k = Math.min(1, Math.max(0, (t - LIGHTS_ON - 0.3 - i * 0.15) / 0.55)); const e = spring(k, 5.5, 9);
@@ -1135,7 +1135,8 @@ renderer.setAnimationLoop(() => {
   if (state === 'closing' && UI.stage.style.opacity === '') { UI.stage.style.opacity = '0'; }
   if (state === 'reading' || state === 'roll') { /* OrbitControls kapalı, kart etkileşimli */ }
   controls.update();
-  if (state !== 'reading' || redraw) { renderer.shadowMap.needsUpdate = (frameNo++ & 1) === 0; composer.render(); redraw = false; adapt(); }
+  if (state !== 'reading' || redraw) { const hareket = t < STAR_HOME + 8 || state !== 'idle';   // gölgeler yalnızca bir şey hareket ederken sık yenilenir
+    renderer.shadowMap.needsUpdate = frameNo++ % (hareket ? 2 : 40) === 0; composer.render(); redraw = false; adapt(); }
   else { fpsN = 0; fpsT = performance.now(); fpsSkip = 1; }   // mektup açılırken sahne son karede kalır, kağıt akıcı olur
 });
 </script>

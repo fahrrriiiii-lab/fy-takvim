@@ -875,7 +875,7 @@ canvas.addEventListener('pointerup', (e) => {
 canvas.addEventListener('pointercancel', () => { downAt = null; });
 
 function openBox(i) {
-  soundOn(); if (typeof stopShow === 'function') stopShow();
+  soundOn(); tapSound(); stopShow();
   active = gifts[i]; state = 'fly'; stT = 0; setHover(-1); canvas.style.cursor = ''; controls.enabled = false; controls.autoRotate = false;
   camMode = 'box';
   // kutu, perdenin ve ağacın önünde çizilsin
@@ -1186,6 +1186,21 @@ function boom(pan, size) {
     for (let i = 0; i < 28; i++) hiss(ac, now + 0.15 + Math.random() * 1.2, 0.035, 0.05 + Math.random() * 0.07, 'highpass', 3500 + Math.random() * 3000, pan + (Math.random() - 0.5) * 0.3, 0.003);
   });
 }
+// kutuya dokunma: kısa, tok bir "tık" ve küçük bir çınlama
+function tapSound() {
+  const cal = () => sound((ac, now) => { tone(ac, now, 240, 0.12, 0.28, 0, 120, 0.004); hiss(ac, now, 0.05, 0.14, 'bandpass', 2300, 0, 0.002); tone(ac, now + 0.03, 1568, 0.45, 0.05, 0); });
+  try { if (SND.ac && SND.ac.state !== 'running') SND.ac.resume().then(cal).catch(() => {}); else cal(); } catch (e) {}
+}
+// kutu sallanırken: içindeki hediye sağa sola çarpıyor, kağıt hışırdıyor (görüntüdeki sallanmayla aynı hızda, sönerek)
+function rattleSound() {
+  sound((ac, now) => {
+    for (let i = 0; i < 8; i++) {
+      const at = now + 0.04 + i * 0.105, v = Math.exp(-i * 0.3), pan = i % 2 ? 0.25 : -0.25;
+      tone(ac, at, 170 + Math.random() * 60, 0.08, 0.2 * v, pan, 90, 0.003);
+      hiss(ac, at, 0.085, 0.13 * v, 'bandpass', 1100 + Math.random() * 900, pan, 0.012);
+    }
+  });
+}
 canvas.addEventListener('pointerup', soundOn);
 muteBtn.addEventListener('click', () => { SND.muted = !SND.muted; muteBtn.textContent = SND.muted ? '🔇' : '🔊'; soundOn();
   try { if (SND.muted) SND.ac.suspend(); else SND.ac.resume(); } catch (e) {} });
@@ -1294,7 +1309,7 @@ renderer.setAnimationLoop(() => {
   // ---- kutu açma zaman çizelgesi (sadece seçili kutu)
   if (state === 'fly') {
     stT += dt; active.fly = Math.min(1, stT / 1.25);
-    if (active.fly >= 1) { state = 'open'; stT = 0; }
+    if (active.fly >= 1) { state = 'open'; stT = 0; rattleSound(); }
   } else if (state === 'open') {
     stT += dt; const g = active;
     g.shake = stT < 0.9 ? Math.exp(-stT * 4.2) * Math.min(1, stT * 14) : 0;

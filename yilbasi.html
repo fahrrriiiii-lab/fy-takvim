@@ -646,7 +646,6 @@ GIFT_COL.forEach(([paper, ribbon], i) => {
   const bottom = new THREE.Mesh(new THREE.PlaneGeometry(s - wall * 2, s - wall * 2), innerMat); bottom.rotation.x = -Math.PI / 2; bottom.position.y = wall + 0.002; g.add(bottom);
   const innerGlow = new THREE.Mesh(new THREE.PlaneGeometry(s * 1.3, s * 1.3), glowMat()); innerGlow.rotation.x = -Math.PI / 2; innerGlow.position.y = h - 0.02; innerGlow.renderOrder = 6; g.add(innerGlow);
   const beam = new THREE.Mesh(new THREE.PlaneGeometry(s * 0.95, s * 1.8), glowMat()); beam.position.y = h + s * 0.7; beam.renderOrder = 6; g.add(beam);
-  const inLight = new THREE.PointLight(0xffc070, 0, 1.6, 1.6); inLight.position.y = h - 0.03; g.add(inLight);
   // kapak: kendi kurdelesiyle birlikte komple çıkar
   const lid = new THREE.Group(); lid.position.set(0, h, 0); g.add(lid);
   add(lid, s * 1.07, rimH, s * 1.07, lidMat, 0, -rimH / 2 + 0.008, 0, 0.012);
@@ -660,7 +659,7 @@ GIFT_COL.forEach(([paper, ribbon], i) => {
   const hit = new THREE.Mesh(new THREE.BoxGeometry(s * 1.3, h + 0.34, s * 1.3), new THREE.MeshBasicMaterial({ visible: false }));
   hit.position.y = (h + 0.34) / 2; hit.userData.gift = i; g.add(hit); giftPickers.push(hit);
   scene.add(g);
-  const gift = { idx: i, group: g, s, h, wall, lidH, rimH, paperMat, lidMat, innerMat, ribbonMat, lid, ribbons, arms, loops, tails, knot: knotWrap, innerGlow, beam, inLight, roll,
+  const gift = { idx: i, group: g, s, h, wall, lidH, rimH, paperMat, lidMat, innerMat, ribbonMat, lid, ribbons, arms, loops, tails, knot: knotWrap, innerGlow, beam, roll,
     baseY: 0, vis: 0, fly: 0, shake: 0, open: 0, loose: 0, fall: 0, rollOut: 0, hit, opened: false, gone: false, goneT: 0, rotY0, pos0, quat0: new THREE.Quaternion().setFromEuler(g.rotation), posed: '' };
   poseRibbon(gift, 0, 0);
   gifts.push(gift);
@@ -693,6 +692,7 @@ for (const g of gifts) {
 const dim = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshBasicMaterial({ color: 0x030306, transparent: true, opacity: 0, depthWrite: false }));
 dim.visible = false; dim.renderOrder = 5; scene.add(dim);
 const boxLight = new THREE.PointLight(0xffe6c8, 0, 4, 1.4); scene.add(boxLight);
+const inLight = new THREE.PointLight(0xffc070, 0, 1.6, 1.6); scene.add(inLight);   // açılan kutunun içindeki ışık (tek, hep sahnede)
 let dimK = 0;
 const SHOW_DIST = 2.1, fwd = new THREE.Vector3(), upV = new THREE.Vector3(), showPos = new THREE.Vector3(), showQuat = new THREE.Quaternion(), showEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 
@@ -1002,6 +1002,8 @@ UI.replay.onclick = () => { t0 = performance.now(); startCamera(); if (active) {
 const clock = new THREE.Clock();
 window.__giftScreen = (i) => { const p = new THREE.Vector3(); gifts[i].group.getWorldPosition(p); p.y += gifts[i].h; p.project(camera);
   return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight }; };
+renderer.setRenderTarget(composer.readBuffer); renderer.compile(scene, camera); renderer.setRenderTarget(null);
+gifts.forEach((g) => g.group.traverse((o) => { if (o.material?.map) renderer.initTexture(o.material.map); }));
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta()), t = (performance.now() - t0) / 1000; now = performance.now();
   U.uT.value = t; growBalls(t); growTrunk(t); U.uLights.value = Math.min(1, Math.max(0, (t - LIGHTS_ON) / 2));
@@ -1066,6 +1068,7 @@ renderer.setAnimationLoop(() => {
   boxLight.position.copy(camera.position).addScaledVector(fwd, SHOW_DIST - 0.9).addScaledVector(upV, 0.55); boxLight.intensity = 2.6 * smooth(dimK);
 
   // ---- kutuların görünümü
+  if (!active || active.gone) inLight.intensity = 0;
   gifts.forEach((g, i) => {
     g.roll.group.visible = g.roll.visible;
     g.shadow.material.opacity = g.gone ? 0 : g.vis * (g === active ? 1 - Math.min(1, g.fly * 3) : 1);
@@ -1075,7 +1078,7 @@ renderer.setAnimationLoop(() => {
       g.goneT = Math.min(1, g.goneT + dt * 1.3);
       const k = 1 - g.goneT;
       g.group.scale.setScalar(Math.max(0.0001, g.goneS0 * k * k)); g.group.position.y = g.goneY + g.goneT * 0.25; g.group.rotation.y += dt * 1.5;
-      g.inLight.intensity = 0; g.innerGlow.material.opacity = g.beam.material.opacity = 0; g.beam.visible = false;
+      g.innerGlow.material.opacity = g.beam.material.opacity = 0; g.beam.visible = false;
       if (g.goneT >= 1) { g.group.visible = false; g.hit.visible = false; }
       return;
     }
@@ -1106,7 +1109,7 @@ renderer.setAnimationLoop(() => {
     g.innerMat.emissiveIntensity = lit * 0.45;
     g.innerGlow.material.opacity = lit * (0.45 + 0.08 * Math.sin(t * 3));
     g.beam.material.opacity = lit * 0.16; g.beam.visible = lit > 0.01; g.beam.scale.y = 0.2 + lit * 0.8;
-    g.inLight.intensity = lit * 1.4;
+    if (isA) { inLight.intensity = lit * 1.4; g.group.updateWorldMatrix(true, false); g.group.localToWorld(inLight.position.set(0, g.h - 0.03, 0)); }
     if (g.roll.visible) {
       const ro = spring(g.rollOut, 6, 7);
       g.roll.group.position.y = g.h * 0.5 + ro * (g.h * 0.5 + g.s * 0.5);
@@ -1126,7 +1129,8 @@ renderer.setAnimationLoop(() => {
   if (state === 'closing' && UI.stage.style.opacity === '') { UI.stage.style.opacity = '0'; }
   if (state === 'reading' || state === 'roll') { /* OrbitControls kapalı, kart etkileşimli */ }
   controls.update();
-  if (state !== 'reading' || redraw) { renderer.shadowMap.needsUpdate = (frameNo++ & 1) === 0; composer.render(); redraw = false; adapt(); }   // mektup açılırken sahne son karede kalır, kağıt akıcı olur
+  if (state !== 'reading' || redraw) { renderer.shadowMap.needsUpdate = (frameNo++ & 1) === 0; composer.render(); redraw = false; adapt(); }
+  else { fpsN = 0; fpsT = performance.now(); fpsSkip = 1; }   // mektup açılırken sahne son karede kalır, kağıt akıcı olur
 });
 </script>
 </body>

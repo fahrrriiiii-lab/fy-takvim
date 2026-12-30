@@ -2794,6 +2794,22 @@
   // FCM rotates it. The previous version also swallowed every error, which is
   // why a failed registration looked exactly like a working one — now the
   // password screen says what happened.
+  // Her kişi için tek telefon kayıtlı. Fahri'nin telefonu Yağmur'un şifresiyle
+  // girilse de Yağmur'un kaydının yerine geçmemeli, yoksa onun bildirimleri Fahri'ye gelir.
+  async function saveDeviceToken(who, token){
+    var tokens = db.collection("tokens");
+    var put = function(id, value){ return withTimeout(tokens.doc(id).set({ token: value, updatedAt: new Date().toISOString() }, { merge: true }), 8000); };
+    var read = async function(id){ var d = await withTimeout(tokens.doc(id).get(), 8000); return d.exists ? d.data().token : ""; };
+    var fahriPhone = false;
+    try{ if (who === "fahri") localStorage.setItem("fy_cihaz", "fahri"); fahriPhone = localStorage.getItem("fy_cihaz") === "fahri"; }catch(e){}
+    if (who === "yagmur"){
+      if (fahriPhone || (await read("fahri")) === token) return;
+    } else if ((await read("yagmur")) === token){
+      await put("yagmur", "");   // daha önce yanlışlıkla Yağmur diye kaydedilmiş bu telefonu çıkar
+    }
+    await put(who, token);
+  }
+
   async function setupNotifications(){
     var statusEl = document.getElementById("passwordError");
     try{
@@ -2823,28 +2839,14 @@
         if (statusEl) statusEl.textContent = "Bildirim kaydı alınamadı — hatırlatma gelmeyebilir.";
         return;
       }
-      await withTimeout(
-        db.collection("tokens").doc(role).set(
-          { token: token, updatedAt: new Date().toISOString() },
-          { merge: true }
-        ),
-        8000
-      );
+      await saveDeviceToken(role, token);
 
       // A rotated token must replace the old one, or tomorrow's reminder goes
       // to a token that no longer exists. The compat API exposes this as
       // onTokenRefresh (the call above re-registers on every app open too).
       if (typeof messaging.onTokenRefresh === "function"){
         messaging.onTokenRefresh(async function(fresh){
-          try{
-            await withTimeout(
-              db.collection("tokens").doc(role).set(
-                { token: fresh, updatedAt: new Date().toISOString() },
-                { merge: true }
-              ),
-              8000
-            );
-          }catch(e){}
+          try{ await saveDeviceToken(role, fresh); }catch(e){}
         });
       }
     }catch(e){

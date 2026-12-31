@@ -1129,6 +1129,8 @@ function coupleUpdate(dt) {
   const gorunur = w.s < L && uc(0.6) > -1 && uc(-0.6) < 1;
   noteEl.classList.toggle('show', gorunur);
   if (gorunur && !w.seen) { w.seen = true; startShow(w.ek); }              // kadraja girdikleri an gösteri başlar
+  const adim = Math.floor(w.phase / Math.PI);
+  if (gorunur && adim !== w.adim) { w.adim = adim; stepSound(uc(0)); }
   if (w.s >= L && w.out >= 1.8) { stopWalk(); state = 'idle'; camMode = 'free'; controls.enabled = true; controls.target.copy(homeTarget); freeSince = now; }
 }
 // ---------------------------------------------------------------- ses: hepsi tarayıcıda üretilir (dosya yok, telif yok)
@@ -1160,6 +1162,7 @@ function hiss(ac, at, dur, vol, type, freq, pan, attack = 0.008) {
   g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + attack); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   s.connect(f); f.connect(g); toOut(ac, g, pan); s.start(at, Math.random()); s.stop(at + dur + 0.05);
 }
+function stepSound(pan) { sound((ac, now) => { hiss(ac, now, 0.13, 0.11, 'bandpass', 1500 + Math.random() * 600, pan, 0.02); hiss(ac, now + 0.035, 0.09, 0.06, 'highpass', 3200, pan); }); }
 function whistle(pan, dur) { sound((ac, now) => { tone(ac, now, 650, dur, 0.05, pan, 1750, dur * 0.4); hiss(ac, now, dur, 0.03, 'highpass', 4000, pan, dur * 0.5); }); }
 function boom(pan, size) {
   sound((ac, now) => {

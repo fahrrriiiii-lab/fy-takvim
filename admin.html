@@ -217,7 +217,8 @@
         box.textContent = "";
         all.forEach(function(x){
           var d = x[1];
-          box.appendChild(row(NAMES[x[0]], d && d.token ? "Bildirim açık" + (d.updatedAt ? " · son görülme " + when(Date.parse(d.updatedAt)) : "") : "Bildirim kayıtlı değil", null, x[0]));
+          var other = all[x[0] === "yagmur" ? 1 : 0][1], same = d && d.token && other && other.token === d.token;
+          box.appendChild(row(NAMES[x[0]], d && d.token ? "Bildirim açık" + (d.updatedAt ? " · son görülme " + when(Date.parse(d.updatedAt)) : "") + (same ? " · DİKKAT: ikisi aynı telefon" : "") : "Bildirim kayıtlı değil", null, x[0]));
         });
       }).catch(fail(box));
   }

@@ -2809,6 +2809,18 @@
     await put(who, token);
   }
 
+  function showNotifButton(){
+    if (document.getElementById("notifAsk")) return;
+    var b = document.createElement("button");
+    b.id = "notifAsk"; b.type = "button"; b.textContent = "🔔 Bildirimleri aç";
+    b.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top, 0px));z-index:2147483000;padding:11px 20px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(20,20,24,.92);color:#fff;font:600 14px system-ui,sans-serif;white-space:nowrap";
+    b.addEventListener("click", function(){
+      b.remove();
+      try{ Promise.resolve(Notification.requestPermission()).then(function(p){ if (p !== "default") setupNotifications(); else showNotifButton(); }); }catch(e){}
+    });
+    document.body.appendChild(b);
+  }
+
   async function setupNotifications(){
     var statusEl = document.getElementById("passwordError");
     try{
@@ -2817,7 +2829,8 @@
       if (!FIREBASE_CONFIGURED) return;
 
       var perm = Notification.permission;
-      if (perm === "default"){ perm = await Notification.requestPermission(); }
+      // iPhone izni yalnızca bir dokunuşla sorar; "beni hatırla" ile girişte dokunuş olmadığı için düğme gösterilir
+      if (perm === "default"){ showNotifButton(); return; }
       if (perm !== "granted"){
         if (perm === "denied" && statusEl){
           statusEl.textContent = "Bildirim izni kapalı — hatırlatma gelmez. Tarayıcı ayarlarından izin ver.";
